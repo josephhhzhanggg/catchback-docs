@@ -47,5 +47,5 @@ curl "https://sandbox.catchbackcards.com/api/partner/v2/catalog/packs/pool?pack_
 Pass `odds` to [`POST /orders`](/partner-api/v2/endpoints/create-order). The order's `odds` is the odds the pack is opened at.
 
 - An `odds` value the pack doesn't sell is `400 BAD_ODDS`, with `odds` listing the choices it sells.
-- Odds that aren't selling right now are `409 ODDS_UNAVAILABLE`, and nothing is created: try another choice or later.
+- Odds that aren't selling right now are `409 ODDS_UNAVAILABLE`, and nothing is created: try another choice or later. Its `reason` says why (`Out of stock`, `Odds maintenance in progress` or `Not available right now`), as the pool's `reason` does for odds that read `available: false`.
 - If those odds stop selling before the payment settles, the pack isn't opened at other odds: the order goes to `refund_due` and the customer is refunded.

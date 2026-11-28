@@ -17,7 +17,7 @@ There's one walkthrough per [integration model](/partner-api/v2/integration-mode
 
 ## Before you start
 
-**Get access (about 5 minutes).** Sign up at [catchbackcards.com/partners/signup](https://catchbackcards.com/partners/signup) with a CatchBack account that has a verified phone number. The account you're signed in with becomes your program's owner, so sign in with the one your team will manage it from. You pick a slug, and land in your manager at `catchbackcards.com/<slug>/admin/api`.
+**Get access (about 5 minutes).** Sign up at [catchbackcards.com/partners/signup](https://catchbackcards.com/partners/signup) with a CatchBack account that has a verified phone number. The account you're signed in with becomes your program's owner (the form names it, with **Not you? Switch account**), so sign in with the one your team will manage it from. You pick a slug, and land in your manager at `catchbackcards.com/<slug>/admin/api`.
 
 **Get your sandbox key.** In your manager, open **Get started** and choose how your customers pay. An owner clicks **Set up my sandbox**, then creates a sandbox key there (only an owner can create keys; add your engineers under **Team**). Copy it when it's shown: it isn't shown again. No manager access, or stuck? Email [support@catchbackcards.com](mailto:support@catchbackcards.com).
 
@@ -142,7 +142,7 @@ curl "$CATCHBACK_BASE_URL/api/partner/v2/quotes/QUOTE_ID" \
 
 When `quote.payout.status` is `sent`, the sale is complete, and in the sandbox the payout lands instantly.
 
-That's the whole flow. To try shipping instead, see [Shipping](/partner-api/v2/shipping): estimate, create and pay a shipment, burn, then mark it shipped with [`POST /sandbox/shipments/{id}`](/partner-api/v2/endpoints/sandbox-ship). After the last burn, tick (usually one to three times, while the burn confirms) until `GET /shipments/{id}` shows a `fulfilment`; before that, marking it shipped answers `409 NOT_BURNED`.
+That's the whole flow. To try shipping instead, see [Shipping](/partner-api/v2/shipping): estimate, create and pay a shipment, burn, then mark it shipped with [`POST /sandbox/shipments/{id}`](/partner-api/v2/endpoints/sandbox-ship). After the last burn, tick (usually one to three times, while the burn confirms and the shipping order is created) until `GET /shipments/{id}` shows `fulfilment.status: "processing"`; while it is still `pending`, marking it shipped answers `409 NOT_BURNED`.
 
 ## Non-crypto model in the sandbox
 

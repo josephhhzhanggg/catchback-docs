@@ -89,7 +89,7 @@ paths:
       description: |-
         The packs you can sell in one category, with price, the odds choices each sells, art and the chase item on offer. A pack that isn't on sale right now stays listed with `available: false` and a `reason`. Whether a particular odds choice is selling right now is on [Get a pack's pool](#operation/getPackPool).
 
-        Both catalog reads (List packs and Get a pack's odds and pool) can be up to a minute old: we cache them for a minute, so repeat reads are fast however often you call them (the first read after a quiet spell or a deploy can take several seconds). Stock is checked again when you create the order, so a pack that sold out in that minute is refused there: `409 ODDS_UNAVAILABLE` (with `odds`) on a pack that sells the odds choice, `409 PACK_UNAVAILABLE` (with its `reason`) on one that sells only its own odds.
+        Both catalog reads (List packs and Get a pack's odds and pool) can be up to a minute old: we cache them for a minute, so repeat reads are fast however often you call them (the first read after a quiet spell or a deploy can take several seconds). Stock is checked again when you create the order, so a pack that sold out in that minute is refused there: `409 ODDS_UNAVAILABLE` (with `odds` and its `reason`) on a pack that sells the odds choice, `409 PACK_UNAVAILABLE` (with its `reason`) on one that sells only its own odds.
       parameters:
         - $ref: '#/components/parameters/PackCategory'
       responses:
@@ -161,7 +161,7 @@ paths:
       description: |-
         What one pack can pull at one odds choice: the value bands with their chances, whether those odds are selling right now, and every item a pull can produce, highest value first. This is the same information as the odds panel in our app; show it to your customers before they buy.
 
-        Both catalog reads (List packs and Get a pack's odds and pool) can be up to a minute old: we cache them for a minute, so repeat reads are fast however often you call them (the first read after a quiet spell or a deploy can take several seconds). Stock is checked again when you create the order, so a pack that sold out in that minute is refused there: `409 ODDS_UNAVAILABLE` (with `odds`) on a pack that sells the odds choice, `409 PACK_UNAVAILABLE` (with its `reason`) on one that sells only its own odds.
+        Both catalog reads (List packs and Get a pack's odds and pool) can be up to a minute old: we cache them for a minute, so repeat reads are fast however often you call them (the first read after a quiet spell or a deploy can take several seconds). Stock is checked again when you create the order, so a pack that sold out in that minute is refused there: `409 ODDS_UNAVAILABLE` (with `odds` and its `reason`) on a pack that sells the odds choice, `409 PACK_UNAVAILABLE` (with its `reason`) on one that sells only its own odds.
 
         Every pack listed today answers `ModePackPool`, including packs that sell only Classic (such as `catchbox_lite`). `ClassicPackPool` is for a pack that isn't on our daily-recalculated odds; none is listed today, but handle it in case one is added.
       parameters:
@@ -3019,7 +3019,7 @@ components:
             - type: array
               items: { $ref: '#/components/schemas/Odds' }
             - $ref: '#/components/schemas/Odds'
-        reason: { type: [string, 'null'], description: 'On `PACK_UNAVAILABLE`, why the pack can''t open.' }
+        reason: { type: [string, 'null'], description: 'On `PACK_UNAVAILABLE`, why the pack can''t open. On `ODDS_UNAVAILABLE` from Create an order: `Out of stock`, `Odds maintenance in progress` or `Not available right now`.' }
         status: { type: string, description: 'On `NOT_PULLED`, the order''s status; on `ALREADY_PAID`, the payment''s; on `BAD_TRANSITION`, the shipment''s.' }
         unpaid_packs: { type: integer, description: 'On `TOO_MANY_UNPAID_ORDERS`, the wallet''s unpaid packs.' }
         argument: { type: string, description: 'On `MISSING_ARGUMENT`, `UNKNOWN_ARGUMENT` and `BAD_ARGUMENT` from the MCP server, the argument.' }
@@ -3330,6 +3330,7 @@ components:
         label: { type: string }
         tagline: { type: string }
         available: { type: boolean, description: 'Whether these odds are selling right now.' }
+        reason: { type: string, enum: ['Out of stock', 'Odds maintenance in progress', 'Not available right now'], description: 'Only when `available` is false: why.' }
         fresh_buyback_rate: { type: number, description: 'The sell-back rate in the fresh window, as a fraction (`1` = 100%).' }
         consolation_probability: { type: [number, 'null'], description: 'The chance of the pack''s consolation prize, where it has one.' }
         bands:
