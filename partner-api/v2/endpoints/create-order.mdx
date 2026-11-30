@@ -101,7 +101,7 @@ If the chosen odds stop selling before the payment settles, the pack isn't opene
 | `403` | `WALLET_BLOCKED` | This wallet may not buy from CatchBack |
 | `403` | `CUSTOMER_BLOCKED` | Non-crypto model: we can't sell to this customer. Don't retry |
 | `404` | `PACK_NOT_OFFERED` | That pack isn't sold through your program |
-| `409` | `ODDS_UNAVAILABLE` | Those odds aren't selling right now (on a pack that sells the odds choice, this is also how a sold-out pack answers); `odds` echoes the choice. Nothing is created |
+| `409` | `ODDS_UNAVAILABLE` | Those odds aren't selling right now (on a pack that sells the odds choice, this is also how a sold-out pack answers); `odds` echoes the choice and `reason` says why: `Out of stock`, `Odds maintenance in progress` or `Not available right now`. Nothing is created |
 | `409` | `PACK_UNAVAILABLE` | A pack that sells only its own odds can't open right now; `reason` says why. Nothing is created |
 | `422` | `IDEMPOTENCY_KEY_REUSED` | The key was already used for a different order |
 | `429` | `TOO_MANY_UNPAID_ORDERS` | Crypto Wallet model: this wallet has too many unpaid packs in your program. The body has `unpaid_packs`, `limit` and `retry_after_seconds`. Have it pay one, or wait |

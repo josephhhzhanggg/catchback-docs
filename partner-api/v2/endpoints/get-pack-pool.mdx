@@ -8,7 +8,7 @@ Scope: `nft:orders`
 
 What one pack can pull at one [odds choice](/partner-api/v2/odds): the value bands with their chances, whether those odds are selling right now, and every item a pull can produce. This is the same information as the odds panel in our app, so show it to your customers before they buy.
 
-The pool is live stock. Each item in it is one physical item, so an item that is pulled leaves the pool, though other copies of the same card can stay in it. Both catalog reads (List packs and Get a pack's odds and pool) can be up to a minute old: we cache them for a minute, so repeat reads are fast however often you call them (the first read after a quiet spell or a deploy can take several seconds). Stock is checked again when you create the order, so a pack that sold out in that minute is refused there: `409 ODDS_UNAVAILABLE` (with `odds`) on a pack that sells the odds choice, `409 PACK_UNAVAILABLE` (with its `reason`) on one that sells only its own odds.
+The pool is live stock. Each item in it is one physical item, so an item that is pulled leaves the pool, though other copies of the same card can stay in it. Both catalog reads (List packs and Get a pack's odds and pool) can be up to a minute old: we cache them for a minute, so repeat reads are fast however often you call them (the first read after a quiet spell or a deploy can take several seconds). Stock is checked again when you create the order, so a pack that sold out in that minute is refused there: `409 ODDS_UNAVAILABLE` (with `odds` and its `reason`) on a pack that sells the odds choice, `409 PACK_UNAVAILABLE` (with its `reason`) on one that sells only its own odds.
 
 <ParamField query="pack_type" type="string" required>
   A `pack_type` from [List packs](/partner-api/v2/endpoints/list-packs).
@@ -30,6 +30,7 @@ The pool is live stock. Each item in it is one physical item, so an item that is
 <ResponseField name="label" type="string">Its display label, e.g. `Hot`.</ResponseField>
 <ResponseField name="tagline" type="string">A short description, e.g. `Fewer hits, bigger chase`.</ResponseField>
 <ResponseField name="available" type="boolean">Whether these odds are selling right now.</ResponseField>
+<ResponseField name="reason" type="string">Only when `available` is false: `Out of stock`, `Odds maintenance in progress` or `Not available right now`.</ResponseField>
 <ResponseField name="fresh_buyback_rate" type="number">The sell-back rate in the fresh window, as a fraction (`1` = 100%). See [Sell-back](/partner-api/v2/sell-back#what-a-sell-back-pays).</ResponseField>
 <ResponseField name="consolation_probability" type="number | null">The chance of the pack's consolation prize, where it has one, else null.</ResponseField>
 <ResponseField name="bands" type="object[]">
@@ -43,12 +44,13 @@ The pool is live stock. Each item in it is one physical item, so an item that is
   Every item a pull can produce at these odds, highest value first, each with the `band` it sits in. Each item carries its catalog fields (name, set, year, grade, cert, images, `market_value`, `market_value_last_updated`, and `price`, its listed price in our shop, which sell-backs don't use).
 </ResponseField>
 
-### Packs that sell only their own odds
+### Two response shapes
 
-A pack that sells only its own odds answers `odds: "classic"` with its own band shape:
+Every pack listed today, including ones that sell only Classic (such as `catchbox_lite`), returns the band shape above. A pack that isn't on our daily-recalculated odds would return a bucket shape instead. None is listed today, but handle it in case one is added:
 
+- `odds: "classic"`;
 - `bands[]` with `bucket_id`, `label`, `min_value`, `max_value`, `odds`, `is_consolation` and `hittable_cards`;
-- `cards[]` with `bucket_id`;
+- `cards[]` with `bucket_id` instead of `band`;
 - `chase`: `{ card, probability, odds_label, label, ends_at }` when a chase item is on offer, else null;
 - `odds_choices: [{ "odds": "classic", "label": "Classic", "available": true }]`, the same shape as every other pack.
 
@@ -60,7 +62,7 @@ A pack that sells only its own odds answers `odds: "classic"` with its own band 
 | `400` | `BAD_CATEGORY` | Unknown `category` |
 | `400` | `BAD_ODDS` | `odds` isn't `standard`, `hot`, `chill` or `classic`, or the pack doesn't sell it; in the second case `odds` lists the choices it sells |
 | `404` | `PACK_NOT_OFFERED` | That pack isn't sold through your program |
-| `409` | `ODDS_UNAVAILABLE` | Those odds aren't selling right now |
+| `409` | `ODDS_UNAVAILABLE` | Those odds aren't published for the pack right now |
 
 <RequestExample>
 ```bash cURL

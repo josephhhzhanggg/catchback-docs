@@ -24,7 +24,9 @@ Customers choose the odds they buy at, exactly as in our app. The odds shown are
 - `odds`: the odds choices the pack sells, in the order our app's picker shows them;
 - `default_odds`: the one an order gets when it names none (Standard wherever it is sold).
 
-Whether a particular odds choice is selling right now is on the pool endpoint.
+A pack can sell a single choice: only `classic` (its own bands), or only `standard` (for example `psa10_champions`). Show the picker only when `odds` has more than one entry.
+
+The catalog's `available` follows the default odds, as our app's shelf does: a Standard with an empty value band takes the whole pack off sale, but a Standard out for odds maintenance leaves the other choices on sale. Whether a particular odds choice is selling right now is on the pool endpoint. Both reads are cached for up to a minute and serve the cached copy while they refresh, so a read can show the state as of a minute ago; stock is checked again when you create the order.
 
 ## Show the odds before the customer buys
 
@@ -45,5 +47,5 @@ curl "https://sandbox.catchbackcards.com/api/partner/v2/catalog/packs/pool?pack_
 Pass `odds` to [`POST /orders`](/partner-api/v2/endpoints/create-order). The order's `odds` is the odds the pack is opened at.
 
 - An `odds` value the pack doesn't sell is `400 BAD_ODDS`, with `odds` listing the choices it sells.
-- Odds that aren't selling right now are `409 ODDS_UNAVAILABLE`, and nothing is created: try another choice or later.
+- Odds that aren't selling right now are `409 ODDS_UNAVAILABLE`, and nothing is created: try another choice or later. Its `reason` says why (`Out of stock`, `Odds maintenance in progress` or `Not available right now`), as the pool's `reason` does for odds that read `available: false`.
 - If those odds stop selling before the payment settles, the pack isn't opened at other odds: the order goes to `refund_due` and the customer is refunded.
