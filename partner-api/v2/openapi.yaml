@@ -762,7 +762,7 @@ paths:
       x-moves-money: true
       summary: Create a sell-back quote
       description: |-
-        A quote fixes the amount, the payer and the payout destination, and expires 10 minutes after it is issued, or when the 5-minute fresh window ends if the quote is at the fresh rate (whichever is sooner). Every call issues a new quote; an unused quote just expires. Takes no `Idempotency-Key`.
+        A quote fixes the amount, the payer and the payout destination, and expires 10 minutes after it is issued, or when the fresh window ends if the quote is at the fresh rate (whichever is sooner). Every call issues a new quote; an unused quote just expires. Takes no `Idempotency-Key`.
 
         - **EVM** (`family: "evm"`): the holder's wallet calls `burnWithQuote(quote, signature)` on `contract`, passing `quote` exactly as returned. `tokenId`, `amount` (USDC, 6 decimals) and `expiresAt` (unix seconds) are decimal strings.
         - **Solana** (`family: "solana"`): `transaction` moves the asset to `vault` with the quote id as a memo; the holder signs and sends it unchanged before `last_valid_block_height` and `expires_at`.
@@ -1468,9 +1468,16 @@ paths:
       description: |-
         **non-crypto programs only.** [Non-crypto model](/partner-api/v2/settlement).
 
-        The cards your orders pulled into this customer's vault that they still hold, newest first, each with what it sells back for right now. A sold or shipped card leaves the vault. A customer you have never sold to has an empty vault (not a `404`); the customer shipment operations answer `404 CUSTOMER_NOT_FOUND` for one. `truncated` is true when the customer has more pulls than one read covers (200).
+        The cards your orders pulled into this customer's vault that they still hold, newest order first (a multi-pack order's cards in pack order, as List orders shows them), each with what it sells back for right now. A sold or shipped card leaves the vault. A customer you have never sold to has an empty vault (not a `404`); the customer shipment operations answer `404 CUSTOMER_NOT_FOUND` for one.
+
+        Page with `limit` and `cursor` until `next_cursor` is `null`: only `next_cursor: null` means you have the whole vault. A page can hold fewer cards than `limit`, even none, with a `next_cursor`, when the customer sold back or shipped many cards in a row. `truncated` is kept for integrations from before paging and is `true` exactly when `next_cursor` is set.
       parameters:
         - $ref: '#/components/parameters/Customer'
+        - name: limit
+          in: query
+          description: Cards per page, 1-100.
+          schema: { type: integer, minimum: 1, maximum: 100, default: 100 }
+        - $ref: '#/components/parameters/Cursor'
       responses:
         '200':
           description: The vault.
@@ -1484,9 +1491,19 @@ paths:
                     order_id: acme-ord-7f3a91
                     pulled_at: '2026-11-24T18:02:11.317Z'
                     value_at_pull: 31
-                    sellback: { amount: 31, rate: 1, fresh: true, locked_until: '2026-12-01T18:02:11.317Z' }
-                truncated: false
-        '400': { $ref: '#/components/responses/CustomerBadRequest' }
+                    sellback: { amount: 31, rate: 1, fresh: true, fresh_until: '2026-11-24T18:07:11.317Z', locked_until: '2026-12-01T18:02:11.317Z' }
+                next_cursor: WyIyMDI2LTExLTI0VDE4OjAyOjExLjMxNzQ1NiswMDowMCIsIjlkMWY0YzJlLS4uLiJd
+                truncated: true
+        '400':
+          description: |-
+            - `NOT_PARTNER_SETTLED`: your program pays through customer wallets; use the wallet, token and shipment operations.
+            - `BAD_CUSTOMER`: `customer` isn't 1-128 characters of `A-Za-z0-9_.:-`, or is only dots.
+            - `BAD_CURSOR`: `cursor` isn't a `next_cursor` from a previous page.
+            - `BAD_LIMIT`: `limit` isn't 1-100.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+              example: { error: cursor must be a next_cursor from a previous page, code: BAD_CURSOR }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '429': { $ref: '#/components/responses/RateLimited' }
@@ -3657,7 +3674,7 @@ components:
               properties:
                 amount: { type: number }
                 rate: { type: number, description: 'As a fraction of the basis.' }
-                fresh: { type: boolean, description: 'True inside the 5-minute fresh window.' }
+                fresh: { type: boolean, description: 'True inside the fresh window.' }
                 locked_until: { type: [string, 'null'], format: date-time, description: 'When the 7-day value lock ends.' }
     SellbackPhase:
       type: object
@@ -3671,14 +3688,14 @@ components:
     SellbackOffer:
       type: object
       description: |-
-        Today's sell-back for a live, confirmed token. The offer is anchored to the token, not its holder, so a trade changes nothing: the fresh rate for the first 5 minutes after the token is confirmed, then 80% of the value at pull until 7 days after the pull, then 80% of the current market value. Goods never pay more than their value at pull. [Sell-back](/partner-api/v2/sell-back).
+        Today's sell-back for a live, confirmed token. The offer is anchored to the token, not its holder, so a trade changes nothing: the fresh rate for the first 5 minutes after the token is confirmed (on our standard terms; your program's terms can set another window, or none), then 80% of the value at pull until 7 days after the pull, then 80% of the current market value. Goods never pay more than their value at pull. [Sell-back](/partner-api/v2/sell-back).
       required: [amount, rate, fresh, value_locked, fresh_until, locked_until, schedule]
       properties:
         amount: { type: number }
         rate: { type: number }
         fresh: { type: boolean }
         value_locked: { type: boolean, description: 'True while the 7-day value lock holds the amount.' }
-        fresh_until: { type: [string, 'null'], format: date-time, description: 'When the 5-minute fresh window ends (or ended).' }
+        fresh_until: { type: [string, 'null'], format: date-time, description: 'When the fresh window ends (or ended): 5 minutes after confirmation on our standard terms, or your terms'' own window. Null when your terms'' fresh rate has no expiry; then `locked_until` is null too and the amount stays fixed at the value when pulled.' }
         locked_until: { type: [string, 'null'], format: date-time, description: 'When the value lock lifts.' }
         schedule:
           type: array
@@ -4192,18 +4209,19 @@ components:
             amount: { type: number, description: 'The payout, in dollars.' }
             rate: { type: number, description: 'The share of the basis paid (1 = 100%).' }
             fresh: { type: boolean, description: 'True inside the fresh window after the pull, at the higher rate.' }
-            fresh_until: { type: [string, 'null'], format: date-time, description: 'When the fresh window ends (or ended): 5 minutes after `pulled_at`.' }
+            fresh_until: { type: [string, 'null'], format: date-time, description: 'When the fresh window ends (or ended): 5 minutes after `pulled_at` on our standard terms, or your terms'' own window. Null when your terms'' fresh rate has no expiry; then `locked_until` is null too and the amount stays fixed at the value when pulled.' }
             locked_until: { type: [string, 'null'], format: date-time, description: 'Until then the offer is based on the value when the card was acquired, so a price change doesn''t move it.' }
     CustomerVault:
       type: object
-      required: [customer, cards, truncated]
+      required: [customer, cards, next_cursor, truncated]
       properties:
         customer: { type: string }
         cards:
           type: array
-          description: Newest first.
+          description: Newest order first. Up to `limit`; can be fewer, even none, while `next_cursor` is set.
           items: { $ref: '#/components/schemas/VaultCard' }
-        truncated: { type: boolean, description: 'True when the customer has more pulls than one read covers (200).' }
+        next_cursor: { $ref: '#/components/schemas/NextCursor' }
+        truncated: { type: boolean, description: 'Kept for integrations from before paging: true exactly when `next_cursor` is set.' }
     CustomerSellbackRequest:
       type: object
       properties:

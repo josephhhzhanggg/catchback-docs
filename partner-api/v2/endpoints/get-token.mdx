@@ -33,10 +33,10 @@ Any token of your program, live or burned: who holds it, the item behind it, and
       <Expandable title="sellback">
         <ResponseField name="amount" type="number">What a sell-back pays right now, in dollars. Indicative: only a quote fixes it.</ResponseField>
         <ResponseField name="rate" type="number">As a fraction, e.g. `0.8`.</ResponseField>
-        <ResponseField name="fresh" type="boolean">True inside the 5-minute fresh window.</ResponseField>
+        <ResponseField name="fresh" type="boolean">True inside the fresh window.</ResponseField>
         <ResponseField name="value_locked" type="boolean">True while the 7-day value lock holds the amount.</ResponseField>
-        <ResponseField name="fresh_until" type="string">When the 5-minute fresh window ends (or ended).</ResponseField>
-        <ResponseField name="locked_until" type="string">When the lock lifts.</ResponseField>
+        <ResponseField name="fresh_until" type="string | null">When the fresh window ends (or ended): 5 minutes after confirmation on our standard terms, or your terms' own window. `null` when your terms' fresh rate has no expiry; then `locked_until` is `null` too and the amount stays fixed at the value when pulled.</ResponseField>
+        <ResponseField name="locked_until" type="string | null">When the lock lifts.</ResponseField>
         <ResponseField name="schedule" type="object[]">
           What a sell-back pays from now on, one phase per row: `from`, `until` (null for the last, open-ended phase), `rate` and `amount`. A `fixed: true` amount is locked; a `fixed: false` amount follows the market and is today's estimate.
         </ResponseField>

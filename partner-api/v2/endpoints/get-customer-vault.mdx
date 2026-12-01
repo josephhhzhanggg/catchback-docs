@@ -8,28 +8,37 @@ Scope: `nft:orders`
 
 For [Non-crypto model](/partner-api/v2/settlement) programs only; a Crypto Wallet program gets `400 NOT_PARTNER_SETTLED`.
 
-The cards your orders pulled into this customer's vault that they still hold, newest first, each with what a sell-back pays right now. A sold or shipped card leaves the vault. A customer you have never sold to has an empty vault, not a `404` (the customer shipment endpoints do answer `404 CUSTOMER_NOT_FOUND` for one).
+The cards your orders pulled into this customer's vault that they still hold, newest order first (a multi-pack order's cards in pack order, as [List orders](/partner-api/v2/endpoints/list-orders) shows them), each with what a sell-back pays right now. A sold or shipped card leaves the vault. A customer you have never sold to has an empty vault, not a `404` (the customer shipment endpoints do answer `404 CUSTOMER_NOT_FOUND` for one).
 
 <ParamField path="customer" type="string" required>
   Your own id for the customer, as you sent it as `customer` on [Create an order](/partner-api/v2/endpoints/create-order). 1-128 characters of `A-Z a-z 0-9 _ . : -`, not dots alone.
 </ParamField>
+<ParamField query="limit" type="integer" default="100">
+  Cards per page, 1-100.
+</ParamField>
+<ParamField query="cursor" type="string">
+  The `next_cursor` of the previous page. Opaque: pass it back unchanged. Omit for the first page.
+</ParamField>
+
+Keep reading while `next_cursor` isn't `null`: only `next_cursor: null` means you have the whole vault. A page can hold fewer cards than `limit`, even none, with a `next_cursor`, when the customer has sold back or shipped many cards in a row: follow it anyway. A card sold or shipped between two reads drops out of the later page; a card pulled after your first read appears on the first page of your next full read, not on a later page of this one.
 
 ## Response
 
 <ResponseField name="customer" type="string">The id you asked for.</ResponseField>
 <ResponseField name="cards" type="object[]">
-  Newest first.
+  Newest order first. Up to `limit`; can be fewer, even none, while `next_cursor` is set.
   <Expandable title="card">
     <ResponseField name="card" type="object">`id` (pass it as `card_id` to [sell it back](/partner-api/v2/endpoints/sell-back-customer-card) or [ship it](/partner-api/v2/endpoints/create-customer-shipment)), `category` and `name`.</ResponseField>
     <ResponseField name="order_id" type="string">The `order_id` (your `Idempotency-Key`) of the order that pulled it.</ResponseField>
     <ResponseField name="pulled_at" type="string" />
     <ResponseField name="value_at_pull" type="number">The card's value when it was pulled, in dollars.</ResponseField>
     <ResponseField name="sellback" type="object">
-      What a sell-back pays right now: `amount` (dollars), `rate` (1 = 100%), `fresh` (true inside the fresh window after the pull, at the higher rate), `fresh_until` (when that window ends: 5 minutes after `pulled_at`) and `locked_until` (for 7 days after a card is acquired its offer is based on its value when acquired, so a price change in that time doesn't move it).
+      What a sell-back pays right now: `amount` (dollars), `rate` (1 = 100%), `fresh` (true inside the fresh window after the pull, at the higher rate), `fresh_until` (when that window ends: 5 minutes after `pulled_at` on our standard terms, or your terms' own window; `null` when your terms' fresh rate has no expiry) and `locked_until` (for 7 days after a card is acquired its offer is based on its value when acquired, so a price change in that time doesn't move it; `null` with a fresh rate that has no expiry, and the amount then stays fixed at the value when pulled).
     </ResponseField>
   </Expandable>
 </ResponseField>
-<ResponseField name="truncated" type="boolean">`true` when the customer has more pulls than one read covers (200).</ResponseField>
+<ResponseField name="next_cursor" type="string | null">Pass it back unchanged as `cursor` for the next page. Null on the last page.</ResponseField>
+<ResponseField name="truncated" type="boolean">Kept for integrations from before paging: `true` exactly when `next_cursor` is set.</ResponseField>
 
 ## Errors
 
@@ -37,10 +46,12 @@ The cards your orders pulled into this customer's vault that they still hold, ne
 |---|---|---|
 | `400` | `NOT_PARTNER_SETTLED` | Your program pays through customer wallets; read [a wallet's tokens](/partner-api/v2/endpoints/list-wallet-tokens) instead |
 | `400` | `BAD_CUSTOMER` | `customer` isn't 1-128 characters of `A-Z a-z 0-9 _ . : -`, or is only dots |
+| `400` | `BAD_LIMIT` | `limit` isn't 1-100 |
+| `400` | `BAD_CURSOR` | `cursor` isn't a `next_cursor` from a previous page |
 
 <RequestExample>
 ```bash cURL
-curl https://sandbox.catchbackcards.com/api/partner/v2/customers/user-1842/vault \
+curl "https://sandbox.catchbackcards.com/api/partner/v2/customers/user-1842/vault?limit=100" \
   -H "Authorization: Bearer $CATCHBACK_KEY"
 ```
 </RequestExample>
@@ -58,7 +69,8 @@ curl https://sandbox.catchbackcards.com/api/partner/v2/customers/user-1842/vault
       "sellback": { "amount": 31, "rate": 1, "fresh": true, "fresh_until": "2026-11-24T18:07:11.317Z", "locked_until": "2026-12-01T18:02:11.317Z" }
     }
   ],
-  "truncated": false
+  "next_cursor": "WyIyMDI2LTExLTI0VDE4OjAyOjExLjMxNzQ1NiswMDowMCIsIjlkMWY0YzJlLS4uLiJd",
+  "truncated": true
 }
 ```
 </ResponseExample>
