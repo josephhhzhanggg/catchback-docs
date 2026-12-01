@@ -43,7 +43,7 @@ The errors every endpoint can return before it does anything else (`401`, `403`,
 | `BAD_RECIPIENT` | `400` | orders | `recipient` is not a wallet address on your mint chain: a mixed-case EVM address with a bad EIP-55 checksum, or the zero address, your NFT contract, Permit2 or USDC |
 | `BAD_PACK` | `400` | orders, pool | `pack_type` missing |
 | `BAD_CATEGORY` | `400` | catalog, orders, pool, customer card, customer sell-back | Unknown `category` |
-| `BAD_ODDS` | `400` | orders, pool | `odds` not `standard`, `hot`, `chill` or `classic`, or not one the pack sells; in the second case the body's `odds` lists the choices it sells |
+| `BAD_ODDS` | `400` | orders, pool | `odds` not `standard`, `hot`, `chill`, `fifty_fifty` or `classic`, or not one the pack sells to your program; in the second case the body's `odds` lists the choices it sells |
 | `BAD_QUANTITY` | `400` | orders | `quantity` isn't a whole number from 1 to 10 |
 | `ODDS_UNAVAILABLE` | `409` | orders, pool | Those odds aren't selling right now; try another choice or later. On orders, `reason` says why: `Out of stock`, `Odds maintenance in progress` or `Not available right now`. Nothing is created |
 | `BAD_REFUND_ADDRESS` | `400` | orders | No usable EVM `refund_address` (required when you mint on Solana), or one of the addresses refused for `recipient` |

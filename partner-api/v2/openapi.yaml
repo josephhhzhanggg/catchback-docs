@@ -215,7 +215,7 @@ paths:
           description: |-
             - `BAD_PACK`: `pack_type` missing (or over 100 characters).
             - `BAD_CATEGORY`: unknown `category`.
-            - `BAD_ODDS`: `odds` isn't `standard`, `hot`, `chill` or `classic`, or isn't one the pack sells; in the second case `odds` lists the choices it sells.
+            - `BAD_ODDS`: `odds` isn't `standard`, `hot`, `chill`, `fifty_fifty` or `classic`, or isn't one the pack sells to your program; in the second case `odds` lists the choices it sells.
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
@@ -374,7 +374,7 @@ paths:
             - `BAD_RECIPIENT`: `recipient` is not a wallet address on your mint chain (a mixed-case EVM address needs a valid EIP-55 checksum), or it is the zero address, your program's NFT contract, Permit2 or USDC.
             - `BAD_PACK`: `pack_type` missing.
             - `BAD_CATEGORY`: unknown `category`.
-            - `BAD_ODDS`: `odds` isn't `standard`, `hot`, `chill` or `classic`, or not one the pack sells (then `odds` lists the choices it sells).
+            - `BAD_ODDS`: `odds` isn't `standard`, `hot`, `chill`, `fifty_fifty` or `classic`, or not one the pack sells to your program (then `odds` lists the choices it sells).
             - `BAD_QUANTITY`: `quantity` isn't a whole number from 1 to 10.
             - `BAD_REFUND_ADDRESS`: no usable EVM `refund_address` (required when you mint on Solana), or one of the addresses refused for `recipient`.
             - `BAD_PARTNER_USER_REF`: `partner_user_ref` isn't 1-128 characters of `A-Za-z0-9_.:-`.
@@ -3334,9 +3334,9 @@ components:
       description: 'The category of an item a pack pulled: a pack''s categories plus `singles`, the raw ungraded singles some packs pull.'
     Odds:
       type: string
-      enum: [standard, hot, chill, classic]
+      enum: [standard, hot, chill, fifty_fifty, classic]
       description: |-
-        The odds a pack is opened at, as in our app's picker. Standard, Hot and Chill share one value-band ladder and differ only in the chance of each band; Classic is the pack's own bands and chances, sold only where those bands are published. A pack that sells only its own odds sells just `classic`. [Odds](/partner-api/v2/odds).
+        The odds a pack is opened at, as in our app's picker. Standard, Hot and Chill share one value-band ladder and differ only in the chance of each band; 50/50 (`fifty_fifty`) is two bands at exactly even chances, a small loss or a pull worth about twice the price, offered only on the packs that sell it in our app, once it is open to every customer there, and never on a program with its own agreed pricing terms; Classic is the pack's own bands and chances, sold only where those bands are published. A pack that sells only its own odds sells just `classic`. [Odds](/partner-api/v2/odds).
     Item:
       type: object
       description: An item's catalog fields. Which fields an item has depends on its category; every one can be absent or null.
