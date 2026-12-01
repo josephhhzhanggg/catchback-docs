@@ -6,7 +6,7 @@ description: "A signed sell-back quote (EVM) or an unsigned transaction (Solana)
 
 Scope: `nft:orders`
 
-A quote fixes the amount, the payer and the payout destination, and **expires 10 minutes** after it is issued, or when the 5-minute fresh window ends if the quote is at the fresh rate (whichever is sooner). Every call issues a new quote; an unused quote just expires. This endpoint takes no `Idempotency-Key`.
+A quote fixes the amount, the payer and the payout destination, and **expires 10 minutes** after it is issued, or when the fresh window ends if the quote is at the fresh rate (whichever is sooner). Every call issues a new quote; an unused quote just expires. This endpoint takes no `Idempotency-Key`.
 
 What the holder does with it: [Sell-back](/partner-api/v2/sell-back).
 

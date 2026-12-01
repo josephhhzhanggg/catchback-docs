@@ -5,6 +5,12 @@ description: "What changed in Partner API v2, newest first."
 
 Changes to `v2` are additive: a response can gain fields, an enum can gain values, and a new endpoint can appear, so build your parser to ignore what it doesn't know. Dates are US Pacific time.
 
+<Update label="December 1, 2026" description="Vault paging and your own sell-back window">
+  - Non-crypto model: [`GET /customers/{customer}/vault`](/partner-api/v2/endpoints/get-customer-vault) pages with `limit` (1-100, default 100) and `cursor`, like the other list endpoints, so you can read a customer's whole vault, not just their newest 200 pulls. The response carries `next_cursor`; read until it is `null`. A page can be short, even empty, with a `next_cursor`. `truncated` stays and is `true` exactly when `next_cursor` is set. New errors: `BAD_LIMIT`, `BAD_CURSOR`.
+  - Non-crypto model: vault cards are listed newest order first, and a multi-pack order's cards in pack order, as `GET /orders` lists them.
+  - A program can have its own sell-back terms, shown in your manager. A vault card's and a token's `fresh_until` follows them: 5 minutes on our standard terms, your own window otherwise, and `null` when your terms' fresh rate has no expiry. Then `locked_until` is `null` too and the amount stays fixed at the value when pulled.
+</Update>
+
 <Update label="November 26, 2026" description="Fixes from end-to-end testing">
   - Sell-back quotes (`GET /quotes`, `GET /quotes/{quoteId}`, `sellback.updated`) and one-token shipments (create, `GET /shipments`, `GET /shipments/{id}`, `nft_shipment.updated`) carry `token_id`, so a payout or a box can be tied to its item.
   - Non-crypto model: a vault card's `sellback` carries `fresh_until`, when its fresh window ends.

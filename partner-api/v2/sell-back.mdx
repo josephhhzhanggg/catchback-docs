@@ -38,7 +38,7 @@ curl -X POST "https://sandbox.catchbackcards.com/api/partner/v2/tokens/812645739
   -d '{ "kind": "sellback", "holder": "0x8f3c...e21a", "payout_chain": "evm:8453", "payout_address": "0x8f3c...e21a" }'
 ```
 
-A quote fixes the amount, the payer and the payout destination, and **expires 10 minutes** after it is issued, or when the 5-minute fresh window ends if the quote is at the fresh rate (whichever is sooner). Every call issues a new quote; an unused quote just expires. A token with a paid [shipment](/partner-api/v2/shipping) waiting for its burn can't be sold back: the quote, and a burn with any other quote, answer `409 TOKEN_IN_SHIPMENT`. A `payout_address` that could never pass the USDC on (the zero address, your NFT contract, Permit2, USDC itself) is refused with `BAD_PAYOUT_ADDRESS`; smart-contract wallets are fine. Fields and errors: [Quote a sell-back](/partner-api/v2/endpoints/create-sellback-quote).
+A quote fixes the amount, the payer and the payout destination, and **expires 10 minutes** after it is issued, or when the fresh window ends if the quote is at the fresh rate (whichever is sooner). Every call issues a new quote; an unused quote just expires. A token with a paid [shipment](/partner-api/v2/shipping) waiting for its burn can't be sold back: the quote, and a burn with any other quote, answer `409 TOKEN_IN_SHIPMENT`. A `payout_address` that could never pass the USDC on (the zero address, your NFT contract, Permit2, USDC itself) is refused with `BAD_PAYOUT_ADDRESS`; smart-contract wallets are fine. Fields and errors: [Quote a sell-back](/partner-api/v2/endpoints/create-sellback-quote).
 
 ## EVM: burn with the signed quote
 

@@ -51,7 +51,17 @@ The daily limits count every order accepted that UTC day. A pack that was accept
 
 ## Their vault: `GET /customers/{customer}/vault`
 
-The cards the customer holds now, newest first, each with what it sells back for at this moment:
+The cards the customer holds now, newest order first, each with what it sells back for at this moment.
+The cards of one multi-pack order are listed in pack order, as `GET /orders` lists them.
+Pages work as on the other list endpoints: `limit` (1-100, default 100) and `cursor`, the `next_cursor` of the page before, unchanged.
+
+```bash
+curl "$CATCHBACK_BASE_URL/api/partner/v2/customers/user-1842/vault?limit=100" \
+  -H "Authorization: Bearer $CATCHBACK_KEY"
+# then, while next_cursor isn't null:
+curl "$CATCHBACK_BASE_URL/api/partner/v2/customers/user-1842/vault?limit=100&cursor=$NEXT_CURSOR" \
+  -H "Authorization: Bearer $CATCHBACK_KEY"
+```
 
 ```json
 {
@@ -65,11 +75,18 @@ The cards the customer holds now, newest first, each with what it sells back for
       "sellback": { "amount": 31, "rate": 1, "fresh": true, "fresh_until": "2026-11-24T18:07:11Z", "locked_until": "2026-12-01T18:02:11Z" }
     }
   ],
-  "truncated": false
+  "next_cursor": "WyIyMDI2LTExLTI0VDE4OjAyOjExLjQxMjAwMSswMDowMCIsIjk…",
+  "truncated": true
 }
 ```
 
-`sellback.fresh` is true while the card is in its fresh window after the pull, at the higher rate; `fresh_until` is when that window ends (5 minutes after `pulled_at`). `card.id` is the same id as the item in the pack's pool, so its image and grade are on [Get a pack's odds and pool](/partner-api/v2/endpoints/get-pack-pool). For 7 days after a card is acquired its sell-back is based on its value when acquired (`locked_until`), so a price change in that time doesn't move the offer. A sold or shipped card leaves the vault. `truncated: true` means the customer has more pulls than one read covers. A customer id you have never sold to returns an empty vault (`200`), not a `404`; the shipment endpoints answer `404 CUSTOMER_NOT_FOUND` for one.
+`sellback.fresh` is true while the card is in its fresh window after the pull, at the higher rate; `fresh_until` is when that window ends (5 minutes after `pulled_at` on our standard terms, or your terms' own window), and `null` when your terms' fresh rate has no expiry. `card.id` is the same id as the item in the pack's pool, so its image and grade are on [Get a pack's odds and pool](/partner-api/v2/endpoints/get-pack-pool). For 7 days after a card is acquired its sell-back is based on its value when acquired (`locked_until`), so a price change in that time doesn't move the offer; with no expiry, `locked_until` is `null` too and the amount stays fixed at the value when pulled. A sold or shipped card leaves the vault. A customer id you have never sold to returns an empty vault (`200`), not a `404`; the shipment endpoints answer `404 CUSTOMER_NOT_FOUND` for one.
+
+Keep reading while `next_cursor` isn't `null`: only `next_cursor: null` means you have the whole vault.
+A page can hold fewer cards than `limit`, even none, with a `next_cursor`, when the customer has sold back or shipped many cards in a row: follow it anyway.
+`truncated` is kept for integrations from before paging and is `true` exactly when `next_cursor` is set.
+A card sold or shipped between two reads drops out of the later page; a card pulled after your first read appears on the first page of your next full read, not on a later page of this one.
+Errors: `BAD_CUSTOMER`, `BAD_LIMIT` (`limit` isn't 1-100), `BAD_CURSOR` (`cursor` isn't a `next_cursor` from this endpoint).
 
 ## Sell back: `POST /customers/{customer}/cards/{card_id}/sellback`
 

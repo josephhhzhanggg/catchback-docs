@@ -166,6 +166,8 @@ curl -X POST "$CATCHBACK_BASE_URL/api/partner/v2/orders" \
 curl "$CATCHBACK_BASE_URL/api/partner/v2/customers/$CUSTOMER/vault" -H "Authorization: Bearer $CATCHBACK_KEY"
 ```
 
+Two cards fit on one page. A bigger vault comes in pages: pass `next_cursor` back as `?cursor=` until it is `null` ([Get a customer's vault](/partner-api/v2/endpoints/get-customer-vault)).
+
 **3. Sell one back.** The payout is credited to your statement:
 
 ```bash
