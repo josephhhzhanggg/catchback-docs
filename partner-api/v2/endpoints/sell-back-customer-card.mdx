@@ -18,6 +18,9 @@ A card sells once: a retry returns the first sale with `status: "already_sold"` 
 <ParamField path="card_id" type="string" required>
   A `card.id` from the customer's vault. A UUID matches in any case.
 </ParamField>
+<ParamField body="category" type="string">
+  The card's `category` from the vault. Only needed if the customer holds two cards with the same id in different catalogs; without it the one from the newest order is sold.
+</ParamField>
 <ParamField body="min_payout" type="number">
   The least to accept, in dollars. A lower current offer is refused with `409 PRICE_CHANGED` and nothing is sold. Send what you showed your customer.
 </ParamField>
@@ -45,6 +48,7 @@ A card sells once: a retry returns the first sale with `status: "already_sold"` 
 | `400` | `BAD_CUSTOMER` | `customer` isn't 1-128 characters of `A-Z a-z 0-9 _ . : -`, or is only dots |
 | `400` | `BAD_CARD` | `card_id` isn't 1-128 characters of `A-Z a-z 0-9 _ . : -` (a well-formed id not in the vault is `CARD_NOT_IN_VAULT`) |
 | `400` | `BAD_JSON` | The body isn't JSON |
+| `400` | `BAD_CATEGORY` | `category` isn't one of the catalogs |
 | `400` | `BAD_MIN_PAYOUT` | `min_payout` isn't a non-negative number |
 | `404` | `CUSTOMER_NOT_FOUND` | No customer with that id has bought from your program |
 | `404` | `CARD_NOT_IN_VAULT` | Your program didn't pull that card into this customer's vault |
