@@ -164,6 +164,7 @@
             "group": "Non-crypto model endpoints",
             "pages": [
               "partner-api/v2/endpoints/get-customer-vault",
+              "partner-api/v2/endpoints/get-customer-card",
               "partner-api/v2/endpoints/sell-back-customer-card",
               "partner-api/v2/endpoints/estimate-customer-shipment",
               "partner-api/v2/endpoints/create-customer-shipment",

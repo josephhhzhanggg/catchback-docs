@@ -51,7 +51,7 @@ The daily limits count every order accepted that UTC day. A pack that was accept
 
 ## Their vault: `GET /customers/{customer}/vault`
 
-The cards the customer holds now, newest order first, each with what it sells back for at this moment.
+The cards the customer holds now, newest order first, each with its card as it is right now (market value, grade, cert, images) and what it sells back for at this moment.
 The cards of one multi-pack order are listed in pack order, as `GET /orders` lists them.
 Pages work as on the other list endpoints: `limit` (1-100, default 100) and `cursor`, the `next_cursor` of the page before, unchanged.
 
@@ -68,7 +68,12 @@ curl "$CATCHBACK_BASE_URL/api/partner/v2/customers/user-1842/vault?limit=100&cur
   "customer": "user-1842",
   "cards": [
     {
-      "card": { "id": "838a5e7f-…", "category": "pokemon", "name": "Charizard ex PSA 10" },
+      "card": {
+        "id": "838a5e7f-…", "category": "pokemon", "name": "Charizard ex", "set": "Obsidian Flames", "year": 2023, "number": "199/165",
+        "grading_company": "PSA", "grading_rank": 10, "cert_number": "81234567", "slab_label": "2023 POKEMON OBF #199 CHARIZARD EX",
+        "market_value": 32, "market_value_last_updated": "2026-11-30T17:04:12Z",
+        "front_image": "https://…", "back_image": "https://…", "render_image": "https://…", "image_url": "https://…"
+      },
       "order_id": "order-7f3a91",
       "pulled_at": "2026-11-24T18:02:11Z",
       "value_at_pull": 31,
@@ -80,13 +85,40 @@ curl "$CATCHBACK_BASE_URL/api/partner/v2/customers/user-1842/vault?limit=100&cur
 }
 ```
 
-`sellback.fresh` is true while the card is in its fresh window after the pull, at the higher rate; `fresh_until` is when that window ends (5 minutes after `pulled_at` on our standard terms, or your terms' own window), and `null` when your terms' fresh rate has no expiry. `card.id` is the same id as the item in the pack's pool, so its image and grade are on [Get a pack's odds and pool](/partner-api/v2/endpoints/get-pack-pool). For 7 days after a card is acquired its sell-back is based on its value when acquired (`locked_until`), so a price change in that time doesn't move the offer; with no expiry, `locked_until` is `null` too and the amount stays fixed at the value when pulled. A sold or shipped card leaves the vault. A customer id you have never sold to returns an empty vault (`200`), not a `404`; the shipment endpoints answer `404 CUSTOMER_NOT_FOUND` for one.
+`card` is the item as our catalog has it now, with the same fields as an item in [Get a pack's odds and pool](/partner-api/v2/endpoints/get-pack-pool): `id`, `category` and `name`, then whichever of these it has: `set`, `year`, `number`, `variant`, `rarity`, `language`, `grading_company`, `grading_rank`, `cert_number`, `slab_label`, `card_condition`, `brand`, `reference_number`, `size`, `condition`, `description`, sports fields such as `player_name` and `team`, `goods_category` for luxury goods (`streetwear`, `jewelry`, …), `market_value`, `market_value_last_updated`, `price`, and the images `front_image`, `back_image`, `render_image` and `image_url` (the render if there is one, else the front).
+`card.market_value` is the item's current market value in dollars and moves with the market; `value_at_pull` is what it was worth when pulled and never changes.
+
+`sellback.fresh` is true while the card is in its fresh window after the pull, at the higher rate; `fresh_until` is when that window ends (5 minutes after `pulled_at` on our standard terms, or your terms' own window), and `null` when your terms' fresh rate has no expiry. For 7 days after a card is acquired its sell-back is based on its value when acquired (`locked_until`), so a price change in that time doesn't move the offer; with no expiry, `locked_until` is `null` too and the amount stays fixed at the value when pulled. A sold or shipped card leaves the vault. A customer id you have never sold to returns an empty vault (`200`), not a `404`; the shipment endpoints answer `404 CUSTOMER_NOT_FOUND` for one.
 
 Keep reading while `next_cursor` isn't `null`: only `next_cursor: null` means you have the whole vault.
 A page can hold fewer cards than `limit`, even none, with a `next_cursor`, when the customer has sold back or shipped many cards in a row: follow it anyway.
 `truncated` is kept for integrations from before paging and is `true` exactly when `next_cursor` is set.
 A card sold or shipped between two reads drops out of the later page; a card pulled after your first read appears on the first page of your next full read, not on a later page of this one.
 Errors: `BAD_CUSTOMER`, `BAD_LIMIT` (`limit` isn't 1-100), `BAD_CURSOR` (`cursor` isn't a `next_cursor` from this endpoint).
+
+## One card: `GET /customers/{customer}/cards/{card_id}`
+
+```bash
+curl "$CATCHBACK_BASE_URL/api/partner/v2/customers/user-1842/cards/838a5e7f-…" \
+  -H "Authorization: Bearer $CATCHBACK_KEY"
+```
+
+Returns one card the customer holds through your program, exactly as a vault page lists it (`card`, `order_id`, `pulled_at`, `value_at_pull`, `sellback`), so you can refresh one card without reading the whole vault.
+It never looks a card up in the catalog: a card your program didn't pull into this customer's vault, or one sold back or shipped since, is `404 CARD_NOT_IN_VAULT`.
+A card id that is a UUID matches in any case.
+Errors: `BAD_CUSTOMER`, `BAD_CARD`, `CUSTOMER_NOT_FOUND`, `CARD_NOT_IN_VAULT`.
+See [Get a customer's card](/partner-api/v2/endpoints/get-customer-card).
+
+## Keeping values fresh
+
+Both reads return the card as it is at that moment: we don't cache these responses, so each call reads the current market value and offer.
+Market values change at most once a day.
+Graded cards are repriced from market sales once a day around 17:00 UTC: cards worth $500 or more every day, the rest every other day (a sharp drop can wait for our review before it applies).
+Watches, luxury goods and raw singles are priced by our team and change when we reprice them.
+`market_value_last_updated` is when the value was last set; it can be `null` for an item priced by hand.
+
+So read the vault, or the one card, when your customer opens it, and don't keep a value you show for longer than a day.
+Before a sell-back, show `sellback.amount` from a fresh read and send it as `min_payout`, so a price change is refused rather than paid at a different amount.
 
 ## Sell back: `POST /customers/{customer}/cards/{card_id}/sellback`
 
