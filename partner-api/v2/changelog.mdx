@@ -5,6 +5,14 @@ description: "What changed in Partner API v2, newest first."
 
 Changes to `v2` are additive: a response can gain fields, an enum can gain values, and a new endpoint can appear, so build your parser to ignore what it doesn't know. Dates are US Pacific time.
 
+<Update label="December 1, 2026" description="Live card values in the vault">
+  - Non-crypto model: each card in [`GET /customers/{customer}/vault`](/partner-api/v2/endpoints/get-customer-vault) carries the full item, read on every call: its current `market_value` and `market_value_last_updated`, grade, cert, images and the other catalog fields, the same as an item in the pack's pool. `id`, `category` and `name` are unchanged.
+  - Non-crypto model: new [`GET /customers/{customer}/cards/{card_id}`](/partner-api/v2/endpoints/get-customer-card) returns one card the customer holds, exactly as the vault lists it, to refresh one card's value. A card your program didn't pull into the vault, or one sold back or shipped since, is `404 CARD_NOT_IN_VAULT`. MCP: `get_customer_card`.
+  - Non-crypto model: [Get a customer's card](/partner-api/v2/endpoints/get-customer-card) takes `?category=`, and [Sell back a customer's card](/partner-api/v2/endpoints/sell-back-customer-card) a `category` in its body, to pick the catalog when a customer holds two cards with the same id; without it the newest is used. New error: `BAD_CATEGORY`.
+  - Every endpoint that returns an item (pack pool, orders and their pulls, tokens, the vault and the one-card read) now carries `goods_category` (`streetwear`, `jewelry`, …) on luxury goods items; `category` stays `goods`.
+  - Docs: [Keeping values fresh](/partner-api/v2/settlement#keeping-values-fresh) says how values change (graded cards with a daily sweep, other items whenever they are repriced) and to read again right before a sell-back, sending `sellback.amount` as `min_payout`.
+</Update>
+
 <Update label="December 1, 2026" description="Vault paging and your own sell-back window">
   - Non-crypto model: [`GET /customers/{customer}/vault`](/partner-api/v2/endpoints/get-customer-vault) pages with `limit` (1-100, default 100) and `cursor`, like the other list endpoints, so you can read a customer's whole vault, not just their newest 200 pulls. The response carries `next_cursor`; read until it is `null`. A page can be short, even empty, with a `next_cursor`. `truncated` stays and is `true` exactly when `next_cursor` is set. New errors: `BAD_LIMIT`, `BAD_CURSOR`.
   - Non-crypto model: vault cards are listed newest order first, and a multi-pack order's cards in pack order, as `GET /orders` lists them.

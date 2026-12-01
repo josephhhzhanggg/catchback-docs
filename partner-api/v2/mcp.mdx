@@ -89,7 +89,8 @@ Once connected, ask your assistant to:
 | `delete_webhook` | Remove your webhook | [Delete a webhook](/partner-api/v2/endpoints/delete-webhook) |
 | `test_webhook` | Send a signed test event now | [Test a webhook](/partner-api/v2/endpoints/test-webhook) |
 | `get_revenue` | Your monthly revenue statement | [Get your revenue statement](/partner-api/v2/endpoints/get-revenue) |
-| `get_customer_vault` | Non-crypto model: a customer's vault cards with today's sell-back | [Their vault](/partner-api/v2/settlement) |
+| `get_customer_vault` | Non-crypto model: a customer's vault cards, each with its live market value and today's sell-back | [Their vault](/partner-api/v2/settlement) |
+| `get_customer_card` | Non-crypto model: one vault card, as the vault lists it | [One card](/partner-api/v2/endpoints/get-customer-card) |
 | `sell_back_customer_card` | Non-crypto model: sell a vault card back, credited to your statement | [Sell back](/partner-api/v2/settlement) |
 | `estimate_customer_shipment` | Non-crypto model: rates to ship vault cards | [Ship](/partner-api/v2/settlement) |
 | `create_customer_shipment` | Non-crypto model: ship vault cards, postage on your statement | [Ship](/partner-api/v2/settlement) |
@@ -104,7 +105,7 @@ The `sandbox_` tools return `404` outside the sandbox.
 ## Arguments
 
 - **`order_id`:** `create_order`, `create_shipment`, `create_token_shipment` and `create_customer_shipment` take an `order_id`, which is sent as the `Idempotency-Key`. Have the assistant make a new one for each order and reuse it when retrying that order: a retry with the same `order_id` returns the same order, while a new `order_id` creates a second one. `get_order` and `get_order_verification` also take `order_id`, your id or ours.
-- **Ids in the path:** `token_id` (token, quote and one-token shipment tools), `quote_id` (`get_quote`), `shipment_id` (`get_shipment`, `renew_shipment`, `sandbox_ship`), `wallet` (`list_wallet_tokens`), `webhook_id` (`delete_webhook`, `test_webhook`), `intent_id` (`sandbox_pay`), and on a non-crypto program `customer` (the customer tools) and `card_id` (`sell_back_customer_card`).
+- **Ids in the path:** `token_id` (token, quote and one-token shipment tools), `quote_id` (`get_quote`), `shipment_id` (`get_shipment`, `renew_shipment`, `sandbox_ship`), `wallet` (`list_wallet_tokens`), `webhook_id` (`delete_webhook`, `test_webhook`), `intent_id` (`sandbox_pay`), and on a non-crypto program `customer` (the customer tools) and `card_id` (`get_customer_card`, `sell_back_customer_card`).
 - **Everything else** is the endpoint's query parameter or body field of the same name.
 - **Errors** come back as a tool result with `isError: true`, the HTTP status and the error body, including its `code`, so the assistant can read it and react. A few codes come from the MCP server itself, with no HTTP status (`UNKNOWN_TOOL`, `MISSING_SCOPE`, `MISSING_ARGUMENT`, `UNKNOWN_ARGUMENT`, `BAD_ARGUMENT`, `BAD_PATH`, `DOC_NOT_FOUND`, `DOCS_UNAVAILABLE`): see [Errors](/partner-api/v2/errors#mcp-server-codes).
 

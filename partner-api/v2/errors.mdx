@@ -42,7 +42,7 @@ The errors every endpoint can return before it does anything else (`401`, `403`,
 | `IDEMPOTENCY_KEY_REUSED` | `422` | orders, shipments | The key was already used for a different order or shipment ([Idempotency](/partner-api/v2/idempotency)). Shipment keys are per program: one-token and multi-token shipments share them, and on the Non-crypto model the same key for another customer is a different request. A Crypto Wallet shipment replay compares the tokens, holder, address, rate and cover, never `max_cost` or `payment_method`; a customer shipment replay also compares `max_cost` |
 | `BAD_RECIPIENT` | `400` | orders | `recipient` is not a wallet address on your mint chain: a mixed-case EVM address with a bad EIP-55 checksum, or the zero address, your NFT contract, Permit2 or USDC |
 | `BAD_PACK` | `400` | orders, pool | `pack_type` missing |
-| `BAD_CATEGORY` | `400` | catalog, orders, pool | Unknown `category` |
+| `BAD_CATEGORY` | `400` | catalog, orders, pool, customer card, customer sell-back | Unknown `category` |
 | `BAD_ODDS` | `400` | orders, pool | `odds` not `standard`, `hot`, `chill` or `classic`, or not one the pack sells; in the second case the body's `odds` lists the choices it sells |
 | `BAD_QUANTITY` | `400` | orders | `quantity` isn't a whole number from 1 to 10 |
 | `ODDS_UNAVAILABLE` | `409` | orders, pool | Those odds aren't selling right now; try another choice or later. On orders, `reason` says why: `Out of stock`, `Odds maintenance in progress` or `Not available right now`. Nothing is created |
@@ -103,8 +103,8 @@ The errors every endpoint can return before it does anything else (`401`, `403`,
 | `CREDIT_LIMIT` | `402` | orders, customer shipments | It would take what you owe past your credit limit; the body has `owed` and `credit_limit`, plus `order_total` on orders and `shipment_total` on shipments. Nothing is charged |
 | `CUSTOMER_DAILY_LIMIT` | `429` | orders | This customer hit their daily limit (UTC day); the body has `spent_today`, `limit`, `order_total` and `retry_after_seconds` |
 | `DAILY_LIMIT` | `429` | orders | Your program hit its daily limit; same fields |
-| `BAD_CARD` | `400` | customer sell-back | `card_id` isn't 1-128 characters of `A-Z a-z 0-9 _ . : -`. A well-formed id that isn't in this customer's vault is `404 CARD_NOT_IN_VAULT` |
-| `CARD_NOT_IN_VAULT` | `404` | customer sell-back | Your program didn't pull that card into this customer's vault |
+| `BAD_CARD` | `400` | customer card, customer sell-back | `card_id` isn't 1-128 characters of `A-Z a-z 0-9 _ . : -`. A well-formed id that isn't in this customer's vault is `404 CARD_NOT_IN_VAULT` |
+| `CARD_NOT_IN_VAULT` | `404` | customer card, customer sell-back | Your program didn't pull that card into this customer's vault; on Get a customer's card, also a card sold back or shipped since |
 | `SELLBACK_REFUSED` | the refusal's | customer sell-back | The sale was refused for a reason with no code of its own, for example the card was shipped or is on its way out; the message says why. Nothing is sold |
 | `CARD_IN_BATTLE` | `409` | customer sell-back | The card is held by a battle that hasn't finished. Nothing is sold |
 | `CARD_LISTED_ON_MARKETPLACE` | `409` | customer sell-back | The card is listed on the marketplace. Nothing is sold |
