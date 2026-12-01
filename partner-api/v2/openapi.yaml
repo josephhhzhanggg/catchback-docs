@@ -245,7 +245,7 @@ paths:
       operationId: listCustomPackCards
       summary: List custom pack cards
       description: |-
-        The cards a customer can put in a custom pack, one category per call, highest value first, paged with `cursor`. They are the cards our own custom pack builder offers.
+        The cards a customer can put in a custom pack, one category per call, by value (`sort`, highest first by default), paged with `cursor`. They are the cards our own custom pack builder offers. Sort here rather than on a page you loaded: with `value_asc` the first page already holds the cheapest cards.
 
         A card listed here can still be pulled or sold before your order, so Price a custom pack and Create an order check every card again.
       parameters:
@@ -265,6 +265,10 @@ paths:
           in: query
           description: Highest value, in dollars (up to two decimals).
           schema: { type: number, minimum: 0 }
+        - name: sort
+          in: query
+          description: '`value_desc` (highest value first) or `value_asc` (lowest first); ties by id. A cursor works only with the sort it came from.'
+          schema: { type: string, enum: [value_desc, value_asc], default: value_desc }
         - name: limit
           in: query
           description: Cards per page.
@@ -278,6 +282,7 @@ paths:
               schema: { $ref: '#/components/schemas/CustomPackCardPage' }
               example:
                 category: pokemon
+                sort: value_desc
                 cards:
                   - card_source: pokemon
                     id: 0e94dc61-5a2f-4b1e-9c3d-7f8a1b2c3d4e
@@ -292,8 +297,8 @@ paths:
         '400':
           description: |-
             - `BAD_CATEGORY`: `category` isn't `pokemon`, `onepiece`, `sports`, `riftbound` or `watches`.
-            - `BAD_QUERY`: `q` is over 100 characters, `min_value` or `max_value` isn't an amount in dollars, or `limit` isn't 1-100.
-            - `BAD_CURSOR`: `cursor` isn't one this endpoint returned.
+            - `BAD_QUERY`: `q` is over 100 characters, `min_value` or `max_value` isn't an amount in dollars, `sort` isn't `value_desc` or `value_asc`, or `limit` isn't 1-100.
+            - `BAD_CURSOR`: `cursor` isn't one this endpoint returned for this `sort`.
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
@@ -3742,9 +3747,10 @@ components:
         value: { type: number, description: 'Its value in dollars, which the price is figured from.' }
     CustomPackCardPage:
       type: object
-      required: [category, cards, next_cursor]
+      required: [category, sort, cards, next_cursor]
       properties:
         category: { $ref: '#/components/schemas/CustomPackCardSource' }
+        sort: { type: string, enum: [value_desc, value_asc], description: 'The order of `cards`.' }
         cards:
           type: array
           items: { $ref: '#/components/schemas/CustomPackCard' }
