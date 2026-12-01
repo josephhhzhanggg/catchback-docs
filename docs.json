@@ -86,6 +86,7 @@
               "partner-api/v2/orders",
               "partner-api/v2/verify-a-pull",
               "partner-api/v2/odds",
+              "partner-api/v2/custom-packs",
               "partner-api/v2/webhooks",
               "partner-api/v2/idempotency",
               "partner-api/v2/errors",
@@ -112,6 +113,8 @@
             "pages": [
               "partner-api/v2/endpoints/list-packs",
               "partner-api/v2/endpoints/get-pack-pool",
+              "partner-api/v2/endpoints/list-custom-pack-cards",
+              "partner-api/v2/endpoints/price-custom-pack",
               "partner-api/v2/endpoints/create-order",
               "partner-api/v2/endpoints/list-orders",
               "partner-api/v2/endpoints/get-order",

@@ -5,6 +5,8 @@ description: "Check that an order's pull followed from its seed: one request wit
 
 Every pack is opened provably fairly. [Verify an order's pull](/partner-api/v2/endpoints/get-order-verification) returns the proof and a public `verify_url` that re-runs the check with no key: the same check the Verify button in our app runs. You can also replay the draw yourself from the published algorithm. How the draw works: [Provably Fair](/about-catchback/provably-fair).
 
+A [custom pack](/partner-api/v2/custom-packs) draws with commit-reveal seeds instead: its proof has `verification_type: "commit_reveal"`, shows every check (the pool, the card at the drawn index, the result hash), and keeps `verified` false until the seed is revealed.
+
 ## Get the proof
 
 ```bash

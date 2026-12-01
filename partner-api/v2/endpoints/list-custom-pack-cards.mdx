@@ -1,0 +1,65 @@
+---
+title: "List custom pack cards"
+api: "GET /api/partner/v2/catalog/custom/cards"
+description: "The cards a customer can put in a custom pack, one category per call, highest value first."
+---
+
+Scope: `nft:orders`
+
+The cards a customer can put in a [custom pack](/partner-api/v2/custom-packs): the cards our own custom pack builder offers, one category per call, highest value first, paged with `cursor`. A card listed here can still be pulled or sold before your order, so [Price a custom pack](/partner-api/v2/endpoints/price-custom-pack) and [Create an order](/partner-api/v2/endpoints/create-order) check every card again.
+
+<ParamField query="category" type="string" default="pokemon">
+  `pokemon`, `onepiece`, `sports`, `riftbound` or `watches`. Streetwear, jewelry and raw singles can't go in a custom pack.
+</ParamField>
+<ParamField query="q" type="string">
+  Part of the card name, up to 100 characters.
+</ParamField>
+<ParamField query="min_value" type="number">
+  Lowest value, in dollars.
+</ParamField>
+<ParamField query="max_value" type="number">
+  Highest value, in dollars.
+</ParamField>
+<ParamField query="limit" type="integer" default="50">
+  1-100 cards per page.
+</ParamField>
+<ParamField query="cursor" type="string">
+  The `next_cursor` of the previous page, unchanged.
+</ParamField>
+
+## Response
+
+<ResponseField name="category" type="string" />
+<ResponseField name="cards" type="object[]">
+  Each card: `card_source`, `id`, `name`, `set`, `grading_company`, `grade`, `cert_number`, `image_url` and `value` (dollars, what the price is figured from).
+</ResponseField>
+<ResponseField name="next_cursor" type="string | null">
+  Pass it back as `cursor` for the next page. A page can be shorter than `limit` and still have one; read until it is `null`.
+</ResponseField>
+
+## Errors
+
+| Status | Code | When |
+|---|---|---|
+| `400` | `BAD_CATEGORY` | `category` isn't one of the five above |
+| `400` | `BAD_QUERY` | `q` is over 100 characters, `min_value` or `max_value` isn't an amount in dollars, or `limit` isn't 1-100 |
+| `400` | `BAD_CURSOR` | `cursor` isn't one this endpoint returned |
+
+<RequestExample>
+```bash cURL
+curl "https://sandbox.catchbackcards.com/api/partner/v2/catalog/custom/cards?category=pokemon&min_value=50&limit=2" \
+  -H "Authorization: Bearer $CATCHBACK_KEY"
+```
+</RequestExample>
+
+<ResponseExample>
+```json 200
+{
+  "category": "pokemon",
+  "cards": [
+    { "card_source": "pokemon", "id": "0e94dc61-5a2f-4b1e-9c3d-7f8a1b2c3d4e", "name": "Charizard ex", "set": "151", "grading_company": "PSA", "grade": 10, "cert_number": "81234567", "image_url": "https://...", "value": 410 }
+  ],
+  "next_cursor": "eyJ2Ijo0MTAsImlkIjoiMGU5NGRjNjEifQ"
+}
+```
+</ResponseExample>
