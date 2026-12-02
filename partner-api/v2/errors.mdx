@@ -41,10 +41,14 @@ The errors every endpoint can return before it does anything else (`401`, `403`,
 | `BAD_IDEMPOTENCY_KEY` | `400` | orders, shipments, keys rotate | `Idempotency-Key` missing, or not 8-128 characters of `A-Z a-z 0-9 _ -` |
 | `IDEMPOTENCY_KEY_REUSED` | `422` | orders, shipments | The key was already used for a different order or shipment ([Idempotency](/partner-api/v2/idempotency)). Shipment keys are per program: one-token and multi-token shipments share them, and on the Non-crypto model the same key for another customer is a different request. A Crypto Wallet shipment replay compares the tokens, holder, address, rate and cover, never `max_cost` or `payment_method`; a customer shipment replay also compares `max_cost` |
 | `BAD_RECIPIENT` | `400` | orders | `recipient` is not a wallet address on your mint chain: a mixed-case EVM address with a bad EIP-55 checksum, or the zero address, your NFT contract, Permit2 or USDC |
-| `BAD_PACK` | `400` | orders, pool | `pack_type` missing |
+| `BAD_PACK` | `400` | orders, pool | `pack_type` missing, or sent with `custom` |
 | `BAD_CATEGORY` | `400` | catalog, orders, pool, customer card, customer sell-back | Unknown `category` |
 | `BAD_ODDS` | `400` | orders, pool | `odds` not `standard`, `hot`, `chill`, `fifty_fifty` or `classic`, or not one the pack sells to your program; in the second case the body's `odds` lists the choices it sells |
-| `BAD_QUANTITY` | `400` | orders | `quantity` isn't a whole number from 1 to 10 |
+| `BAD_QUANTITY` | `400` | orders | `quantity` isn't a whole number from 1 to 10, or isn't 1 with `custom` |
+| `BAD_CUSTOM_PACK` | `400` | orders, custom pack price | A custom pack isn't 5-10 different cards each with positive `odds`; the message names the card |
+| `BAD_MAX_PRICE` | `400` | orders | `max_price` isn't a positive number of dollars |
+| `BAD_QUERY` | `400` | custom pack cards | `q` is over 100 characters, `min_value` or `max_value` isn't an amount in dollars, or `limit` isn't 1-100 |
+| `CUSTOM_CARDS_UNAVAILABLE` | `409` | orders, custom pack price | Some of a custom pack's cards can't go in one now (pulled, sold, or unknown); `unavailable` lists them. Nothing is created |
 | `ODDS_UNAVAILABLE` | `409` | orders, pool | Those odds aren't selling right now; try another choice or later. On orders, `reason` says why: `Out of stock`, `Odds maintenance in progress` or `Not available right now`. Nothing is created |
 | `BAD_REFUND_ADDRESS` | `400` | orders | No usable EVM `refund_address` (required when you mint on Solana), or one of the addresses refused for `recipient` |
 | `PACK_NOT_OFFERED` | `404` | orders, pool | That pack isn't sold through your program |
@@ -91,7 +95,7 @@ The errors every endpoint can return before it does anything else (`401`, `403`,
 | `OVER_CUSTOMS_CAP` | `400` | shipments, estimates | The items are worth more than we can ship internationally |
 | `SHIPMENT_REFUSED` | the refusal's | shipments, estimates | A shipment refused for a reason that has no code of its own; the message says why |
 | `RATE_UNAVAILABLE` | `409` | shipments | The carrier no longer offers that rate; estimate again |
-| `PRICE_CHANGED` | `409` | shipments, customer shipments, customer sell-back | The shipping cost is now above `max_cost` (the body has the current `amount`; customer shipments add `max_cost`, and with cover `shipping_cost` and `insurance_premium`), or a customer card's offer is below `min_payout` (with `payout_amount` and `payout_rate`) |
+| `PRICE_CHANGED` | `409` | orders, shipments, customer shipments, customer sell-back | A custom pack now costs more than `max_price` (the body has the new `price` and your `max_price`), the shipping cost is now above `max_cost` (the body has the current `amount`; customer shipments add `max_cost`, and with cover `shipping_cost` and `insurance_premium`), or a customer card's offer is below `min_payout` (with `payout_amount` and `payout_rate`) |
 | `NOT_PARTNER_SETTLED` | `400` | customer tools, settlement, orders | Your program is on the Crypto Wallet model: use the token endpoints, and send `recipient` (not `customer`) on an order |
 | `CRYPTO_WALLET_MODEL_ONLY` | `400` | wallet tokens, token GET, quote, quote list and GET, burn, every shipment and token-shipment endpoint | Non-crypto model: your program has no wallets or tokens; use the `/customers/{customer}` endpoints |
 | `WALLET_FIELDS_NOT_ACCEPTED` | `400` | orders, customer shipments and estimates | Non-crypto model: a wallet field (`recipient`, `refund_address`, `partner_user_ref`, `holder`, `payout_chain` or `payout_address`) was sent; `fields` lists them. Send `customer` only |

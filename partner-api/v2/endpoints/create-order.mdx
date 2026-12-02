@@ -16,6 +16,10 @@ The examples order `bronze`. Use a pack that is selling: pick one with `availabl
   **non-crypto programs** ([Non-crypto model](/partner-api/v2/settlement)): send `customer`, your own id for the customer, and no wallet fields: `recipient`, `refund_address`, `partner_user_ref`, `holder`, `payout_chain` or `payout_address` is refused with `WALLET_FIELDS_NOT_ACCEPTED`. There is no payment step: the order is charged to your statement when it is accepted, its packs open at once, and the response has no `payment`. The order has `custody: "vault"` and `customer`, `recipient` and `mint_chain` are null, and each pack ends `in_vault` instead of `minted` (or `refunded`, with the price taken back off your statement, if it can't open). The first order for a new `customer` creates that customer. Your credit limit and daily limits apply.
 </Note>
 
+<Note>
+  **Custom packs** ([Custom packs](/partner-api/v2/custom-packs)): send `custom` and `max_price` instead of `pack_type`, with no `category` or `odds`, and `quantity` only as 1. The pack is priced again: above `max_price` it is `409 PRICE_CHANGED`, and a card that is gone `409 CUSTOM_CARDS_UNAVAILABLE`. The order has `pack_type` and `category` `custom`, `odds: null` and a `custom` block.
+</Note>
+
 <Warning>
   Always send an `Idempotency-Key`, and reuse it when retrying the same order. See [Idempotency](/partner-api/v2/idempotency).
 </Warning>
@@ -23,8 +27,14 @@ The examples order `bronze`. Use a pack that is selling: pick one with `availabl
 <ParamField header="Idempotency-Key" type="string" required>
   Your own order id: 8-128 characters of `A-Za-z0-9_-`, one per order. It becomes the order's `order_id`.
 </ParamField>
-<ParamField body="pack_type" type="string" required>
-  A `pack_type` from [List packs](/partner-api/v2/endpoints/list-packs).
+<ParamField body="pack_type" type="string">
+  A `pack_type` from [List packs](/partner-api/v2/endpoints/list-packs). Required unless you send `custom`.
+</ParamField>
+<ParamField body="custom" type="object">
+  A [custom pack](/partner-api/v2/custom-packs), instead of `pack_type`: `{ "cards": [{ "card_source", "id", "odds" }] }`, the 5-10 cards and odds you priced with [Price a custom pack](/partner-api/v2/endpoints/price-custom-pack).
+</ParamField>
+<ParamField body="max_price" type="number">
+  With `custom`: the most the customer agreed to pay, in dollars (the price you showed). A higher price now is `409 PRICE_CHANGED`. Part of the request an `Idempotency-Key` is compared on.
 </ParamField>
 <ParamField body="category" type="string" default="pokemon">
   As for [List packs](/partner-api/v2/endpoints/list-packs).
@@ -58,9 +68,10 @@ The examples order `bronze`. Use a pack that is selling: pick one with `availabl
     <ResponseField name="order_id" type="string">Your `Idempotency-Key`.</ResponseField>
     <ResponseField name="id" type="string">Our id. Either works in `GET /orders/{id}`.</ResponseField>
     <ResponseField name="status" type="string">`awaiting_payment`; on a non-crypto program, `in_vault` once the pack has opened. See [Orders and statuses](/partner-api/v2/orders).</ResponseField>
-    <ResponseField name="pack_type" type="string" />
-    <ResponseField name="category" type="string" />
-    <ResponseField name="odds" type="string">The odds the pack is opened at.</ResponseField>
+    <ResponseField name="pack_type" type="string">`custom` on a custom pack.</ResponseField>
+    <ResponseField name="category" type="string">`custom` on a custom pack.</ResponseField>
+    <ResponseField name="odds" type="string | null">The odds the pack is opened at. Null on a custom pack.</ResponseField>
+    <ResponseField name="custom" type="object">Only on a custom pack: `cards`, each with `card_source`, `id` and `odds` as the draw uses them.</ResponseField>
     <ResponseField name="price" type="number">The amount due, in dollars.</ResponseField>
     <ResponseField name="recipient" type="string | null">Null on a non-crypto program.</ResponseField>
     <ResponseField name="mint_chain" type="string | null">Null on a non-crypto program.</ResponseField>
@@ -87,10 +98,12 @@ If the chosen odds stop selling before the payment settles, the pack isn't opene
 | `400` | `BAD_IDEMPOTENCY_KEY` | `Idempotency-Key` missing or malformed |
 | `400` | `BAD_JSON` | The body isn't JSON |
 | `400` | `BAD_RECIPIENT` | `recipient` is not a wallet address on your mint chain (or a mixed-case EVM address with a bad checksum), or it is the zero address, your program's NFT contract, Permit2 or USDC |
-| `400` | `BAD_PACK` | `pack_type` missing |
-| `400` | `BAD_CATEGORY` | Unknown `category` |
-| `400` | `BAD_ODDS` | `odds` isn't a known choice, or the pack doesn't sell it (`odds` lists the choices) |
-| `400` | `BAD_QUANTITY` | `quantity` isn't a whole number from 1 to 10 |
+| `400` | `BAD_PACK` | `pack_type` missing, or sent with `custom` |
+| `400` | `BAD_CATEGORY` | Unknown `category`, or one sent with `custom` |
+| `400` | `BAD_ODDS` | `odds` isn't a known choice, or the pack doesn't sell it (`odds` lists the choices), or sent with `custom` |
+| `400` | `BAD_QUANTITY` | `quantity` isn't a whole number from 1 to 10, or isn't 1 with `custom` |
+| `400` | `BAD_CUSTOM_PACK` | `custom` isn't 5-10 different cards each with positive `odds`; the message names the card |
+| `400` | `BAD_MAX_PRICE` | `max_price` isn't a positive number of dollars |
 | `400` | `BAD_REFUND_ADDRESS` | No usable EVM `refund_address` (required when you mint on Solana), or it is one of the addresses refused for `recipient` |
 | `400` | `BAD_PARTNER_USER_REF` | `partner_user_ref` isn't 1-128 characters of `A-Z a-z 0-9 _ . : -` |
 | `400` | `NOT_PARTNER_SETTLED` | Crypto Wallet model: `customer` was sent. Send `recipient` |
@@ -103,6 +116,8 @@ If the chosen odds stop selling before the payment settles, the pack isn't opene
 | `404` | `PACK_NOT_OFFERED` | That pack isn't sold through your program |
 | `409` | `ODDS_UNAVAILABLE` | Those odds aren't selling right now (on a pack that sells the odds choice, this is also how a sold-out pack answers); `odds` echoes the choice and `reason` says why: `Out of stock`, `Odds maintenance in progress` or `Not available right now`. Nothing is created |
 | `409` | `PACK_UNAVAILABLE` | A pack that sells only its own odds can't open right now; `reason` says why. Nothing is created |
+| `409` | `CUSTOM_CARDS_UNAVAILABLE` | A custom pack's card was pulled or sold since you priced it; `unavailable` lists them. Nothing is created |
+| `409` | `PRICE_CHANGED` | A custom pack now costs more than `max_price`; the body has the new `price` and your `max_price`. Nothing is created |
 | `422` | `IDEMPOTENCY_KEY_REUSED` | The key was already used for a different order |
 | `429` | `TOO_MANY_UNPAID_ORDERS` | Crypto Wallet model: this wallet has too many unpaid packs in your program. The body has `unpaid_packs`, `limit` and `retry_after_seconds`. Have it pay one, or wait |
 | `429` | `CUSTOMER_DAILY_LIMIT` | Non-crypto model: this customer has spent their limit for the UTC day. The body has `spent_today`, `limit`, `order_total` and `retry_after_seconds` |
@@ -124,6 +139,24 @@ curl -X POST https://sandbox.catchbackcards.com/api/partner/v2/orders \
     "recipient": "0x8f3c...e21a",
     "refund_address": "0x8f3c...e21a",
     "partner_user_ref": "okx-uid-102938"
+  }'
+```
+
+```bash Custom pack
+curl -X POST https://sandbox.catchbackcards.com/api/partner/v2/orders \
+  -H "Authorization: Bearer $CATCHBACK_KEY" \
+  -H "Idempotency-Key: okx-ord-custom-0001" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "custom": { "cards": [
+      { "card_source": "pokemon", "id": "0e94dc61-5a2f-4b1e-9c3d-7f8a1b2c3d4e", "odds": 0.05 },
+      { "card_source": "pokemon", "id": "4c1d2e3f-6a7b-4c8d-9e0f-1a2b3c4d5e6f", "odds": 0.2 },
+      { "card_source": "pokemon", "id": "7a8b9c0d-1e2f-4a3b-8c4d-5e6f7a8b9c0d", "odds": 0.25 },
+      { "card_source": "pokemon", "id": "2b3c4d5e-6f7a-4b8c-9d0e-1f2a3b4c5d6e", "odds": 0.25 },
+      { "card_source": "pokemon", "id": "9d0e1f2a-3b4c-4d5e-8f6a-7b8c9d0e1f2a", "odds": 0.25 }
+    ] },
+    "max_price": 62.4,
+    "recipient": "0x8f3c...e21a"
   }'
 ```
 
@@ -224,7 +257,41 @@ curl -X POST https://sandbox.catchbackcards.com/api/partner/v2/orders \
 }
 ```
 
+```json 201 Custom pack
+{
+  "order": {
+    "order_id": "okx-ord-custom-0001",
+    "id": "6e2a9c41-7b3d-4f5e-8a1c-2d4e6f8a0b13",
+    "status": "awaiting_payment",
+    "pack_type": "custom",
+    "category": "custom",
+    "odds": null,
+    "custom": { "cards": [
+      { "card_source": "pokemon", "id": "0e94dc61-5a2f-4b1e-9c3d-7f8a1b2c3d4e", "odds": 0.05 },
+      { "card_source": "pokemon", "id": "4c1d2e3f-6a7b-4c8d-9e0f-1a2b3c4d5e6f", "odds": 0.2 },
+      { "card_source": "pokemon", "id": "7a8b9c0d-1e2f-4a3b-8c4d-5e6f7a8b9c0d", "odds": 0.25 },
+      { "card_source": "pokemon", "id": "2b3c4d5e-6f7a-4b8c-9d0e-1f2a3b4c5d6e", "odds": 0.25 },
+      { "card_source": "pokemon", "id": "9d0e1f2a-3b4c-4d5e-8f6a-7b8c9d0e1f2a", "odds": 0.25 }
+    ] },
+    "price": 62.4,
+    "recipient": "0x8f3c...e21a",
+    "mint_chain": "evm:196",
+    "paid_at": null,
+    "custody": "wallet",
+    "pull": null,
+    "token": null,
+    "failure_reason": null,
+    "created_at": "2026-12-01T18:02:11.420Z"
+  },
+  "payment": { "intent_id": "pi_01JD...", "client_secret": "...", "publishable_key": "pk_live_...", "amount": 62.4, "deposit_addresses": ["..."] }
+}
+```
+
 ```json 402
 { "error": "This order would take your statement past its credit limit.", "code": "CREDIT_LIMIT", "owed": 9990, "credit_limit": 10000, "order_total": 25 }
+```
+
+```json 409 Price changed
+{ "error": "The pack now costs $63.10, above max_price.", "code": "PRICE_CHANGED", "price": 63.1, "max_price": 62.4 }
 ```
 </ResponseExample>

@@ -52,6 +52,8 @@ servers:
 tags:
   - name: Packs
     description: The packs you can sell, their odds and every item they can pull.
+  - name: Custom packs
+    description: Your customer picks 5-10 cards and sets each card's odds; price the pack, then order it with Create an order.
   - name: Orders
     description: Buy 1-10 packs for one wallet, follow the order to the mint, and prove the pull.
   - name: Tokens
@@ -237,6 +239,129 @@ paths:
         '429': { $ref: '#/components/responses/RateLimited' }
         '500': { $ref: '#/components/responses/ServerError' }
         '503': { $ref: '#/components/responses/AuthUnavailable' }
+  /api/partner/v2/catalog/custom/cards:
+    get:
+      tags: [Custom packs]
+      operationId: listCustomPackCards
+      summary: List custom pack cards
+      description: |-
+        The cards a customer can put in a custom pack, one category per call, by value (`sort`, highest first by default), paged with `cursor`. They are the cards our own custom pack builder offers. Sort here rather than on a page you loaded: with `value_asc` the first page already holds the cheapest cards.
+
+        A card listed here can still be pulled or sold before your order, so Price a custom pack and Create an order check every card again.
+      parameters:
+        - name: category
+          in: query
+          description: One category per call.
+          schema: { $ref: '#/components/schemas/CustomPackCardSource' }
+        - name: q
+          in: query
+          description: Part of the card name.
+          schema: { type: string, maxLength: 100 }
+        - name: min_value
+          in: query
+          description: Lowest value, in dollars (up to two decimals).
+          schema: { type: number, minimum: 0 }
+        - name: max_value
+          in: query
+          description: Highest value, in dollars (up to two decimals).
+          schema: { type: number, minimum: 0 }
+        - name: sort
+          in: query
+          description: '`value_desc` (highest value first) or `value_asc` (lowest first); ties by id. A cursor works only with the sort it came from.'
+          schema: { type: string, enum: [value_desc, value_asc], default: value_desc }
+        - name: limit
+          in: query
+          description: Cards per page.
+          schema: { type: integer, minimum: 1, maximum: 100, default: 50 }
+        - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200':
+          description: One page of selectable cards. A page can be shorter than `limit` and still have a `next_cursor`; read until it is null.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CustomPackCardPage' }
+              example:
+                category: pokemon
+                sort: value_desc
+                cards:
+                  - card_source: pokemon
+                    id: 0e94dc61-5a2f-4b1e-9c3d-7f8a1b2c3d4e
+                    name: Charizard ex
+                    set: '151'
+                    grading_company: PSA
+                    grade: 10
+                    cert_number: '81234567'
+                    image_url: https://...
+                    value: 410
+                next_cursor: eyJ2Ijo0MTAsImlkIjoiMGU5NGRjNjEifQ
+        '400':
+          description: |-
+            - `BAD_CATEGORY`: `category` isn't `pokemon`, `onepiece`, `sports`, `riftbound` or `watches`.
+            - `BAD_QUERY`: `q` is over 100 characters, `min_value` or `max_value` isn't an amount in dollars, `sort` isn't `value_desc` or `value_asc`, or `limit` isn't 1-100.
+            - `BAD_CURSOR`: `cursor` isn't one this endpoint returned for this `sort`.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+              example: { error: 'category must be one of pokemon, onepiece, sports, riftbound, watches', code: BAD_CATEGORY }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+        '500': { $ref: '#/components/responses/ServerError' }
+        '503': { $ref: '#/components/responses/AuthUnavailable' }
+  /api/partner/v2/custom-packs/price:
+    post:
+      tags: [Custom packs]
+      operationId: priceCustomPack
+      summary: Price a custom pack
+      description: |-
+        **Rate limit:** 30 a minute, shared with the shipment estimates.
+
+        The price of a custom pack now: 5 to 10 different cards from List custom pack cards, each with odds. The odds can be any positive numbers; they are normalized to sum to 1 and made the whole-number weights the draw uses (each card at least 1 in 1,000,000), and the response returns them as drawn. The price is the pack's expected value (each card's value times its odds, summed, to the cent), with no fee on top; on a program with its own contract terms it follows them, and `fresh_buyback_rate` is the fresh sell-back rate.
+
+        It writes nothing and reserves nothing. Card values move, so Create an order prices the pack again: send the price you showed as `max_price`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CustomPackSelection' }
+            example:
+              cards:
+                - { card_source: pokemon, id: 0e94dc61-5a2f-4b1e-9c3d-7f8a1b2c3d4e, odds: 0.05 }
+                - { card_source: pokemon, id: 4c1d2e3f-6a7b-4c8d-9e0f-1a2b3c4d5e6f, odds: 0.2 }
+                - { card_source: pokemon, id: 7a8b9c0d-1e2f-4a3b-8c4d-5e6f7a8b9c0d, odds: 0.25 }
+                - { card_source: pokemon, id: 2b3c4d5e-6f7a-4b8c-9d0e-1f2a3b4c5d6e, odds: 0.25 }
+                - { card_source: pokemon, id: 9d0e1f2a-3b4c-4d5e-8f6a-7b8c9d0e1f2a, odds: 0.25 }
+      responses:
+        '200':
+          description: The price now.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CustomPackPrice' }
+              example:
+                price: 62.4
+                cards:
+                  - { card_source: pokemon, id: 0e94dc61-5a2f-4b1e-9c3d-7f8a1b2c3d4e, name: Charizard ex, value: 410, odds: 0.05 }
+                  - { card_source: pokemon, id: 4c1d2e3f-6a7b-4c8d-9e0f-1a2b3c4d5e6f, name: Pikachu, value: 95, odds: 0.2 }
+                fresh_buyback_rate: 0.9
+        '400':
+          description: |-
+            - `BAD_JSON`: the body isn't JSON.
+            - `BAD_CUSTOM_PACK`: not 5-10 cards, a card twice, an unknown `card_source`, a malformed `id`, or `odds` that aren't a positive number. The message names the card.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+              example: { error: A custom pack holds 5 to 10 cards, code: BAD_CUSTOM_PACK }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409':
+          description: '`CUSTOM_CARDS_UNAVAILABLE`: some cards can''t go in a custom pack now (pulled, sold, or unknown); `unavailable` lists them. Swap them out and price again.'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+              example: { error: Some of these cards can't be put in a custom pack right now., code: CUSTOM_CARDS_UNAVAILABLE, unavailable: [{ card_source: pokemon, id: 0e94dc61-5a2f-4b1e-9c3d-7f8a1b2c3d4e }] }
+        '429': { $ref: '#/components/responses/RateLimited' }
+        '500': { $ref: '#/components/responses/ServerError' }
+        '503': { $ref: '#/components/responses/AuthUnavailable' }
   /api/partner/v2/orders:
     post:
       tags: [Orders]
@@ -251,6 +376,8 @@ paths:
         A refused order creates nothing. A replay with the same `Idempotency-Key` and the same request answers `200` with `idempotent_replay: true` and the order as it stands now; once the order is past `awaiting_payment`, its `payment` has no `client_secret` and no deposit addresses.
 
         If the odds stop selling before the payment settles, the pack isn't opened at other odds: the order goes to `refund_due` and the customer is refunded.
+
+        **Custom packs:** send `custom` (the cards and odds you priced with Price a custom pack) and `max_price` instead of `pack_type`, with no `category`, `odds` or `quantity` other than 1 (each card is one physical item, so a custom pack is ordered one at a time). The pack is priced again; a price above `max_price` is `409 PRICE_CHANGED` and a card that is gone `409 CUSTOM_CARDS_UNAVAILABLE`. The order has `pack_type` and `category` `custom`, `odds` null and a `custom` block. When it opens it is checked again: a card that is gone, or cards now worth more than was paid, refund it, as a pack whose odds stopped selling is.
 
         **non-crypto programs:** send `customer` (your id for the customer) and no wallet fields (`recipient`, `refund_address`, `partner_user_ref`, `holder`, `payout_chain`, `payout_address`): sending any of them is `400 WALLET_FIELDS_NOT_ACCEPTED`. There is no payment step: the order is charged to your statement when it is accepted, its packs open at once, and the response has no `payment`. The order has `custody: vault` and `customer`, `recipient` and `mint_chain` are null, and each pack ends `in_vault` (or `refunded`, with the price taken back off your statement, if it can't open). The first order for a new `customer` creates that customer. [Non-crypto model](/partner-api/v2/settlement).
       parameters:
@@ -278,6 +405,30 @@ paths:
                   category: pokemon
                   odds: standard
                   quantity: 1
+                  customer: user-1842
+              custom:
+                summary: A custom pack (Crypto Wallet program)
+                value:
+                  custom:
+                    cards:
+                      - { card_source: pokemon, id: 0e94dc61-5a2f-4b1e-9c3d-7f8a1b2c3d4e, odds: 0.05 }
+                      - { card_source: pokemon, id: 4c1d2e3f-6a7b-4c8d-9e0f-1a2b3c4d5e6f, odds: 0.2 }
+                      - { card_source: pokemon, id: 7a8b9c0d-1e2f-4a3b-8c4d-5e6f7a8b9c0d, odds: 0.25 }
+                      - { card_source: pokemon, id: 2b3c4d5e-6f7a-4b8c-9d0e-1f2a3b4c5d6e, odds: 0.25 }
+                      - { card_source: pokemon, id: 9d0e1f2a-3b4c-4d5e-8f6a-7b8c9d0e1f2a, odds: 0.25 }
+                  max_price: 62.4
+                  recipient: 0x8f3c...e21a
+              custom_settled:
+                summary: A custom pack (non-crypto program)
+                value:
+                  custom:
+                    cards:
+                      - { card_source: pokemon, id: 0e94dc61-5a2f-4b1e-9c3d-7f8a1b2c3d4e, odds: 0.05 }
+                      - { card_source: pokemon, id: 4c1d2e3f-6a7b-4c8d-9e0f-1a2b3c4d5e6f, odds: 0.2 }
+                      - { card_source: pokemon, id: 7a8b9c0d-1e2f-4a3b-8c4d-5e6f7a8b9c0d, odds: 0.25 }
+                      - { card_source: pokemon, id: 2b3c4d5e-6f7a-4b8c-9d0e-1f2a3b4c5d6e, odds: 0.25 }
+                      - { card_source: pokemon, id: 9d0e1f2a-3b4c-4d5e-8f6a-7b8c9d0e1f2a, odds: 0.25 }
+                  max_price: 62.4
                   customer: user-1842
       responses:
         '201':
@@ -362,6 +513,39 @@ paths:
                       token: null
                       failure_reason: null
                       created_at: '2026-11-24T18:02:10.884Z'
+                custom:
+                  summary: A custom pack
+                  value:
+                    order:
+                      order_id: okx-ord-custom-0001
+                      id: 6e2a9c41-7b3d-4f5e-8a1c-2d4e6f8a0b13
+                      status: awaiting_payment
+                      pack_type: custom
+                      category: custom
+                      odds: null
+                      custom:
+                        cards:
+                          - { card_source: pokemon, id: 0e94dc61-5a2f-4b1e-9c3d-7f8a1b2c3d4e, odds: 0.05 }
+                          - { card_source: pokemon, id: 4c1d2e3f-6a7b-4c8d-9e0f-1a2b3c4d5e6f, odds: 0.2 }
+                          - { card_source: pokemon, id: 7a8b9c0d-1e2f-4a3b-8c4d-5e6f7a8b9c0d, odds: 0.25 }
+                          - { card_source: pokemon, id: 2b3c4d5e-6f7a-4b8c-9d0e-1f2a3b4c5d6e, odds: 0.25 }
+                          - { card_source: pokemon, id: 9d0e1f2a-3b4c-4d5e-8f6a-7b8c9d0e1f2a, odds: 0.25 }
+                      price: 62.4
+                      recipient: 0x8f3c...e21a
+                      mint_chain: 'evm:196'
+                      paid_at: null
+                      custody: wallet
+                      pull: null
+                      token: null
+                      failure_reason: null
+                      created_at: '2026-12-01T18:02:11.420Z'
+                    payment:
+                      intent_id: pi_01JD...
+                      client_secret: pi_01JD..._secret_...
+                      publishable_key: pk_live_...
+                      amount: 62.4
+                      deposit_addresses:
+                        - { chain: 'evm:8453', address: 0x5a4d...0001 }
         '200':
           description: A replay of an earlier request with the same `Idempotency-Key` (`idempotent_replay` is true). Nothing new is created and nothing is charged twice.
           content:
@@ -372,10 +556,12 @@ paths:
             - `BAD_IDEMPOTENCY_KEY`: `Idempotency-Key` missing, or not 8-128 characters of `A-Za-z0-9_-`.
             - `BAD_JSON`: the body isn't JSON.
             - `BAD_RECIPIENT`: `recipient` is not a wallet address on your mint chain (a mixed-case EVM address needs a valid EIP-55 checksum), or it is the zero address, your program's NFT contract, Permit2 or USDC.
-            - `BAD_PACK`: `pack_type` missing.
-            - `BAD_CATEGORY`: unknown `category`.
-            - `BAD_ODDS`: `odds` isn't `standard`, `hot`, `chill`, `fifty_fifty` or `classic`, or not one the pack sells to your program (then `odds` lists the choices it sells).
-            - `BAD_QUANTITY`: `quantity` isn't a whole number from 1 to 10.
+            - `BAD_PACK`: `pack_type` missing, or sent with `custom`.
+            - `BAD_CATEGORY`: unknown `category`, or one sent with `custom`.
+            - `BAD_ODDS`: `odds` isn't `standard`, `hot`, `chill`, `fifty_fifty` or `classic`, or not one the pack sells to your program (then `odds` lists the choices it sells), or `odds` sent with `custom`.
+            - `BAD_QUANTITY`: `quantity` isn't a whole number from 1 to 10, or isn't 1 with `custom`.
+            - `BAD_CUSTOM_PACK`: `custom` isn't 5-10 different cards each with positive `odds`. The message names the card.
+            - `BAD_MAX_PRICE`: `max_price` isn't a positive number of dollars.
             - `BAD_REFUND_ADDRESS`: no usable EVM `refund_address` (required when you mint on Solana), or one of the addresses refused for `recipient`.
             - `BAD_PARTNER_USER_REF`: `partner_user_ref` isn't 1-128 characters of `A-Za-z0-9_.:-`.
             - `NOT_PARTNER_SETTLED`: Crypto Wallet program: `customer` was sent. Send `recipient`.
@@ -413,6 +599,8 @@ paths:
             Nothing is created.
             - `ODDS_UNAVAILABLE`: those odds aren't selling right now; try another choice or later. `odds` echoes the choice.
             - `PACK_UNAVAILABLE`: a pack that sells only its own odds can't open right now; `reason` says why.
+            - `CUSTOM_CARDS_UNAVAILABLE`: a custom pack's card was pulled or sold since you priced it; `unavailable` lists them.
+            - `PRICE_CHANGED`: a custom pack now costs more than `max_price`; the body has the new `price` and your `max_price`. Show the new price and order again with a new `Idempotency-Key`.
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
@@ -3173,6 +3361,17 @@ components:
             properties:
               card_id: { type: string }
               reason: { type: string, enum: [not_in_vault, listed, shipping, on_hold, not_a_card] }
+        unavailable:
+          type: array
+          description: On `CUSTOM_CARDS_UNAVAILABLE`, the cards that can't go in a custom pack now.
+          items:
+            type: object
+            required: [card_source, id]
+            properties:
+              card_source: { $ref: '#/components/schemas/CustomPackCardSource' }
+              id: { type: string }
+        price: { type: number, description: 'On `PRICE_CHANGED` from Create an order with `custom`, the custom pack''s price now.' }
+        max_price: { type: number, description: 'On `PRICE_CHANGED` from Create an order with `custom`, the `max_price` you sent.' }
         payout_amount: { type: number, description: 'On `PRICE_CHANGED` from Sell back a customer''s card, the current offer.' }
         payout_rate: { type: [number, 'null'], description: 'On `PRICE_CHANGED` from Sell back a customer''s card, the current rate.' }
         max_cost: { type: number, description: 'On `PRICE_CHANGED` from Create a customer shipment, the `max_cost` you sent.' }
@@ -3208,6 +3407,10 @@ components:
         - BAD_CATEGORY
         - BAD_ODDS
         - BAD_QUANTITY
+        - BAD_CUSTOM_PACK
+        - BAD_MAX_PRICE
+        - BAD_QUERY
+        - CUSTOM_CARDS_UNAVAILABLE
         - ODDS_UNAVAILABLE
         - BAD_REFUND_ADDRESS
         - PACK_NOT_OFFERED
@@ -3523,12 +3726,93 @@ components:
         odds: { type: number, minimum: 0, maximum: 1 }
         is_consolation: { type: boolean }
         hittable_cards: { type: integer }
+    CustomPackCardSource:
+      type: string
+      enum: [pokemon, onepiece, sports, riftbound, watches]
+      default: pokemon
+      description: The categories a custom pack can hold. Streetwear, jewelry and raw singles can't go in one.
+    CustomPackCard:
+      type: object
+      description: A card a customer can put in a custom pack.
+      required: [card_source, id, name, set, grading_company, grade, cert_number, image_url, value]
+      properties:
+        card_source: { $ref: '#/components/schemas/CustomPackCardSource' }
+        id: { type: string }
+        name: { type: [string, 'null'] }
+        set: { type: [string, 'null'] }
+        grading_company: { type: [string, 'null'] }
+        grade: { type: [number, string, 'null'] }
+        cert_number: { type: [string, 'null'] }
+        image_url: { type: [string, 'null'] }
+        value: { type: number, description: 'Its value in dollars, which the price is figured from.' }
+    CustomPackCardPage:
+      type: object
+      required: [category, sort, cards, next_cursor]
+      properties:
+        category: { $ref: '#/components/schemas/CustomPackCardSource' }
+        sort: { type: string, enum: [value_desc, value_asc], description: 'The order of `cards`.' }
+        cards:
+          type: array
+          items: { $ref: '#/components/schemas/CustomPackCard' }
+        next_cursor: { $ref: '#/components/schemas/NextCursor' }
+    CustomPackCardInput:
+      type: object
+      required: [card_source, id, odds]
+      properties:
+        card_source: { $ref: '#/components/schemas/CustomPackCardSource' }
+        id: { type: string, pattern: '^[A-Za-z0-9_-]{1,128}$', description: 'An `id` from List custom pack cards.' }
+        odds: { type: number, exclusiveMinimum: 0, maximum: 1000000, description: 'Any positive number; the cards'' odds are normalized to sum to 1.' }
+    CustomPackSelection:
+      type: object
+      required: [cards]
+      properties:
+        cards:
+          type: array
+          minItems: 5
+          maxItems: 10
+          description: 5 to 10 different cards.
+          items: { $ref: '#/components/schemas/CustomPackCardInput' }
+    CustomPackPrice:
+      type: object
+      required: [price, cards, fresh_buyback_rate]
+      properties:
+        price: { type: number, description: 'The price now, in dollars, to the cent.' }
+        cards:
+          type: array
+          items:
+            type: object
+            required: [card_source, id, name, value, odds]
+            properties:
+              card_source: { $ref: '#/components/schemas/CustomPackCardSource' }
+              id: { type: string }
+              name: { type: [string, 'null'] }
+              value: { type: number }
+              odds: { type: number, description: 'The odds the draw uses, 0 to 1.' }
+        fresh_buyback_rate: { type: number, description: 'The sell-back rate in the fresh window, as a fraction (`1` = 100%).' }
+    CustomPackOrderBlock:
+      type: object
+      description: A custom pack's cards, each with the odds the draw uses.
+      required: [cards]
+      properties:
+        cards:
+          type: array
+          items:
+            type: object
+            required: [card_source, id, odds]
+            properties:
+              card_source: { $ref: '#/components/schemas/CustomPackCardSource' }
+              id: { type: string }
+              odds: { type: number }
     CreateOrderRequest:
       type: object
-      description: '`recipient` is required on a Crypto Wallet program, and `customer` there is `NOT_PARTNER_SETTLED`. On a non-crypto program send `customer` instead, and no wallet field: `recipient`, `refund_address`, `partner_user_ref`, `holder`, `payout_chain` or `payout_address` is `WALLET_FIELDS_NOT_ACCEPTED`, with `fields` listing them.'
-      required: [pack_type]
+      description: 'Send `pack_type` (a pack from List packs) or `custom` (a custom pack), not both. `recipient` is required on a Crypto Wallet program, and `customer` there is `NOT_PARTNER_SETTLED`. On a non-crypto program send `customer` instead, and no wallet field: `recipient`, `refund_address`, `partner_user_ref`, `holder`, `payout_chain` or `payout_address` is `WALLET_FIELDS_NOT_ACCEPTED`, with `fields` listing them.'
       properties:
-        pack_type: { type: string, description: 'A `pack_type` from List packs.' }
+        pack_type: { type: string, description: 'A `pack_type` from List packs. Required unless you send `custom`.' }
+        custom:
+          allOf:
+            - $ref: '#/components/schemas/CustomPackSelection'
+          description: 'A custom pack, instead of `pack_type`: the cards and odds you priced with Price a custom pack. Send no `category` or `odds`, and `quantity` only as 1.'
+        max_price: { type: number, exclusiveMinimum: 0, description: 'With `custom`: the most the customer agreed to pay, in dollars (the price you showed). A higher price now is `409 PRICE_CHANGED`. Part of the request an `Idempotency-Key` is compared on.' }
         category: { $ref: '#/components/schemas/PackCategory' }
         odds:
           allOf:
@@ -3605,9 +3889,21 @@ components:
         order_id: { type: string, description: 'Your `Idempotency-Key`.' }
         id: { type: string, format: uuid, description: 'Our id.' }
         status: { $ref: '#/components/schemas/OrderStatus' }
-        pack_type: { type: string }
-        category: { $ref: '#/components/schemas/PackCategory' }
-        odds: { $ref: '#/components/schemas/Odds' }
+        pack_type: { type: string, description: '`custom` on a custom pack.' }
+        category:
+          description: '`custom` on a custom pack.'
+          anyOf:
+            - $ref: '#/components/schemas/PackCategory'
+            - { type: string, const: custom }
+        odds:
+          description: Null on a custom pack, whose odds are in `custom`.
+          oneOf:
+            - $ref: '#/components/schemas/Odds'
+            - type: 'null'
+        custom:
+          allOf:
+            - $ref: '#/components/schemas/CustomPackOrderBlock'
+          description: Only on a custom pack.
         price: { type: number }
         recipient: { type: [string, 'null'], description: 'Null on a non-crypto program.' }
         mint_chain:
@@ -3702,7 +3998,7 @@ components:
         card_id: { type: string }
         category: { $ref: '#/components/schemas/ItemCategory' }
         verified: { type: boolean }
-        verification_type: { type: [string, 'null'], examples: [provably_fair] }
+        verification_type: { type: [string, 'null'], examples: [provably_fair, commit_reveal], description: '`commit_reveal` on a custom pack: `verified` stays false until the seed is revealed.' }
         verify_url: { type: string, format: uri, description: 'Public; your customer can open it to re-run the check with no key.' }
         proof: { type: object, additionalProperties: true, description: 'Exactly what `verify_url` returns, the verifier''s step-by-step replay.' }
     PendingVerification:
