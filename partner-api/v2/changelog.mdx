@@ -10,6 +10,7 @@ Changes to `v2` are additive: a response can gain fields, an enum can gain value
   - New endpoints: [`GET /catalog/custom/cards`](/partner-api/v2/endpoints/list-custom-pack-cards) lists the cards a customer can pick, and [`POST /custom-packs/price`](/partner-api/v2/endpoints/price-custom-pack) prices a selection (the pack's expected value, no fee) and returns the odds the draw uses.
   - [`POST /orders`](/partner-api/v2/endpoints/create-order) takes `custom` and `max_price` instead of `pack_type`, one pack per order. New errors: `BAD_CUSTOM_PACK`, `BAD_MAX_PRICE`, `409 CUSTOM_CARDS_UNAVAILABLE` (with `unavailable`) and `409 PRICE_CHANGED` (with `price` and `max_price`). A custom pack that can't open when paid (a card gone, or the cards now worth more than was paid) is refunded, as a pack whose odds stopped selling is.
   - An order's `odds` can be `null` (a custom pack), its `pack_type` and `category` can be `custom`, and it can carry a `custom` block. A custom pull's proof has `verification_type: "commit_reveal"`.
+</Update>
 
 <Update label="December 1, 2026" description="50/50 odds">
   - New odds choice `fifty_fifty` (label 50/50): two bands at exactly even chances, a small loss or a pull worth about twice the price, as in our app. It sells back on the same terms as the other choices (the pool's `fresh_buyback_rate`). See [Odds](/partner-api/v2/odds).
