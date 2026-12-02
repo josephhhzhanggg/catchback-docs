@@ -8,7 +8,7 @@ Scope: `nft:orders`
 
 The packs a wallet order can buy in one category, with your program's `mint_chain`.
 
-Both catalog reads (List packs and Get a pack's odds and pool) can be up to a minute old: we cache them for a minute, so repeat reads are fast however often you call them (the first read after a quiet spell or a deploy can take several seconds). Stock is checked again when you create the order, so a pack that sold out in that minute is refused there: `409 ODDS_UNAVAILABLE` (with `odds` and its `reason`) on a pack that sells the odds choice, `409 PACK_UNAVAILABLE` (with its `reason`) on one that sells only its own odds.
+Both catalog reads (List packs and Get a pack's odds and pool) can be up to a minute old: we cache them for a minute, so repeat reads are fast however often you call them (the first read after a quiet spell or a deploy can take several seconds). Stock is checked again when you create the order, so a pack that sold out in that minute is refused there: `409 ODDS_UNAVAILABLE` (with `odds` and its `reason`).
 
 <ParamField query="category" type="string" default="pokemon">
   `pokemon`, `onepiece`, `sports`, `riftbound`, `watches` or `goods`. `goods` packs hold streetwear and jewelry. Raw singles have no pack category of their own: they come out of other categories' packs, and an item pulled that way has `category: "singles"`.
@@ -25,8 +25,8 @@ Both catalog reads (List packs and Get a pack's odds and pool) can be up to a mi
     <ResponseField name="price" type="number">What the customer pays, in dollars.</ResponseField>
     <ResponseField name="available" type="boolean">Follows the pack's default odds (Standard wherever it is sold), as the shelf in our app does. If Standard has a value band with no cards, the whole pack is off sale and every odds choice is refused. If Standard is out for another reason (`Odds maintenance in progress`), another odds choice may still sell, as in our app's buy panel: check each choice's `available` on [Get a pack's odds and pool](/partner-api/v2/endpoints/get-pack-pool). A pack that isn't on sale stays listed with `available: false` and a `reason`.</ResponseField>
     <ResponseField name="reason" type="string">Only when `available` is false: `Out of stock`, `Odds maintenance in progress`, `Restocking` or `Not available right now`.</ResponseField>
-    <ResponseField name="odds" type="string[]">The [odds choices](/partner-api/v2/odds) the pack sells, in the order our app's picker shows them. `classic` is listed only where its bands are published. Whether a particular choice is selling right now is on the pool endpoint.</ResponseField>
-    <ResponseField name="default_odds" type="string">The one an order gets when it names none (Standard wherever it is sold).</ResponseField>
+    <ResponseField name="odds" type="string[]">The [odds choices](/partner-api/v2/odds) the pack sells, in the order our app's picker shows them. Classic odds are not sold to partners, so `classic` is never listed, and a pack that sells only Classic in our app isn't listed at all. Whether a particular choice is selling right now is on the pool endpoint.</ResponseField>
+    <ResponseField name="default_odds" type="string">The one an order gets when it names none: always `standard`.</ResponseField>
     <ResponseField name="image_url" type="string | null">The pack art: an absolute URL, resized for display, or null.</ResponseField>
     <ResponseField name="banner_url" type="string | null">The pack's wide banner, or null.</ResponseField>
     <ResponseField name="description" type="string | null">The pack's own text, or null.</ResponseField>
@@ -62,7 +62,7 @@ curl "https://sandbox.catchbackcards.com/api/partner/v2/catalog/packs?category=p
       "name": "Bronze Pack",
       "price": 25,
       "available": true,
-      "odds": ["standard", "hot", "chill", "classic"],
+      "odds": ["standard", "hot", "chill"],
       "default_odds": "standard",
       "image_url": "https://...",
       "banner_url": "https://...",
@@ -74,7 +74,7 @@ curl "https://sandbox.catchbackcards.com/api/partner/v2/catalog/packs?category=p
         "item": { "id": "0e94dc61-...", "category": "pokemon", "name": "Charizard ex", "grading_company": "PSA", "grading_rank": 10, "render_image": "https://...", "market_value": 410 }
       }
     },
-    { "pack_type": "gold", "name": "Gold Pack", "price": 100, "available": false, "reason": "Restocking", "odds": ["standard", "hot", "chill", "classic"], "default_odds": "standard", "image_url": "https://...", "banner_url": null, "description": null, "chase": null }
+    { "pack_type": "gold", "name": "Gold Pack", "price": 100, "available": false, "reason": "Restocking", "odds": ["standard", "hot", "chill"], "default_odds": "standard", "image_url": "https://...", "banner_url": null, "description": null, "chase": null }
   ]
 }
 ```

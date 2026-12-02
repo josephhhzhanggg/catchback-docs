@@ -91,7 +91,7 @@ paths:
       description: |-
         The packs you can sell in one category, with price, the odds choices each sells, art and the chase item on offer. A pack that isn't on sale right now stays listed with `available: false` and a `reason`. Whether a particular odds choice is selling right now is on [Get a pack's pool](#operation/getPackPool).
 
-        Both catalog reads (List packs and Get a pack's odds and pool) can be up to a minute old: we cache them for a minute, so repeat reads are fast however often you call them (the first read after a quiet spell or a deploy can take several seconds). Stock is checked again when you create the order, so a pack that sold out in that minute is refused there: `409 ODDS_UNAVAILABLE` (with `odds` and its `reason`) on a pack that sells the odds choice, `409 PACK_UNAVAILABLE` (with its `reason`) on one that sells only its own odds.
+        Both catalog reads (List packs and Get a pack's odds and pool) can be up to a minute old: we cache them for a minute, so repeat reads are fast however often you call them (the first read after a quiet spell or a deploy can take several seconds). Stock is checked again when you create the order, so a pack that sold out in that minute is refused there: `409 ODDS_UNAVAILABLE` (with `odds` and its `reason`).
       parameters:
         - $ref: '#/components/parameters/PackCategory'
       responses:
@@ -116,7 +116,7 @@ paths:
                     name: Bronze Pack
                     price: 25
                     available: true
-                    odds: [standard, hot, chill, classic]
+                    odds: [standard, hot, chill]
                     default_odds: standard
                     image_url: https://catchbackcards.com/_next/image?url=%2Fpacks%2Fbronze.png&w=1080&q=75
                     banner_url: https://catchbackcards.com/_next/image?url=%2Fpacks%2Fbronze-banner.png&w=1080&q=75
@@ -138,7 +138,7 @@ paths:
                     price: 100
                     available: false
                     reason: Restocking
-                    odds: [standard, hot, chill, classic]
+                    odds: [standard, hot, chill]
                     default_odds: standard
                     image_url: https://...
                     banner_url: null
@@ -163,9 +163,7 @@ paths:
       description: |-
         What one pack can pull at one odds choice: the value bands with their chances, whether those odds are selling right now, and every item a pull can produce, highest value first. This is the same information as the odds panel in our app; show it to your customers before they buy.
 
-        Both catalog reads (List packs and Get a pack's odds and pool) can be up to a minute old: we cache them for a minute, so repeat reads are fast however often you call them (the first read after a quiet spell or a deploy can take several seconds). Stock is checked again when you create the order, so a pack that sold out in that minute is refused there: `409 ODDS_UNAVAILABLE` (with `odds` and its `reason`) on a pack that sells the odds choice, `409 PACK_UNAVAILABLE` (with its `reason`) on one that sells only its own odds.
-
-        Every pack listed today answers `ModePackPool`, including packs that sell only Classic (such as `catchbox_lite`). `ClassicPackPool` is for a pack that isn't on our daily-recalculated odds; none is listed today, but handle it in case one is added.
+        Both catalog reads (List packs and Get a pack's odds and pool) can be up to a minute old: we cache them for a minute, so repeat reads are fast however often you call them (the first read after a quiet spell or a deploy can take several seconds). Stock is checked again when you create the order, so a pack that sold out in that minute is refused there: `409 ODDS_UNAVAILABLE` (with `odds` and its `reason`).
       parameters:
         - name: pack_type
           in: query
@@ -176,7 +174,7 @@ paths:
         - $ref: '#/components/parameters/PackCategory'
         - name: odds
           in: query
-          description: One the pack sells. Default the pack's `default_odds`.
+          description: One the pack sells. Default `standard`.
           schema: { $ref: '#/components/schemas/Odds' }
       responses:
         '200':
@@ -202,7 +200,6 @@ paths:
                   - { odds: standard, label: Standard, available: true }
                   - { odds: hot, label: Hot, available: true }
                   - { odds: chill, label: Chill, available: true }
-                  - { odds: classic, label: Classic, available: true }
                 total_cards: 1043
                 cards:
                   - id: 0e94dc61-5a2f-4b1e-9c3d-7f8a1b2c3d4e
@@ -217,11 +214,11 @@ paths:
           description: |-
             - `BAD_PACK`: `pack_type` missing (or over 100 characters).
             - `BAD_CATEGORY`: unknown `category`.
-            - `BAD_ODDS`: `odds` isn't `standard`, `hot`, `chill`, `fifty_fifty` or `classic`, or isn't one the pack sells to your program; in the second case `odds` lists the choices it sells.
+            - `BAD_ODDS`: `odds` isn't `standard`, `hot`, `chill` or `fifty_fifty` (Classic odds are not sold to partners), or isn't one the pack sells to your program; in the second case `odds` lists the choices it sells.
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
-              example: { error: 'bronze sells standard, hot, chill, classic', code: BAD_ODDS, odds: [standard, hot, chill, classic] }
+              example: { error: 'bronze sells standard, hot, chill', code: BAD_ODDS, odds: [standard, hot, chill] }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404':
@@ -558,7 +555,7 @@ paths:
             - `BAD_RECIPIENT`: `recipient` is not a wallet address on your mint chain (a mixed-case EVM address needs a valid EIP-55 checksum), or it is the zero address, your program's NFT contract, Permit2 or USDC.
             - `BAD_PACK`: `pack_type` missing, or sent with `custom`.
             - `BAD_CATEGORY`: unknown `category`, or one sent with `custom`.
-            - `BAD_ODDS`: `odds` isn't `standard`, `hot`, `chill`, `fifty_fifty` or `classic`, or not one the pack sells to your program (then `odds` lists the choices it sells), or `odds` sent with `custom`.
+            - `BAD_ODDS`: `odds` isn't `standard`, `hot`, `chill` or `fifty_fifty` (Classic odds are not sold to partners), or not one the pack sells to your program (then `odds` lists the choices it sells), or `odds` sent with `custom`.
             - `BAD_QUANTITY`: `quantity` isn't a whole number from 1 to 10, or isn't 1 with `custom`.
             - `BAD_CUSTOM_PACK`: `custom` isn't 5-10 different cards each with positive `odds`. The message names the card.
             - `BAD_MAX_PRICE`: `max_price` isn't a positive number of dollars.
@@ -598,7 +595,6 @@ paths:
           description: |-
             Nothing is created.
             - `ODDS_UNAVAILABLE`: those odds aren't selling right now; try another choice or later. `odds` echoes the choice.
-            - `PACK_UNAVAILABLE`: a pack that sells only its own odds can't open right now; `reason` says why.
             - `CUSTOM_CARDS_UNAVAILABLE`: a custom pack's card was pulled or sold since you priced it; `unavailable` lists them.
             - `PRICE_CHANGED`: a custom pack now costs more than `max_price`; the body has the new `price` and your `max_price`. Show the new price and order again with a new `Idempotency-Key`.
           content:
@@ -3314,7 +3310,7 @@ components:
             - type: array
               items: { $ref: '#/components/schemas/Odds' }
             - $ref: '#/components/schemas/Odds'
-        reason: { type: [string, 'null'], description: 'On `PACK_UNAVAILABLE`, why the pack can''t open. On `ODDS_UNAVAILABLE` from Create an order: `Out of stock`, `Odds maintenance in progress` or `Not available right now`.' }
+        reason: { type: [string, 'null'], description: 'On `ODDS_UNAVAILABLE` from Create an order: `Out of stock`, `Odds maintenance in progress` or `Not available right now`.' }
         status: { type: string, description: 'On `NOT_PULLED`, the order''s status; on `ALREADY_PAID`, the payment''s; on `BAD_TRANSITION`, the shipment''s.' }
         unpaid_packs: { type: integer, description: 'On `TOO_MANY_UNPAID_ORDERS`, the wallet''s unpaid packs.' }
         argument: { type: string, description: 'On `MISSING_ARGUMENT`, `UNKNOWN_ARGUMENT` and `BAD_ARGUMENT` from the MCP server, the argument.' }
@@ -3414,7 +3410,6 @@ components:
         - ODDS_UNAVAILABLE
         - BAD_REFUND_ADDRESS
         - PACK_NOT_OFFERED
-        - PACK_UNAVAILABLE
         - WALLET_REFUSED
         - WALLET_BLOCKED
         - SCREENING_UNAVAILABLE
@@ -3537,9 +3532,13 @@ components:
       description: 'The category of an item a pack pulled: a pack''s categories plus `singles`, the raw ungraded singles some packs pull.'
     Odds:
       type: string
-      enum: [standard, hot, chill, fifty_fifty, classic]
+      enum: [standard, hot, chill, fifty_fifty]
       description: |-
-        The odds a pack is opened at, as in our app's picker. Standard, Hot and Chill share one value-band ladder and differ only in the chance of each band; 50/50 (`fifty_fifty`) is two bands at exactly even chances, a small loss or a pull worth about twice the price, offered only on the packs that sell it in our app, once it is open to every customer there, and never on a program with its own agreed pricing terms; Classic is the pack's own bands and chances, sold only where those bands are published. A pack that sells only its own odds sells just `classic`. [Odds](/partner-api/v2/odds).
+        The odds a pack is opened at, as in our app's picker. Standard, Hot and Chill share one value-band ladder and differ only in the chance of each band; 50/50 (`fifty_fifty`) is two bands at exactly even chances, a small loss or a pull worth about twice the price, offered only on the packs that sell it in our app, once it is open to every customer there, and never on a program with its own agreed pricing terms. Classic odds are not sold to partners. [Odds](/partner-api/v2/odds).
+    OrderOdds:
+      type: string
+      enum: [standard, hot, chill, fifty_fifty, classic]
+      description: 'The odds an order was placed at: one of the `Odds` values, or `classic` on an order placed before 2026-12-04, when partners could still buy Classic odds.'
     Item:
       type: object
       description: An item's catalog fields. Which fields an item has depends on its category; every one can be absent or null.
@@ -3607,9 +3606,12 @@ components:
           enum: [Out of stock, Odds maintenance in progress, Restocking, Not available right now]
         odds:
           type: array
-          description: The odds choices the pack sells, in the order our app's picker shows them. `classic` is listed only where its bands are published.
+          description: The odds choices the pack sells, in the order our app's picker shows them.
           items: { $ref: '#/components/schemas/Odds' }
-        default_odds: { $ref: '#/components/schemas/Odds' }
+        default_odds:
+          allOf:
+            - $ref: '#/components/schemas/Odds'
+          description: 'The odds an order gets when it names none: always `standard`.'
         image_url: { type: [string, 'null'], description: 'Pack art, absolute and resized for display.' }
         banner_url: { type: [string, 'null'], description: 'The pack''s wide banner.' }
         description: { type: [string, 'null'] }
@@ -3625,11 +3627,6 @@ components:
         label: { type: string }
         available: { type: boolean, description: 'Whether these odds are selling right now. A choice the pack sells whose odds aren''t published right now is listed with `available: false`.' }
     PackPool:
-      description: '`ModePackPool` for a pack that sells the odds choice, `ClassicPackPool` (`odds: "classic"`, with `bucket_id` bands) for a pack that sells only its own odds.'
-      anyOf:
-        - $ref: '#/components/schemas/ModePackPool'
-        - $ref: '#/components/schemas/ClassicPackPool'
-    ModePackPool:
       type: object
       required: [pack_type, name, category, price, odds, label, tagline, available, fresh_buyback_rate, consolation_probability, bands, odds_choices, total_cards, cards]
       properties:
@@ -3670,62 +3667,6 @@ components:
         max_value: { type: number }
         odds: { type: number, minimum: 0, maximum: 1, description: 'The chance of a pull landing in this band at these odds. A band at 0 can''t pull.' }
         cards: { type: integer, description: 'How many items sit in it.' }
-    ClassicPackPool:
-      type: object
-      required: [pack_type, name, category, price, odds, label, tagline, available, bands, chase, odds_choices, total_cards, cards]
-      properties:
-        pack_type: { type: string }
-        name: { type: string }
-        category: { $ref: '#/components/schemas/PackCategory' }
-        price: { type: number }
-        odds: { type: string, const: classic }
-        label: { type: string, const: Classic }
-        tagline: { type: string }
-        available: { type: boolean }
-        reason: { type: string, description: 'Only on a pack that isn''t on sale and has no pool right now.' }
-        fresh_buyback_rate: { type: number, description: 'The sell-back rate in the fresh window, as a fraction (`1` = 100%).' }
-        kind: { type: string, const: slab }
-        bands:
-          type: array
-          items: { $ref: '#/components/schemas/ClassicPoolBand' }
-        chase:
-          oneOf:
-            - type: object
-              required: [card, probability, odds_label, label, ends_at]
-              properties:
-                card:
-                  oneOf:
-                    - $ref: '#/components/schemas/Item'
-                    - type: 'null'
-                probability: { type: number }
-                odds_label: { type: [string, 'null'] }
-                label: { type: [string, 'null'] }
-                ends_at: { type: [string, 'null'], format: date-time }
-            - type: 'null'
-        odds_choices:
-          type: array
-          items: { $ref: '#/components/schemas/OddsChoice' }
-        total_cards: { type: integer }
-        cards:
-          type: array
-          items:
-            allOf:
-              - $ref: '#/components/schemas/Item'
-              - type: object
-                required: [bucket_id]
-                properties:
-                  bucket_id: { type: string }
-    ClassicPoolBand:
-      type: object
-      required: [bucket_id, label, min_value, max_value, odds, is_consolation, hittable_cards]
-      properties:
-        bucket_id: { type: string }
-        label: { type: [string, 'null'] }
-        min_value: { type: number }
-        max_value: { type: number }
-        odds: { type: number, minimum: 0, maximum: 1 }
-        is_consolation: { type: boolean }
-        hittable_cards: { type: integer }
     CustomPackCardSource:
       type: string
       enum: [pokemon, onepiece, sports, riftbound, watches]
@@ -3817,7 +3758,7 @@ components:
         odds:
           allOf:
             - $ref: '#/components/schemas/Odds'
-          description: 'One the pack sells. Default: the pack''s `default_odds`.'
+          description: 'One the pack sells. Default: `standard`.'
         quantity: { type: integer, minimum: 1, maximum: 10, default: 1, description: '2 or more makes a multi-pack order.' }
         recipient: { type: string, description: 'Crypto Wallet model only, and required there: the customer''s self-custody wallet on your mint chain. Never an exchange deposit address: the NFTs are minted to it. A mixed-case EVM address needs a valid EIP-55 checksum. The zero address, your program''s NFT contract, Permit2 and USDC are refused; smart-contract wallets are fine.' }
         refund_address: { type: string, description: 'Crypto Wallet model only. An EVM wallet that can receive USDC on Base, for refunds. Required on a Solana program; defaults to `recipient` on an EVM program. The same addresses are refused as for `recipient`.' }
@@ -3896,9 +3837,9 @@ components:
             - $ref: '#/components/schemas/PackCategory'
             - { type: string, const: custom }
         odds:
-          description: Null on a custom pack, whose odds are in `custom`.
+          description: 'Null on a custom pack, whose odds are in `custom`. `classic` only on an order placed before 2026-12-04.'
           oneOf:
-            - $ref: '#/components/schemas/Odds'
+            - $ref: '#/components/schemas/OrderOdds'
             - type: 'null'
         custom:
           allOf:
@@ -3950,7 +3891,7 @@ components:
         quantity: { type: integer, minimum: 2, maximum: 10 }
         pack_type: { type: string }
         category: { $ref: '#/components/schemas/PackCategory' }
-        odds: { $ref: '#/components/schemas/Odds' }
+        odds: { $ref: '#/components/schemas/OrderOdds' }
         unit_price: { type: number, description: 'The price of one pack.' }
         price: { type: number, description: 'The total due.' }
         recipient: { type: [string, 'null'], description: 'Null on a non-crypto program; each unit then has `custody` and `customer`.' }
