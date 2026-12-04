@@ -200,7 +200,9 @@
             "group": "Packs",
             "pages": [
               "GET /api/partner/v2/catalog/packs",
-              "GET /api/partner/v2/catalog/packs/pool"
+              "GET /api/partner/v2/catalog/packs/pool",
+              "GET /api/partner/v2/catalog/custom/cards",
+              "POST /api/partner/v2/custom-packs/price"
             ]
           },
           {
@@ -223,6 +225,7 @@
             "group": "Sell-back",
             "pages": [
               "POST /api/partner/v2/tokens/{tokenId}/quote",
+              "POST /api/partner/v2/tokens/{tokenId}/burn",
               "GET /api/partner/v2/quotes",
               "GET /api/partner/v2/quotes/{quoteId}"
             ]
@@ -237,6 +240,18 @@
               "POST /api/partner/v2/tokens/{tokenId}/shipment",
               "GET /api/partner/v2/shipments/{id}",
               "POST /api/partner/v2/shipments/{id}/renew"
+            ]
+          },
+          {
+            "group": "Non-crypto",
+            "pages": [
+              "GET /api/partner/v2/customers/{customer}/vault",
+              "GET /api/partner/v2/customers/{customer}/cards/{card_id}",
+              "POST /api/partner/v2/customers/{customer}/cards/{card_id}/sellback",
+              "POST /api/partner/v2/customers/{customer}/shipments/estimate",
+              "POST /api/partner/v2/customers/{customer}/shipments",
+              "GET /api/partner/v2/customers/{customer}/shipments",
+              "GET /api/partner/v2/settlement"
             ]
           },
           {

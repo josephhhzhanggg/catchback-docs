@@ -19,7 +19,11 @@ There's one walkthrough per [integration model](/partner-api/v2/integration-mode
 
 **Get access (about 5 minutes).** Sign up at [catchbackcards.com/partners/signup](https://catchbackcards.com/partners/signup) with a CatchBack account that has a verified phone number. The account you're signed in with becomes your program's owner (the form names it, with **Not you? Switch account**), so sign in with the one your team will manage it from. You pick a slug, and land in your manager at `catchbackcards.com/<slug>/admin/api`.
 
-**Get your sandbox key.** In your manager, open **Get started** and choose how your customers pay. An owner clicks **Set up my sandbox**, then creates a sandbox key there (only an owner can create keys; add your engineers under **Team**). Copy it when it's shown: it isn't shown again. No manager access, or stuck? Email [support@catchbackcards.com](mailto:support@catchbackcards.com).
+**Get your sandbox key.** Signing up sets up your sandbox and records how your customers pay (Crypto Wallet or Non-crypto), which you can change in **Get started** until your program goes live.
+If Get started shows **Set up my sandbox**, an owner clicks it.
+Then an owner creates a sandbox key (`cb_test_`) in Get started (only an owner can create keys; add your engineers under **Team**).
+Copy it when it's shown: it isn't shown again.
+No manager access, or stuck? Email [support@catchbackcards.com](mailto:support@catchbackcards.com).
 
 - The **sandbox base URL**, where the test API lives, is `https://sandbox.catchbackcards.com`. Below, `CATCHBACK_BASE_URL` is that host, and each path adds `/api/partner/v2`; the [Authentication](/partner-api/v2/authentication#base-url-and-formats) page gives the base URL with that prefix included.
 - Your **test chain** is Base Sepolia (`evm:84532`). The **sandbox contract address** comes back as `contract` on every token and quote.
