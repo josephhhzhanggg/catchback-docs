@@ -8,7 +8,7 @@ Scope: `nft:orders` · Rate limit: 30 a minute, shared with [Create an order](/p
 
 For [Non-crypto model](/partner-api/v2/settlement) programs only; a Crypto Wallet program gets `400 NOT_PARTNER_SETTLED`.
 
-Ships 1-10 of a customer's vault cards in one box at a rate from [Estimate a customer shipment](/partner-api/v2/endpoints/estimate-customer-shipment). We re-quote the rate; the postage (and any cover's premium) goes on your statement, and nothing is paid or signed. A shipment that doesn't go through is taken off your statement.
+Ships 1-10 of a customer's vault cards in one box at a rate from [Estimate a customer shipment](/partner-api/v2/endpoints/estimate-customer-shipment). We re-quote the rate; the shipment's cost (the postage, the card processing fee and any cover premium) goes on your statement, and nothing is paid or signed. A shipment that doesn't go through is taken off your statement.
 
 The response is the shipment (`processing`) with its `id`. It then moves to `shipped` (with `carrier` and `tracking_number`) and `delivered`: follow it with [List a customer's shipments](/partner-api/v2/endpoints/list-customer-shipments) or the [`nft_shipment.updated`](/partner-api/v2/webhooks#events) webhook. Each key may create up to 50 shipments a UTC day.
 
@@ -32,7 +32,7 @@ The response is the shipment (`processing`) with its `id`. It then moves to `shi
   `{ "carrier": "...", "token": "..." }` from the estimate's `rates`.
 </ParamField>
 <ParamField body="max_cost" type="number" required>
-  The most the shipping may cost, in dollars: the estimate rate's `total` if you sent `cover_amount`, else its `amount`. If the re-quote is higher, nothing is created and you get `PRICE_CHANGED` with the current `amount`.
+  The most the shipment may cost, in dollars: the chosen rate's `total` from the estimate (the postage, the card processing fee and any cover premium). If the re-quote is higher, nothing is created and you get `PRICE_CHANGED` with the current `amount` and its parts.
 </ParamField>
 <ParamField body="cover_amount" type="number | null">
   Shipping insurance cover in dollars, as for the estimate. The sandbox's one rate offers no cover, so leave it out there.
@@ -48,7 +48,7 @@ The response is the shipment (`processing`) with its `id`. It then moves to `shi
 <ResponseField name="carrier" type="string | null" />
 <ResponseField name="service" type="string | null" />
 <ResponseField name="service_token" type="string | null">The rate's `token`.</ResponseField>
-<ResponseField name="cost" type="number | null">What went on your statement: the postage plus any cover premium.</ResponseField>
+<ResponseField name="cost" type="number | null">What went on your statement: the postage, the card processing fee ($5.99 for each card) and any cover premium.</ResponseField>
 <ResponseField name="cover_amount" type="number | null" />
 <ResponseField name="insurance_cost" type="number | null">The cover's premium (0 without cover).</ResponseField>
 <ResponseField name="destination_country" type="string" />
@@ -75,7 +75,7 @@ Nothing is created or charged on any refusal below, except `SHIPMENT_OUTCOME_UNK
 | `400` | | Any `400` of [Estimate a customer shipment](/partner-api/v2/endpoints/estimate-customer-shipment#errors) |
 | `400` | `BAD_RATE` | `rate` is missing or isn't an object with string `carrier` and `token` (a well-formed rate the carrier doesn't offer is `RATE_UNAVAILABLE`) |
 | `400` | `BAD_MAX_COST` | `max_cost` is missing, not positive or over 10,000 |
-| `402` | `CREDIT_LIMIT` | The postage would take what you owe past your credit limit; the body has `owed`, `credit_limit` and `shipment_total` |
+| `402` | `CREDIT_LIMIT` | The shipment's cost would take what you owe past your credit limit; the body has `owed`, `credit_limit` and `shipment_total` |
 | `403` | `CUSTOMER_BLOCKED` | This customer may not ship cards |
 | `403` | `CUSTOMER_UNAVAILABLE` | This customer's account is unavailable |
 | `404` | `CUSTOMER_NOT_FOUND` | No customer with that id has bought from your program |
@@ -83,14 +83,14 @@ Nothing is created or charged on any refusal below, except `SHIPMENT_OUTCOME_UNK
 | `409` | `CARDS_NOT_SHIPPABLE` | A card your program pulled into this vault can't ship now (sold back, already shipping, listed or on hold; `cards` gives each `reason`), or left the vault while the shipment was being created |
 | `409` | `RATE_UNAVAILABLE` | The carrier no longer offers that rate; estimate again |
 | `409` | `COVER_UNAVAILABLE` | The chosen service has no cover option; choose another rate or leave `cover_amount` out |
-| `409` | `PRICE_CHANGED` | The rate (with any cover) now costs more than `max_cost`; the body has the current `amount` and your `max_cost` (and, with cover, `shipping_cost` and `insurance_premium`) |
+| `409` | `PRICE_CHANGED` | The rate, any cover and the processing fee now cost more than `max_cost`; the body has the current `amount`, your `max_cost`, and its parts: `shipping_cost` (the postage), `processing_fee` and, with cover, `insurance_premium` |
 | `409` | `IDEMPOTENCY_IN_PROGRESS` | A shipment with this key is still being created (`shipment_id`, `started_at`; `needs_review` when it is with our team); wait, then retry with the same key |
 | `409` | `IDEMPOTENCY_RETRY` | An earlier attempt with this key just failed and charged nothing; retry with the same key |
 | `422` | `IDEMPOTENCY_KEY_REUSED` | The key was already used in your program for a different shipment, including one for another customer |
 | `429` | `DAILY_SHIPMENT_LIMIT_REACHED` | This key has created 50 shipments this UTC day; the body has `limit`, `resets_at` and `retry_after_seconds`, and the response a `Retry-After` header |
 | `500` | `SHIPMENT_OUTCOME_UNKNOWN` | We couldn't confirm whether it went through; it is with our team (`shipment_id`, `needs_review`). Retrying with the same key is safe and never charges twice; don't resend under a new key |
 | `502` | | We couldn't confirm the carrier rate; retry |
-| `503` | `SHIPMENT_NOT_CREATED` | It didn't go through, and its postage is being taken off your statement |
+| `503` | `SHIPMENT_NOT_CREATED` | It didn't go through, and its cost is being taken off your statement |
 | `503` | | It didn't go through and nothing was charged, or a check couldn't run; retry with the same key |
 
 <RequestExample>
@@ -103,7 +103,7 @@ curl -X POST https://sandbox.catchbackcards.com/api/partner/v2/customers/user-18
     "card_ids": ["838a5e7f-dc62-4618-ad4a-cf015de20536"],
     "address": { "name": "Alice Tester", "address1": "1 Market St", "city": "San Francisco", "state": "CA", "zip": "94105", "country": "US", "phone": "4155550100" },
     "rate": { "carrier": "USPS", "token": "r_9f3c" },
-    "max_cost": 7.5
+    "max_cost": 13.49
   }'
 ```
 </RequestExample>
@@ -117,7 +117,7 @@ curl -X POST https://sandbox.catchbackcards.com/api/partner/v2/customers/user-18
   "carrier": "USPS",
   "service": "Ground Advantage",
   "service_token": "r_9f3c",
-  "cost": 7.5,
+  "cost": 13.49,
   "cover_amount": null,
   "insurance_cost": 0,
   "destination_country": "US",
@@ -132,6 +132,6 @@ curl -X POST https://sandbox.catchbackcards.com/api/partner/v2/customers/user-18
 ```
 
 ```json 402
-{ "error": "This shipment would take your statement past its credit limit.", "code": "CREDIT_LIMIT", "owed": 9995, "credit_limit": 10000, "shipment_total": 7.5 }
+{ "error": "This shipment would take your statement past its credit limit.", "code": "CREDIT_LIMIT", "owed": 9995, "credit_limit": 10000, "shipment_total": 13.49 }
 ```
 </ResponseExample>

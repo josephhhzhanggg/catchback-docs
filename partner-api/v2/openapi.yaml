@@ -2320,9 +2320,9 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/SettlementStatement' }
               example:
-                owed: 236.65
+                owed: 248.63
                 credit_limit: 10000
-                available: 9763.35
+                available: 9751.37
                 customer_daily_limit: 500
                 daily_limit: null
                 period:
@@ -2330,7 +2330,7 @@ paths:
                   from: '2026-11-01T00:00:00.000Z'
                   to: '2026-12-01T00:00:00.000Z'
                   opening_balance: 0
-                  closing_balance: 236.65
+                  closing_balance: 248.63
                   totals:
                     order: { amount: 250, entries: 10 }
                     sellback: { amount: -31, entries: 1 }
