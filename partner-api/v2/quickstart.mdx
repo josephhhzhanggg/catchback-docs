@@ -152,7 +152,7 @@ No wallet and no payment: orders go on your sandbox statement, and a customer is
 export CUSTOMER="test-customer-1"
 ```
 
-**1. Buy two packs** for that customer. They open at once, into the customer's vault:
+**1. Buy two packs** for that customer. The order is `accepted` on your statement and the packs open into the customer's vault:
 
 ```bash
 curl -X POST "$CATCHBACK_BASE_URL/api/partner/v2/orders" \

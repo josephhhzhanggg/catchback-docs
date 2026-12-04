@@ -13,7 +13,7 @@ A refused order creates nothing. There is no limit on how much a wallet buys and
 The examples order `bronze`. Use a pack that is selling: pick one with `available: true` from [List packs](/partner-api/v2/endpoints/list-packs) (and, for a pack that sells the odds choice, odds whose `available` is true on [Get a pack's odds and pool](/partner-api/v2/endpoints/get-pack-pool)). Not every pack is stocked in the sandbox.
 
 <Note>
-  **non-crypto programs** ([Non-crypto model](/partner-api/v2/settlement)): send `customer`, your own id for the customer, and no wallet fields: `recipient`, `refund_address`, `partner_user_ref`, `holder`, `payout_chain` or `payout_address` is refused with `WALLET_FIELDS_NOT_ACCEPTED`. There is no payment step: the order is charged to your statement when it is accepted, its packs open at once, and the response has no `payment`. The order has `custody: "vault"` and `customer`, `recipient` and `mint_chain` are null, and each pack ends `in_vault` instead of `minted` (or `refunded`, with the price taken back off your statement, if it can't open). The first order for a new `customer` creates that customer. Your credit limit and daily limits apply.
+  **non-crypto programs** ([Non-crypto model](/partner-api/v2/settlement)): send `customer`, your own id for the customer, and no wallet fields: `recipient`, `refund_address`, `partner_user_ref`, `holder`, `payout_chain` or `payout_address` is refused with `WALLET_FIELDS_NOT_ACCEPTED`. There is no payment step: the order is charged to your statement when it is accepted and the response is the order at `accepted`, with no `payment`. Each pack then opens off your request — `nft_order.updated` marks it `in_vault` instead of `minted` (or `refunded`, with the price taken back off your statement, if it can't open). The order has `custody: "vault"` and `customer`, and `recipient` and `mint_chain` are null. The first order for a new `customer` creates that customer. Your credit limit and daily limits apply.
 </Note>
 
 <Note>
@@ -67,7 +67,7 @@ The examples order `bronze`. Use a pack that is selling: pick one with `availabl
   <Expandable title="order">
     <ResponseField name="order_id" type="string">Your `Idempotency-Key`.</ResponseField>
     <ResponseField name="id" type="string">Our id. Either works in `GET /orders/{id}`.</ResponseField>
-    <ResponseField name="status" type="string">`awaiting_payment`; on a non-crypto program, `in_vault` once the pack has opened. See [Orders and statuses](/partner-api/v2/orders).</ResponseField>
+    <ResponseField name="status" type="string">`awaiting_payment`; on a non-crypto program, `accepted` while its packs open, then `in_vault`. See [Orders and statuses](/partner-api/v2/orders).</ResponseField>
     <ResponseField name="pack_type" type="string">`custom` on a custom pack.</ResponseField>
     <ResponseField name="category" type="string">`custom` on a custom pack.</ResponseField>
     <ResponseField name="odds" type="string | null">The odds the pack is opened at. Null on a custom pack.</ResponseField>

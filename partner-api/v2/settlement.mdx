@@ -34,7 +34,7 @@ curl -X POST "$CATCHBACK_BASE_URL/api/partner/v2/orders" \
 
 Use a pack that is selling: one with `available: true` from [List packs](/partner-api/v2/endpoints/list-packs), and for a pack that sells the odds choice, odds that are `available` on its [pool](/partner-api/v2/endpoints/get-pack-pool).
 
-There is no payment step: the order is charged to your statement when it is accepted, and its packs open right away. The response is the [order](/partner-api/v2/orders) with `custody: "vault"` and `customer`, and each pack's status ends at `in_vault` instead of `minted`. A retry with the same `Idempotency-Key` returns the same order and is never charged twice. Order keys are per program: one key is one order, whichever customer it names (the same key with a different `customer` is `422 IDEMPOTENCY_KEY_REUSED`).
+There is no payment step: the order is charged to your statement when it is accepted, and the response is the [order](/partner-api/v2/orders) at `accepted` with `custody: "vault"` and `customer`. Each pack then opens off your request: `nft_order.updated` marks it `in_vault` instead of `minted` (or `refunded`, the price back off your statement), and `GET /orders/{id}` shows the same. A retry with the same `Idempotency-Key` returns the same order and is never charged twice. Order keys are per program: one key is one order, whichever customer it names (the same key with a different `customer` is `422 IDEMPOTENCY_KEY_REUSED`).
 
 An order is refused, and nothing is charged, when:
 
