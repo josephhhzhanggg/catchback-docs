@@ -3535,7 +3535,7 @@ components:
       type: string
       enum: [standard, hot, chill, fifty_fifty]
       description: |-
-        The odds a pack is opened at, as in our app's picker. Standard, Hot and Chill share one value-band ladder and differ only in the chance of each band; 50/50 (`fifty_fifty`) is two bands at exactly even chances, a small loss or a pull worth about twice the price, offered only on the packs that sell it in our app, once it is open to every customer there, and never on a program with its own agreed pricing terms. Classic odds are not sold to partners. [Odds](/partner-api/v2/odds).
+        The odds a pack is opened at, as in our app's picker. Standard, Hot and Chill share one value-band ladder and differ only in the chance of each band; 50/50 (`fifty_fifty`) is two bands at exactly even chances, a small loss or a pull worth about twice the price, offered only on the packs that sell it in our app, once it is open to every customer there, and, on a program with its own agreed pricing terms, only when those terms include 50/50. Classic odds are not sold to partners. [Odds](/partner-api/v2/odds).
     OrderOdds:
       type: string
       enum: [standard, hot, chill, fifty_fifty, classic]
