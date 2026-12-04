@@ -5,6 +5,11 @@ description: "What changed in Partner API v2, newest first."
 
 Changes to `v2` are additive: a response can gain fields, an enum can gain values, and a new endpoint can appear, so build your parser to ignore what it doesn't know. Dates are US Pacific time.
 
+<Update label="December 5, 2026" description="50/50 on agreed pricing terms">
+  - A program with its own agreed pricing terms can now be offered `fifty_fifty`, when those terms include 50/50. It then sells back on those terms like every other choice: the pool's `fresh_buyback_rate` shows the rate.
+  - Where your terms don't include 50/50, nothing changes: the pack's `odds` leave it out, and naming it is `400 BAD_ODDS`.
+</Update>
+
 <Update label="December 4, 2026" description="Card processing fee on shipments">
   - Every shipment now includes a **card processing fee of $5.99 for each item** in the box, on both integration models. Postage is still the carrier's rate, charged once per box. See [What shipping costs](/partner-api/v2/shipping#what-shipping-costs).
   - Every rate from the shipment estimates ([Estimate a shipment](/partner-api/v2/endpoints/estimate-shipment), [a one-token shipment](/partner-api/v2/endpoints/estimate-token-shipment), [a customer shipment](/partner-api/v2/endpoints/estimate-customer-shipment)) has a new `processing_fee`, and `total` now includes it. On the Non-crypto model `total` is now always returned (it used to come only with `cover_amount`); it is `null` only where you asked for cover and the service has none.
