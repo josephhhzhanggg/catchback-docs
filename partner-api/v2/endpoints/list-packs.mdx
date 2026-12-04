@@ -17,7 +17,7 @@ Both catalog reads (List packs and Get a pack's odds and pool) can be up to a mi
 ## Response
 
 <ResponseField name="category" type="string" />
-<ResponseField name="mint_chain" type="string">The chain your program mints on, e.g. `evm:196`. See [Chains](/partner-api/v2/chains-and-metadata).</ResponseField>
+<ResponseField name="mint_chain" type="string">The chain your program mints on, e.g. `evm:8453`. See [Chains](/partner-api/v2/chains-and-metadata).</ResponseField>
 <ResponseField name="packs" type="object[]">
   <Expandable title="pack">
     <ResponseField name="pack_type" type="string">Pass it to [Get a pack's odds and pool](/partner-api/v2/endpoints/get-pack-pool) and [Create an order](/partner-api/v2/endpoints/create-order).</ResponseField>
@@ -55,7 +55,7 @@ curl "https://sandbox.catchbackcards.com/api/partner/v2/catalog/packs?category=p
 ```json 200
 {
   "category": "pokemon",
-  "mint_chain": "evm:196",
+  "mint_chain": "evm:8453",
   "packs": [
     {
       "pack_type": "bronze",

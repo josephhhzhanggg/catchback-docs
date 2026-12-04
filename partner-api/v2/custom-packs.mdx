@@ -14,7 +14,7 @@ A custom pack is one your customer designs: they pick 5 to 10 cards, set each ca
 ```bash
 curl -X POST https://sandbox.catchbackcards.com/api/partner/v2/orders \
   -H "Authorization: Bearer $CATCHBACK_KEY" \
-  -H "Idempotency-Key: okx-ord-custom-0001" \
+  -H "Idempotency-Key: ord-custom-0001" \
   -H "Content-Type: application/json" \
   -d '{
     "custom": { "cards": [

@@ -110,7 +110,7 @@ paths:
                     items: { $ref: '#/components/schemas/PackCatalogItem' }
               example:
                 category: pokemon
-                mint_chain: 'evm:196'
+                mint_chain: 'evm:8453'
                 packs:
                   - pack_type: bronze
                     name: Bronze Pack
@@ -397,7 +397,7 @@ paths:
                   quantity: 1
                   recipient: 0x8f3c...e21a
                   refund_address: 0x8f3c...e21a
-                  partner_user_ref: okx-uid-102938
+                  partner_user_ref: user-102938
               settled:
                 summary: A non-crypto program
                 value:
@@ -441,7 +441,7 @@ paths:
                   summary: One pack
                   value:
                     order:
-                      order_id: okx-ord-7f3a9c21
+                      order_id: ord-7f3a9c21
                       id: 3d2b8f0e-6c1a-4f7e-9a51-2b0d8c4e7f13
                       status: awaiting_payment
                       pack_type: bronze
@@ -449,7 +449,7 @@ paths:
                       odds: standard
                       price: 25
                       recipient: 0x8f3c...e21a
-                      mint_chain: 'evm:196'
+                      mint_chain: 'evm:8453'
                       paid_at: null
                       custody: wallet
                       pull: null
@@ -468,7 +468,7 @@ paths:
                   summary: Three packs
                   value:
                     order:
-                      order_id: okx-ord-9b21e4c0
+                      order_id: ord-9b21e4c0
                       id: 5f1c2a90-8d3e-4b6a-9e1f-7c0a2b4d6e81
                       status: awaiting_payment
                       quantity: 3
@@ -478,12 +478,12 @@ paths:
                       unit_price: 25
                       price: 75
                       recipient: 0x8f3c...e21a
-                      mint_chain: 'evm:196'
+                      mint_chain: 'evm:8453'
                       paid_at: null
                       units:
-                        - { order_id: okx-ord-9b21e4c0, id: a0e1c3d5-2b4f-4e6a-8c1d-3f5a7b9c1e20, batch_id: 5f1c2a90-8d3e-4b6a-9e1f-7c0a2b4d6e81, unit: 1, status: awaiting_payment, pack_type: bronze, category: pokemon, odds: standard, price: 25, recipient: 0x8f3c...e21a, mint_chain: 'evm:196', paid_at: null, custody: wallet, pull: null, token: null, failure_reason: null, created_at: '2026-11-16T18:02:11.420Z' }
-                        - { order_id: okx-ord-9b21e4c0, id: b7d2e4f6-3c5a-4f7b-9d2e-4a6b8c0d2f31, batch_id: 5f1c2a90-8d3e-4b6a-9e1f-7c0a2b4d6e81, unit: 2, status: awaiting_payment, pack_type: bronze, category: pokemon, odds: standard, price: 25, recipient: 0x8f3c...e21a, mint_chain: 'evm:196', paid_at: null, custody: wallet, pull: null, token: null, failure_reason: null, created_at: '2026-11-16T18:02:11.420Z' }
-                        - { order_id: okx-ord-9b21e4c0, id: c4f9a1b3-4d6e-4a8c-8e3f-5b7c9d1e3a42, batch_id: 5f1c2a90-8d3e-4b6a-9e1f-7c0a2b4d6e81, unit: 3, status: awaiting_payment, pack_type: bronze, category: pokemon, odds: standard, price: 25, recipient: 0x8f3c...e21a, mint_chain: 'evm:196', paid_at: null, custody: wallet, pull: null, token: null, failure_reason: null, created_at: '2026-11-16T18:02:11.420Z' }
+                        - { order_id: ord-9b21e4c0, id: a0e1c3d5-2b4f-4e6a-8c1d-3f5a7b9c1e20, batch_id: 5f1c2a90-8d3e-4b6a-9e1f-7c0a2b4d6e81, unit: 1, status: awaiting_payment, pack_type: bronze, category: pokemon, odds: standard, price: 25, recipient: 0x8f3c...e21a, mint_chain: 'evm:8453', paid_at: null, custody: wallet, pull: null, token: null, failure_reason: null, created_at: '2026-11-16T18:02:11.420Z' }
+                        - { order_id: ord-9b21e4c0, id: b7d2e4f6-3c5a-4f7b-9d2e-4a6b8c0d2f31, batch_id: 5f1c2a90-8d3e-4b6a-9e1f-7c0a2b4d6e81, unit: 2, status: awaiting_payment, pack_type: bronze, category: pokemon, odds: standard, price: 25, recipient: 0x8f3c...e21a, mint_chain: 'evm:8453', paid_at: null, custody: wallet, pull: null, token: null, failure_reason: null, created_at: '2026-11-16T18:02:11.420Z' }
+                        - { order_id: ord-9b21e4c0, id: c4f9a1b3-4d6e-4a8c-8e3f-5b7c9d1e3a42, batch_id: 5f1c2a90-8d3e-4b6a-9e1f-7c0a2b4d6e81, unit: 3, status: awaiting_payment, pack_type: bronze, category: pokemon, odds: standard, price: 25, recipient: 0x8f3c...e21a, mint_chain: 'evm:8453', paid_at: null, custody: wallet, pull: null, token: null, failure_reason: null, created_at: '2026-11-16T18:02:11.420Z' }
                       created_at: '2026-11-16T18:02:11.420Z'
                     payment:
                       intent_id: pi_01JD...
@@ -517,7 +517,7 @@ paths:
                   summary: A custom pack
                   value:
                     order:
-                      order_id: okx-ord-custom-0001
+                      order_id: ord-custom-0001
                       id: 6e2a9c41-7b3d-4f5e-8a1c-2d4e6f8a0b13
                       status: awaiting_payment
                       pack_type: custom
@@ -532,7 +532,7 @@ paths:
                           - { card_source: pokemon, id: 9d0e1f2a-3b4c-4d5e-8f6a-7b8c9d0e1f2a, odds: 0.25 }
                       price: 62.4
                       recipient: 0x8f3c...e21a
-                      mint_chain: 'evm:196'
+                      mint_chain: 'evm:8453'
                       paid_at: null
                       custody: wallet
                       pull: null
@@ -570,7 +570,7 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
-              example: { error: 'recipient must be a evm:196 wallet address', code: BAD_RECIPIENT }
+              example: { error: 'recipient must be a evm:8453 wallet address', code: BAD_RECIPIENT }
         '402':
           description: '`CREDIT_LIMIT`: non-crypto program: the order would take what you owe past your credit limit. The body has `owed`, `credit_limit` and `order_total`. Nothing is created or charged.'
           content:
@@ -673,7 +673,7 @@ paths:
                   next_cursor: { $ref: '#/components/schemas/NextCursor' }
               example:
                 orders:
-                  - order_id: okx-ord-7f3a9c21
+                  - order_id: ord-7f3a9c21
                     id: 3d2b8f0e-6c1a-4f7e-9a51-2b0d8c4e7f13
                     status: minted
                     pack_type: bronze
@@ -681,11 +681,11 @@ paths:
                     odds: standard
                     price: 25
                     recipient: 0x8f3c...e21a
-                    mint_chain: 'evm:196'
+                    mint_chain: 'evm:8453'
                     paid_at: '2026-11-16T18:04:40.002Z'
                     custody: wallet
                     pull: { card_id: a1c4e2f8-7b3d-4c5e-9f1a-2b3c4d5e6f70, category: pokemon, name: Charizard ex 199/165 PSA 10, value: 412.5, pulled_at: '2026-11-16T18:04:41.317Z' }
-                    token: { chain: 'evm:196', contract: 0x7b1e...c0de, token_id: '81264573985362058461377125337283195667', status: confirmed, tx: 0x9f2a... }
+                    token: { chain: 'evm:8453', contract: 0x7b1e...c0de, token_id: '81264573985362058461377125337283195667', status: confirmed, tx: 0x9f2a... }
                     failure_reason: null
                     created_at: '2026-11-16T18:02:11.420Z'
                 next_cursor: WyIyMDI2LTExLTE2VDE4OjAyOjExLjQyMDEyMyswMDowMCIsIjNkMmI4ZjBlLS4uLiJd
@@ -726,7 +726,7 @@ paths:
                   order: { $ref: '#/components/schemas/AnyOrder' }
               example:
                 order:
-                  order_id: okx-ord-7f3a9c21
+                  order_id: ord-7f3a9c21
                   id: 3d2b8f0e-6c1a-4f7e-9a51-2b0d8c4e7f13
                   status: minted
                   pack_type: bronze
@@ -734,7 +734,7 @@ paths:
                   odds: standard
                   price: 25
                   recipient: 0x8f3c...e21a
-                  mint_chain: 'evm:196'
+                  mint_chain: 'evm:8453'
                   paid_at: '2026-11-16T18:04:40.002Z'
                   custody: wallet
                   pull:
@@ -744,7 +744,7 @@ paths:
                     value: 412.5
                     pulled_at: '2026-11-16T18:04:41.317Z'
                   token:
-                    chain: 'evm:196'
+                    chain: 'evm:8453'
                     contract: 0x7b1e...c0de
                     token_id: '81264573985362058461377125337283195667'
                     status: confirmed
@@ -788,7 +788,7 @@ paths:
                       - $ref: '#/components/schemas/BatchVerification'
               example:
                 verification:
-                  order_id: okx-ord-7f3a9c21
+                  order_id: ord-7f3a9c21
                   id: 3d2b8f0e-6c1a-4f7e-9a51-2b0d8c4e7f13
                   pull_id: 6a0f2c4e-8b1d-4f3a-9c5e-7d9f1b3a5c71
                   card_id: a1c4e2f8-7b3d-4c5e-9f1a-2b3c4d5e6f70
@@ -852,7 +852,7 @@ paths:
               example:
                 holder: 0x8f3c...e21a
                 tokens:
-                  - chain: 'evm:196'
+                  - chain: 'evm:8453'
                     contract: 0x7b1e...c0de
                     token_id: '81264573985362058461377125337283195667'
                     status: confirmed
@@ -867,7 +867,7 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
-              example: { error: 'That is not a wallet address on evm:196', code: BAD_ADDRESS }
+              example: { error: 'That is not a wallet address on evm:8453', code: BAD_ADDRESS }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '429': { $ref: '#/components/responses/RateLimited' }
@@ -894,12 +894,12 @@ paths:
                   token: { $ref: '#/components/schemas/TokenDetail' }
               example:
                 token:
-                  chain: 'evm:196'
+                  chain: 'evm:8453'
                   contract: 0x7b1e...c0de
                   token_id: '81264573985362058461377125337283195667'
                   status: confirmed
                   holder: 0x8f3c...e21a
-                  order_id: okx-ord-7f3a9c21
+                  order_id: ord-7f3a9c21
                   minted_at: '2026-11-16T18:04:45.110Z'
                   confirmed_at: '2026-11-16T18:04:52.000Z'
                   end: null
@@ -975,7 +975,7 @@ paths:
                   summary: EVM program
                   value:
                     quote_id: 0x5e0c...91ab
-                    chain: 'evm:196'
+                    chain: 'evm:8453'
                     amount_usd: 330
                     expires_at: '2026-11-16T18:30:00.000Z'
                     payout: { chain: 'evm:8453', address: 0x8f3c...e21a }
@@ -2274,7 +2274,7 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/RevenueStatement' }
               example:
-                program: okx
+                program: your-program
                 currency: USD
                 months:
                   - period: 2026-11
@@ -2379,14 +2379,14 @@ paths:
               example:
                 key:
                   id: c2f0e8b4-1a7d-4c39-9e55-0b6d3a8f2e17
-                  name: okx-prod
+                  name: prod
                   scopes: ['nft:orders']
                   created_at: '2026-11-16T12:00:00.000Z'
                   last_used_at: '2026-11-17T09:58:12.000Z'
                   expires_at: null
                   rotated_from: null
                   successor: null
-                  program: okx
+                  program: your-program
                   payment_mode: wallet
                   environment: production
         '401': { $ref: '#/components/responses/InvalidKey' }
@@ -2419,7 +2419,7 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/RotateKeyResponse' }
               example:
-                key: { id: 9a41d7e2-3b5c-4d6e-8f0a-1b2c3d4e5f60, name: okx-prod-r2, secret: cb_live_7c1e..., created_at: '2026-11-17T10:00:00.000Z' }
+                key: { id: 9a41d7e2-3b5c-4d6e-8f0a-1b2c3d4e5f60, name: prod-r2, secret: cb_live_7c1e..., created_at: '2026-11-17T10:00:00.000Z' }
                 previous_key: { id: c2f0e8b4-1a7d-4c39-9e55-0b6d3a8f2e17, expires_at: '2026-11-18T10:00:00.000Z' }
         '200':
           description: A replay within 10 minutes, before the new key was used (`idempotent_replay` is true). Same key, same secret.
@@ -2442,7 +2442,7 @@ paths:
               example:
                 error: This key was already rotated. Use its successor, or retry with the original Idempotency-Key.
                 code: ALREADY_ROTATED
-                successor: { id: 9a41d7e2-3b5c-4d6e-8f0a-1b2c3d4e5f60, name: okx-prod-r2 }
+                successor: { id: 9a41d7e2-3b5c-4d6e-8f0a-1b2c3d4e5f60, name: prod-r2 }
                 expires_at: '2026-11-18T10:00:00.000Z'
         '429': { $ref: '#/components/responses/RateLimited' }
         '500': { $ref: '#/components/responses/ServerError' }
@@ -2732,7 +2732,7 @@ webhooks:
               created_at: '2026-11-16T18:04:52.118Z'
               data:
                 order:
-                  order_id: okx-ord-7f3a9c21
+                  order_id: ord-7f3a9c21
                   id: 3d2b8f0e-6c1a-4f7e-9a51-2b0d8c4e7f13
                   status: minted
                   pack_type: bronze
@@ -2740,11 +2740,11 @@ webhooks:
                   odds: standard
                   price: 25
                   recipient: 0x8f3c...e21a
-                  mint_chain: 'evm:196'
+                  mint_chain: 'evm:8453'
                   paid_at: '2026-11-16T18:04:40.002Z'
                   custody: wallet
                   pull: { card_id: a1c4e2f8-7b3d-4c5e-9f1a-2b3c4d5e6f70, category: pokemon, name: Charizard ex 199/165 PSA 10, value: 412.5, pulled_at: '2026-11-16T18:04:41.317Z' }
-                  token: { chain: 'evm:196', contract: 0x7b1e...c0de, token_id: '81264573985362058461377125337283195667', status: confirmed, tx: 0x9f2a... }
+                  token: { chain: 'evm:8453', contract: 0x7b1e...c0de, token_id: '81264573985362058461377125337283195667', status: confirmed, tx: 0x9f2a... }
                   failure_reason: null
                   created_at: '2026-11-16T18:02:11.420Z'
       responses:
@@ -2927,21 +2927,21 @@ components:
       required: true
       description: Your own order id, 8-128 characters of `A-Za-z0-9_-`, one per order. It becomes the order's `order_id`. Retry a timed-out or `500` call with the same key. The same key with a different request (`pack_type`, `category`, resolved `odds`, `quantity`, `recipient`, `refund_address`, or `customer` on a non-crypto program) is `422`.
       schema: { type: string, pattern: '^[A-Za-z0-9_-]{8,128}$' }
-      example: okx-ord-7f3a9c21
+      example: ord-7f3a9c21
     ShipmentIdempotencyKey:
       name: Idempotency-Key
       in: header
       required: true
       description: Your own shipment id, 8-128 characters of `A-Za-z0-9_-`. Both shipment endpoints share one key space. The same key with a different request (tokens in any order, `holder`, `address`, `rate`, `cover_amount`) is `422`.
       schema: { type: string, pattern: '^[A-Za-z0-9_-]{8,128}$' }
-      example: okx-ship-1c9e04
+      example: ship-1c9e04
     RotateIdempotencyKey:
       name: Idempotency-Key
       in: header
       required: true
       description: 8-128 characters of `A-Za-z0-9_-`. Reuse it within 10 minutes to get a lost new key back.
       schema: { type: string, pattern: '^[A-Za-z0-9_-]{8,128}$' }
-      example: okx-rotate-2026-11
+      example: rotate-2026-11
     CustomerShipmentIdempotencyKey:
       name: Idempotency-Key
       in: header
@@ -2982,7 +2982,7 @@ components:
       required: true
       description: Our order `id` (a UUID), or the `Idempotency-Key` you sent. A unit's `id` returns that unit.
       schema: { type: string, pattern: '^[A-Za-z0-9_-]{8,128}$' }
-      example: okx-ord-7f3a9c21
+      example: ord-7f3a9c21
     TokenId:
       name: tokenId
       in: path
@@ -3523,9 +3523,9 @@ components:
         - NO_PURCHASE_RECORD
     ChainKey:
       type: string
-      description: 'A chain as `<family>:<id>`: `evm:8453` is Base, `evm:<chainId>` any other EVM chain (e.g. `evm:196`, X Layer), `solana:mainnet` Solana. The sandbox uses a public testnet.'
+      description: 'A chain as `<family>:<id>`: `evm:8453` is Base, `evm:<chainId>` any other EVM chain (e.g. `evm:10`, OP Mainnet), `solana:mainnet` Solana. The sandbox uses a public testnet.'
       pattern: '^(evm:[0-9]+|solana:(mainnet|devnet))$'
-      examples: ['evm:196']
+      examples: ['evm:8453']
     PackCategory:
       type: string
       enum: [pokemon, onepiece, sports, riftbound, watches, goods]
