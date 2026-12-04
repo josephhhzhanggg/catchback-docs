@@ -5,6 +5,15 @@ description: "What changed in Partner API v2, newest first."
 
 Changes to `v2` are additive: a response can gain fields, an enum can gain values, and a new endpoint can appear, so build your parser to ignore what it doesn't know. Dates are US Pacific time.
 
+<Update label="December 4, 2026" description="Classic odds are no longer sold to partners">
+  - The `classic` odds choice is withdrawn. Packs are sold at `standard`, `hot`, `chill` and `fifty_fifty` (where offered), and `classic` is never listed in a pack's `odds` or `odds_choices`. The `Odds` enum loses `classic`, MCP tools included.
+  - An order or pool read naming `odds: "classic"` is `400 BAD_ODDS`, with the message `Classic odds are not sold to partners; odds must be one of standard, hot, chill, fifty_fifty`. This applies to single and multi-pack orders on both integration models.
+  - An order that names no `odds` is opened at `standard`, and `default_odds` is always `standard`.
+  - A pack that sells only Classic in our app (such as `catchbox_lite`) is no longer listed in [`GET /catalog/packs`](/partner-api/v2/endpoints/list-packs); a pool read or order for it is `404 PACK_NOT_OFFERED`.
+  - `409 PACK_UNAVAILABLE` is no longer returned: a pack that isn't selling answers `409 ODDS_UNAVAILABLE`, with `odds` and `reason`.
+  - Orders placed earlier at Classic odds are unchanged and still read back with `odds: "classic"`. The OpenAPI spec types an order's `odds` as `OrderOdds` for this, and drops `ClassicPackPool` and `ClassicPoolBand`: the pool has one shape.
+</Update>
+
 <Update label="December 3, 2026" description="Non-crypto orders open off the request">
   - Non-crypto model: `POST /orders` no longer holds the request while packs open. The response is the order at the new status `accepted` (charged to your statement), each pack opens off the request, and `nft_order.updated` marks it `in_vault` (or `refunded`). `GET /orders` filters by `?status=accepted`; `paid` now names a Crypto Wallet order only. Build for `accepted` where you built for `in_vault` in the create response.
 </Update>

@@ -21,7 +21,7 @@ Returns `{ "order": { ... } }`. After a lost response, this is how you find out 
     <ResponseField name="status" type="string">See order statuses on the [Crypto Wallet model](/partner-api/v2/orders#order-statuses-crypto-wallet-model) and the [Non-crypto model](/partner-api/v2/orders#order-statuses-non-crypto-model). A multi-pack order adds `processing` and `completed`.</ResponseField>
     <ResponseField name="pack_type" type="string" />
     <ResponseField name="category" type="string" />
-    <ResponseField name="odds" type="string | null">The odds the pack is opened at. Null on a [custom pack](/partner-api/v2/custom-packs), which has a `custom` block instead.</ResponseField>
+    <ResponseField name="odds" type="string | null">The odds the pack is opened at: `standard`, `hot`, `chill` or `fifty_fifty`, or `classic` on an order placed before Classic was withdrawn on December 4, 2026. Null on a [custom pack](/partner-api/v2/custom-packs), which has a `custom` block instead.</ResponseField>
     <ResponseField name="price" type="number">In dollars. On a multi-pack order, the total; `unit_price` is one pack.</ResponseField>
     <ResponseField name="recipient" type="string | null">Null on a [Non-crypto model](/partner-api/v2/settlement) program.</ResponseField>
     <ResponseField name="mint_chain" type="string | null">Null on a non-crypto program.</ResponseField>

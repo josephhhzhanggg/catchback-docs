@@ -58,7 +58,7 @@ curl "$CATCHBACK_BASE_URL/api/partner/v2/catalog/packs?category=pokemon" \
   -H "Authorization: Bearer $CATCHBACK_KEY"
 ```
 
-Each pack has a `pack_type` (for example `bronze`), a `price` in dollars, and `available`. Pick one where `available` is `true`: sandbox stock is thin, so a pack that sells in production may be out here. To see its odds and every item it can pull, the same view you'd show a customer, call [Get a pack's odds and pool](/partner-api/v2/endpoints/get-pack-pool) with that `pack_type`; for a pack that sells the odds choice, its `available` says whether those odds are selling.
+Each pack has a `pack_type` (for example `bronze`), a `price` in dollars, and `available`. Pick one where `available` is `true`: sandbox stock is thin, so a pack that sells in production may be out here. To see its odds and every item it can pull, the same view you'd show a customer, call [Get a pack's odds and pool](/partner-api/v2/endpoints/get-pack-pool) with that `pack_type`; its `available` says whether those odds are selling.
 
 Save the one you picked:
 
