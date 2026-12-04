@@ -56,7 +56,8 @@ Read `verification_type` first, then `verified`: `verification_type` says what w
 |---|---|---|
 | `provably_fair` | A card, or a consolation pull (a sealed pack instead of a card) | The draw is replayed from the seed. Every step is in the response, and `verified` is `true` only when all of them match |
 | `hash_only` | The Starter or a sealed mystery pack | Its seed is random, not taken from the pull id, so the draw can't be replayed from the id. The result hash is recomputed from the recorded seed, pick and time; `result_hash.formula` names the inputs |
-| `legacy_hash` | An older pull, or a pull from a custom pack | Nothing is recomputed. `verified: true` here only means a record exists, so don't treat it as a check |
+| `commit_reveal` | A [custom pack](/partner-api/v2/custom-packs) pull | The pool, the card at the drawn index and the result hash. `verified` stays `false` until the seed is revealed |
+| `legacy_hash` | An older pull, including an older custom pack pull (one without a provably fair seed) | Nothing is recomputed. `verified: true` here only means a record exists, so don't treat it as a check |
 | `none` | A pull with no record | Nothing. An order's pull has a full proof |
 
 `algorithm` names the draw: `shuffle-scaled-v3` is the current one, and older pulls name the version they were drawn with.

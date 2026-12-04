@@ -71,9 +71,9 @@ tags:
   - name: Revenue
     description: Your monthly revenue-share statement.
   - name: Customers
-    description: 'non-crypto programs only: a customer''s vault, sell-backs and shipments, by your own id for the customer.'
+    description: 'Non-crypto programs only: a customer''s vault, sell-backs and shipments, by your own id for the customer.'
   - name: Settlement
-    description: 'non-crypto programs only: what you owe, your limits and your monthly statement.'
+    description: 'Non-crypto programs only: what you owe, your limits and your monthly statement.'
   - name: Sandbox
     description: Sandbox-only helpers. Every one answers `404` in production.
   - name: Metadata
