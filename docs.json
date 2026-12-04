@@ -105,7 +105,8 @@
           {
             "group": "Non-crypto model",
             "pages": [
-              "partner-api/v2/settlement"
+              "partner-api/v2/settlement",
+              "partner-api/v2/rewards"
             ]
           },
           {
@@ -172,7 +173,11 @@
               "partner-api/v2/endpoints/estimate-customer-shipment",
               "partner-api/v2/endpoints/create-customer-shipment",
               "partner-api/v2/endpoints/list-customer-shipments",
-              "partner-api/v2/endpoints/get-settlement"
+              "partner-api/v2/endpoints/get-settlement",
+              "partner-api/v2/endpoints/get-customer-rewards",
+              "partner-api/v2/endpoints/list-customer-reward-packs",
+              "partner-api/v2/endpoints/open-customer-reward-pack",
+              "partner-api/v2/endpoints/set-customer-tier"
             ]
           },
           {
@@ -251,6 +256,10 @@
               "POST /api/partner/v2/customers/{customer}/shipments/estimate",
               "POST /api/partner/v2/customers/{customer}/shipments",
               "GET /api/partner/v2/customers/{customer}/shipments",
+              "GET /api/partner/v2/customers/{customer}/rewards",
+              "GET /api/partner/v2/customers/{customer}/reward-packs",
+              "POST /api/partner/v2/customers/{customer}/reward-packs/{pack_id}/open",
+              "POST /api/partner/v2/customers/{customer}/tier",
               "GET /api/partner/v2/settlement"
             ]
           },
@@ -269,6 +278,7 @@
               "WEBHOOK nft_order.updated",
               "WEBHOOK sellback.updated",
               "WEBHOOK nft_shipment.updated",
+              "WEBHOOK reward.granted",
               "WEBHOOK ping"
             ]
           },

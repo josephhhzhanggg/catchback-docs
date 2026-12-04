@@ -171,7 +171,7 @@ What you owe now, your limits, and one month of entries (`period=YYYY-MM`, the c
 }
 ```
 
-A positive `amount` adds to what you owe, a negative one takes from it. The kinds are `order`, `order_refund`, `shipping`, `shipping_refund`, `sellback`, `revenue_share`, `payment` and `adjustment`. Page with `limit` (up to 100, default 50) and `cursor`. Your manager's **Statement** page shows the same, with a CSV export.
+A positive `amount` adds to what you owe, a negative one takes from it. The kinds are `order`, `reward_order` (a customer's [reward pack](/partner-api/v2/rewards) you opened, with its `pack_type`), `order_refund`, `shipping`, `shipping_refund`, `sellback`, `revenue_share`, `payment` and `adjustment`. Page with `limit` (up to 100, default 50) and `cursor`. Your manager's **Statement** page shows the same, with a CSV export.
 
 Your revenue share is netted on the statement, and you settle the balance as agreed with us. Your credit limit and daily limits are set by CatchBack; ask your contact to change them.
 
@@ -182,8 +182,13 @@ The events are the same as the Crypto Wallet model's, with `customer` instead of
 - `nft_order.updated` as an order's packs open into the vault (`in_vault`), or are `refunded`.
 - `sellback.updated` when a sell-back is credited (`status: "credited"`, `amount`, `card_id`, `statement_entry_id`).
 - `nft_shipment.updated` when a shipment is created (`processing`) and as it moves.
+- `reward.granted` when a customer earns a reward pack (with [customer rewards](/partner-api/v2/rewards) on).
 
 They're picked up every two minutes or so. In the sandbox, `POST /sandbox/tick` sends them at once.
+
+## Customer rewards
+
+When CatchBack turns rewards on for your program, your customers earn XP on the packs they open, climb the VIP tiers, and earn reward packs. Opening one is an order on your statement (`reward_order`, no revenue share). See [Customer rewards](/partner-api/v2/rewards).
 
 ## In the sandbox
 

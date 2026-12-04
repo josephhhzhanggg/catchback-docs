@@ -2100,6 +2100,256 @@ paths:
         '429': { $ref: '#/components/responses/RateLimited' }
         '500': { $ref: '#/components/responses/ServerError' }
         '503': { $ref: '#/components/responses/AuthUnavailable' }
+  /api/partner/v2/customers/{customer}/rewards:
+    get:
+      tags: [Customers]
+      operationId: getCustomerRewards
+      summary: Get a customer's rewards
+      description: |-
+        **non-crypto programs with rewards on only.** [Customer rewards](/partner-api/v2/rewards).
+
+        The customer's progress on the VIP ladder: lifetime `xp` (1 per $1 of the packs they opened, at their price on your statement; never resets, and reward packs earn none), the highest `tier` reached (never lost), the `next_tier` and `next_milestone`, and how many reward packs wait to open. A customer you have never sold to gets zeros, not a `404`. Create an order answers `accepted` before the pack opens, so read this after the order's `nft_order.updated` reaches `in_vault`.
+      parameters:
+        - $ref: '#/components/parameters/Customer'
+      responses:
+        '200':
+          description: The customer's progress.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [rewards]
+                properties:
+                  rewards: { $ref: '#/components/schemas/CustomerRewards' }
+              example:
+                rewards:
+                  customer: user-1842
+                  xp: 23150
+                  tier: { id: gold, name: Gold, xp: 20000 }
+                  next_tier: { id: emerald, name: Emerald, xp: 100000, xp_needed: 76850 }
+                  next_milestone: { xp: 40000, xp_needed: 16850, pack_type: silver, pack_name: Silver }
+                  unopened_reward_packs: 1
+        '400': { $ref: '#/components/responses/CustomerBadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/RewardsForbidden' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+        '500': { $ref: '#/components/responses/ServerError' }
+        '503': { $ref: '#/components/responses/AuthUnavailable' }
+  /api/partner/v2/customers/{customer}/reward-packs:
+    get:
+      tags: [Customers]
+      operationId: listCustomerRewardPacks
+      summary: List a customer's reward packs
+      description: |-
+        **non-crypto programs with rewards on only.** [Customer rewards](/partner-api/v2/rewards).
+
+        The tier and milestone packs the customer has earned, newest first: unopened by default, `status=opened` or `all` for history. Open one with Open a customer's reward pack. A customer you have never sold to has none, not a `404`. Page with `limit` and `cursor` until `next_cursor` is `null`.
+      parameters:
+        - $ref: '#/components/parameters/Customer'
+        - name: status
+          in: query
+          description: Which packs.
+          schema: { type: string, enum: [unopened, opened, all], default: unopened }
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200':
+          description: The reward packs.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RewardPackPage' }
+              example:
+                customer: user-1842
+                packs:
+                  - pack_id: 4f0c2a8e-1b9d-4e57-9a63-0c1d2e3f4a5b
+                    pack_type: gold
+                    pack_name: Gold
+                    reason: tier
+                    tier: gold
+                    status: unopened
+                    order_id: null
+                    granted_at: '2026-12-03T18:02:11.000Z'
+                    opened_at: null
+                next_cursor: null
+        '400':
+          description: |-
+            - `NOT_PARTNER_SETTLED`: your program pays through customer wallets.
+            - `BAD_CUSTOMER`: `customer` isn't 1-128 characters of `A-Za-z0-9_.:-`, or is only dots.
+            - `BAD_STATUS`: `status` isn't `unopened`, `opened` or `all`.
+            - `BAD_LIMIT`: `limit` isn't 1-100.
+            - `BAD_CURSOR`: `cursor` isn't a `next_cursor` from a previous page.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+              example: { error: 'status must be one of unopened, opened, all', code: BAD_STATUS }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/RewardsForbidden' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+        '500': { $ref: '#/components/responses/ServerError' }
+        '503': { $ref: '#/components/responses/AuthUnavailable' }
+  /api/partner/v2/customers/{customer}/reward-packs/{pack_id}/open:
+    post:
+      tags: [Customers]
+      operationId: openCustomerRewardPack
+      x-moves-money: true
+      summary: Open a customer's reward pack
+      description: |-
+        **non-crypto programs with rewards on only.** **Rate limit:** 30 a minute, shared with Create an order, Sell back a customer's card and Create a customer shipment. [Customer rewards](/partner-api/v2/rewards).
+
+        The pack opens as an order for that pack at Standard odds, charged to your statement at your price for the pack as a `reward_order` entry (with its `pack_type`), with no revenue share. It counts against your credit limit, not the daily limits, and earns no XP. The card lands in the customer's vault like any pull, and sells back or ships as usual. The order is like any other in List orders, Get an order and `nft_order.updated`, with `reward_pack_id` set and an `order_id` of `reward_` and 32 hex characters.
+
+        A pack opens once: a retry for the same pack returns the same order (`200`, `idempotent_replay: true`), so no body and no `Idempotency-Key` are sent. `card` is null while the order is still opening: poll Get an order with `order.id` until it is `in_vault`. If the order is accepted but the pack then can't open, the order ends `refunded`, its price comes back off your statement as an `order_refund`, and the pack is unopened again; opening it later makes a new order.
+      parameters:
+        - $ref: '#/components/parameters/Customer'
+        - name: pack_id
+          in: path
+          required: true
+          description: A `pack_id` from List a customer's reward packs.
+          schema: { type: string, format: uuid }
+          example: 4f0c2a8e-1b9d-4e57-9a63-0c1d2e3f4a5b
+      responses:
+        '201':
+          description: Opened. The order is on your statement.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/OpenRewardPackResponse' }
+              example:
+                order:
+                  order_id: reward_9b2e4c1a7f3d4e5b8a6c0d1e2f3a4b5c
+                  id: 9b2e4c1a-7f3d-4e5b-8a6c-0d1e2f3a4b5c
+                  status: in_vault
+                  pack_type: gold
+                  category: pokemon
+                  odds: standard
+                  price: 100
+                  recipient: null
+                  mint_chain: null
+                  paid_at: '2026-12-03T18:04:59.812Z'
+                  custody: vault
+                  customer: user-1842
+                  reward_pack_id: 4f0c2a8e-1b9d-4e57-9a63-0c1d2e3f4a5b
+                  pull: { card_id: 838a5e7f-dc62-4618-ad4a-cf015de20536, category: pokemon, name: Charizard ex PSA 10, value: 104, pulled_at: '2026-12-03T18:05:00.317Z' }
+                  token: null
+                  failure_reason: null
+                  created_at: '2026-12-03T18:04:59.812Z'
+                card:
+                  card:
+                    id: 838a5e7f-dc62-4618-ad4a-cf015de20536
+                    category: pokemon
+                    name: Charizard ex PSA 10
+                    grading_company: PSA
+                    grading_rank: 10
+                    market_value: 104
+                    market_value_last_updated: '2026-12-03T17:04:12.000Z'
+                    image_url: https://images.catchbackcards.com/render.png
+                  order_id: reward_9b2e4c1a7f3d4e5b8a6c0d1e2f3a4b5c
+                  pulled_at: '2026-12-03T18:05:00.317Z'
+                  value_at_pull: 104
+                  sellback: { amount: 104, rate: 1, fresh: true, fresh_until: '2026-12-03T18:10:00.317Z', locked_until: '2026-12-10T18:05:00.317Z' }
+        '200':
+          description: A retry. The same order, now; nothing is charged again. `card` is null if the card has left the vault since.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/OpenRewardPackResponse' }
+        '400': { $ref: '#/components/responses/CustomerBadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '402':
+          description: '`CREDIT_LIMIT`: the pack''s price would take what you owe past your credit limit. Carries `owed`, `credit_limit` and `order_total`. Nothing is charged.'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+              example: { error: Opening this reward pack would take your statement past its credit limit., code: CREDIT_LIMIT, owed: 9950, credit_limit: 10000, order_total: 100 }
+        '403':
+          description: |-
+            - `REWARDS_NOT_ENABLED`: rewards aren't turned on for your program. Ask your CatchBack contact.
+            - `CUSTOMER_BLOCKED`: the customer can't open packs (self-excluded or banned). The pack stays unopened. Don't retry.
+            - `PROGRAM_INACTIVE`: your program is not live.
+            - Or any of the key and program refusals every endpoint can give (`NO_PROGRAM`, `NOT_AVAILABLE`, a missing scope).
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+              example: { error: This customer cannot open packs here., code: CUSTOMER_BLOCKED }
+        '404':
+          description: |-
+            - `CUSTOMER_NOT_FOUND`: no customer with that id has bought from your program.
+            - `REWARD_PACK_NOT_FOUND`: no reward pack with that id for this customer.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+              example: { error: No reward pack with that id for this customer., code: REWARD_PACK_NOT_FOUND }
+        '409':
+          description: '`REWARD_PACK_ALREADY_OPENED`: the pack was already opened.'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+              example: { error: This reward pack was already opened., code: REWARD_PACK_ALREADY_OPENED }
+        '429': { $ref: '#/components/responses/RateLimited' }
+        '500': { $ref: '#/components/responses/ServerError' }
+        '503':
+          description: |-
+            - `REWARD_PACK_UNAVAILABLE`: the pack can't open right now (restocking). Carries `retryable: true`. Nothing is charged and the pack stays unopened; retry later.
+            - `CUSTOMER_CHECK_UNAVAILABLE`: we couldn't check the customer right now. Nothing is charged; retry shortly.
+            - `AUTH_UNAVAILABLE`, or no code: we couldn't check your key or load your program; retry.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+              example: { error: "Gold can't open right now; the reward stays unopened. Try again later.", code: REWARD_PACK_UNAVAILABLE, retryable: true }
+  /api/partner/v2/customers/{customer}/tier:
+    post:
+      tags: [Customers]
+      operationId: setCustomerTier
+      summary: Set a customer's tier
+      description: |-
+        **non-crypto programs with rewards on only.** **Rate limit:** 30 a minute, shared with Create an order, Sell back a customer's card and Create a customer shipment. [Customer rewards](/partner-api/v2/rewards).
+
+        Starts a customer at a tier, for your own VIPs. Upward only: the customer's XP rises to the tier's floor, and they get every tier and milestone pack up to it, the tier itself included, as if they had climbed there (lifting to Gold grants 9 reward packs, each with its own `reward.granted` webhook). Each pack is charged only when opened. Their next rewards come from there. Works before their first order. A customer already at or above the tier is unchanged (`lifted: false`) and gets nothing more. The lift itself charges nothing.
+      parameters:
+        - $ref: '#/components/parameters/Customer'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [tier]
+              properties:
+                tier: { $ref: '#/components/schemas/RewardTierId' }
+            example: { tier: gold }
+      responses:
+        '200':
+          description: The customer's progress after the call.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [lifted, rewards]
+                properties:
+                  lifted: { type: boolean, description: '`true` when the customer moved up; `false` when they were already at or above the tier.' }
+                  rewards: { $ref: '#/components/schemas/CustomerRewards' }
+              example:
+                lifted: true
+                rewards:
+                  customer: user-1842
+                  xp: 20000
+                  tier: { id: gold, name: Gold, xp: 20000 }
+                  next_tier: { id: emerald, name: Emerald, xp: 100000, xp_needed: 80000 }
+                  next_milestone: { xp: 40000, xp_needed: 20000, pack_type: silver, pack_name: Silver }
+                  unopened_reward_packs: 9
+        '400':
+          description: |-
+            - `NOT_PARTNER_SETTLED`: your program pays through customer wallets.
+            - `BAD_CUSTOMER`: `customer` isn't 1-128 characters of `A-Za-z0-9_.:-`, or is only dots.
+            - `BAD_JSON`: the body isn't JSON.
+            - `BAD_TIER`: `tier` isn't one of `bronze`, `silver`, `gold`, `emerald`, `diamond`, `sapphire`, `ruby`, `obsidian`.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+              example: { error: 'tier must be one of bronze, silver, gold, emerald, diamond, sapphire, ruby, obsidian', code: BAD_TIER }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/RewardsForbidden' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+        '500': { $ref: '#/components/responses/ServerError' }
+        '503': { $ref: '#/components/responses/AuthUnavailable' }
   /api/partner/v2/webhooks:
     post:
       tags: [Webhooks]
@@ -2108,7 +2358,7 @@ paths:
       description: |-
         One webhook per key. The first call registers it and answers `201` with the signing secret: **the secret is shown once; store it.** Calling again changes the URL and answers `200` with `secret: null` (the secret stays the same). To get a new secret, delete the webhook and register again.
 
-        The URL must be a public `https://` URL on port 443, with a hostname (not an IP address) and no login in it, up to 2048 characters. The sandbox has the same rule. Events: `nft_order.updated`, `sellback.updated`, `nft_shipment.updated`, and `ping` from Test a webhook.
+        The URL must be a public `https://` URL on port 443, with a hostname (not an IP address) and no login in it, up to 2048 characters. The sandbox has the same rule. Events: `nft_order.updated`, `sellback.updated`, `nft_shipment.updated`, `reward.granted` (Non-crypto model with rewards on), and `ping` from Test a webhook.
       requestBody:
         required: true
         content:
@@ -2873,6 +3123,51 @@ webhooks:
                     created_at: '2026-11-16T19:05:30.000Z'
       responses:
         '200': { $ref: '#/components/responses/WebhookAck' }
+  reward.granted:
+    post:
+      tags: [Webhook events]
+      operationId: rewardGrantedEvent
+      summary: Reward granted
+      description: |-
+        **We send this to your webhook URL.** Non-crypto model with rewards on: a customer earned a reward pack (a tier pack or a milestone pack), sent once per pack. `data.reward_pack` is the pack as List a customer's reward packs lists it, at `unopened`. Open it with Open a customer's reward pack. [Customer rewards](/partner-api/v2/rewards).
+
+        Setup, signatures and retries: [Webhooks](/partner-api/v2/webhooks).
+      security:
+        - {}
+      parameters:
+        - $ref: '#/components/parameters/WebhookSignature'
+        - $ref: '#/components/parameters/WebhookEvent'
+        - $ref: '#/components/parameters/WebhookEventId'
+        - $ref: '#/components/parameters/WebhookAttempt'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: '#/components/schemas/WebhookEnvelope'
+                - type: object
+                  properties:
+                    type: { const: reward.granted }
+                    data: { $ref: '#/components/schemas/RewardGranted' }
+            example:
+              id: evt_5a7c9e1b3d5f7a9c0e2b4d6f8a1c3e5b
+              type: reward.granted
+              created_at: '2026-12-03T18:02:11.000Z'
+              data:
+                customer: user-1842
+                reward_pack:
+                  pack_id: 4f0c2a8e-1b9d-4e57-9a63-0c1d2e3f4a5b
+                  pack_type: gold
+                  pack_name: Gold
+                  reason: tier
+                  tier: gold
+                  status: unopened
+                  order_id: null
+                  granted_at: '2026-12-03T18:02:11.000Z'
+                  opened_at: null
+      responses:
+        '200': { $ref: '#/components/responses/WebhookAck' }
   ping:
     post:
       tags: [Webhook events]
@@ -3059,7 +3354,7 @@ components:
           schema: { $ref: '#/components/schemas/Error' }
           example: { error: This partner program is not live, code: PROGRAM_INACTIVE }
     RateLimited:
-      description: '`RATE_LIMITED`: too many requests from this key. Wait `retry_after_seconds`. Limits per key: `POST /orders`, `POST /customers/{customer}/cards/{card_id}/sellback` and `POST /customers/{customer}/shipments` 30 a minute together; the three shipment estimates 30 a minute together; every other endpoint 120 a minute together.'
+      description: '`RATE_LIMITED`: too many requests from this key. Wait `retry_after_seconds`. Limits per key: `POST /orders`, `POST /customers/{customer}/cards/{card_id}/sellback`, `POST /customers/{customer}/shipments`, `POST /customers/{customer}/reward-packs/{pack_id}/open` and `POST /customers/{customer}/tier` 30 a minute together; the three shipment estimates 30 a minute together; every other endpoint 120 a minute together.'
       headers:
         Retry-After: { $ref: '#/components/headers/RetryAfter' }
       content:
@@ -3199,6 +3494,14 @@ components:
         application/json:
           schema: { $ref: '#/components/schemas/Error' }
           example: { error: 'This program pays through customer wallets: read GET /wallets/{address}/tokens', code: NOT_PARTNER_SETTLED }
+    RewardsForbidden:
+      description: |-
+        - `REWARDS_NOT_ENABLED`: rewards aren't turned on for your program. Ask your CatchBack contact.
+        - Or any of the key and program refusals every endpoint can give: a missing scope, `NO_PROGRAM`, `PROGRAM_INACTIVE`, `NOT_AVAILABLE`.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+          example: { error: Rewards are not turned on for this program. Ask your CatchBack contact., code: REWARDS_NOT_ENABLED }
     CustomerNotFound:
       description: '`CUSTOMER_NOT_FOUND`: no customer with that id has bought from your program.'
       content:
@@ -3339,7 +3642,7 @@ components:
         expires_at: { type: [string, 'null'], format: date-time, description: 'On `ALREADY_ROTATED`, when this key stops working.' }
         owed: { type: number, description: 'On `CREDIT_LIMIT`, what you owe now.' }
         credit_limit: { type: number, description: 'On `CREDIT_LIMIT`, your credit limit.' }
-        order_total: { type: number, description: 'On `CREDIT_LIMIT`, `CUSTOMER_DAILY_LIMIT` and `DAILY_LIMIT` from Create an order, the order''s total.' }
+        order_total: { type: number, description: 'On `CREDIT_LIMIT`, `CUSTOMER_DAILY_LIMIT` and `DAILY_LIMIT` from Create an order, the order''s total; on `CREDIT_LIMIT` from Open a customer''s reward pack, the pack''s price.' }
         shipment_total: { type: number, description: 'On `CREDIT_LIMIT` from Create a customer shipment, the shipment''s total (postage, any cover and the processing fee).' }
         spent_today: { type: number, description: 'On `CUSTOMER_DAILY_LIMIT` and `DAILY_LIMIT`, what was spent this UTC day.' }
         limit: { type: number, description: 'On `CUSTOMER_DAILY_LIMIT` and `DAILY_LIMIT`, the daily limit in dollars; on `DAILY_SHIPMENT_LIMIT_REACHED`, the shipments allowed a day; on `TOO_MANY_UNPAID_ORDERS`, the unpaid packs allowed.' }
@@ -3377,6 +3680,7 @@ components:
         shipment_id: { type: string, description: 'On `SHIPMENT_OUTCOME_UNKNOWN` and `IDEMPOTENCY_IN_PROGRESS`, the shipment.' }
         started_at: { type: string, format: date-time, description: 'On `IDEMPOTENCY_IN_PROGRESS`, when that shipment started.' }
         needs_review: { type: boolean, description: 'True when the request is with our team.' }
+        retryable: { type: boolean, description: 'On `REWARD_PACK_UNAVAILABLE`: `true`, retry later.' }
         capability: { type: string, description: 'On `CUSTOMER_BLOCKED` from a customer shipment or estimate, which block applies.' }
     NextCursor:
       type: [string, 'null']
@@ -3517,6 +3821,11 @@ components:
         - SHOP_PURCHASE_NOT_SELLABLE
         - GOODS_NOT_SELLABLE
         - NO_PURCHASE_RECORD
+        - REWARDS_NOT_ENABLED
+        - REWARD_PACK_NOT_FOUND
+        - REWARD_PACK_ALREADY_OPENED
+        - REWARD_PACK_UNAVAILABLE
+        - BAD_TIER
     ChainKey:
       type: string
       description: 'A chain as `<family>:<id>`: `evm:8453` is Base, `evm:<chainId>` any other EVM chain (e.g. `evm:10`, OP Mainnet), `solana:mainnet` Solana. The sandbox uses a public testnet.'
@@ -3859,6 +4168,7 @@ components:
           enum: [wallet, vault]
           description: '`wallet`: the item is minted as an NFT to `recipient`. `vault`: a Non-crypto model order; the card stays in the `customer`''s CatchBack vault.'
         customer: { type: [string, 'null'], description: 'Only when `custody` is `vault`: the customer, by your own id.' }
+        reward_pack_id: { type: string, format: uuid, description: 'Only on an order that opened a customer''s reward pack (Open a customer''s reward pack): the pack''s `pack_id`. Its `order_id` is `reward_` and 32 hex characters.' }
         pull:
           oneOf:
             - $ref: '#/components/schemas/Pull'
@@ -4421,7 +4731,7 @@ components:
       required: [id, type, created_at, data]
       properties:
         id: { type: string, description: 'Dedupe on it: a retry carries the same `id` and the same body.' }
-        type: { type: string, enum: [nft_order.updated, sellback.updated, nft_shipment.updated, ping] }
+        type: { type: string, enum: [nft_order.updated, sellback.updated, nft_shipment.updated, reward.granted, ping] }
         created_at: { type: string, format: date-time, description: 'When the change happened.' }
         data: { type: object, additionalProperties: true, description: 'The current state, not a diff.' }
     Key:
@@ -4675,7 +4985,8 @@ components:
         created_at: '2026-11-24T18:12:40.551Z'
     SettlementKind:
       type: string
-      enum: [order, order_refund, shipping, shipping_refund, sellback, revenue_share, payment, adjustment]
+      enum: [order, reward_order, order_refund, shipping, shipping_refund, sellback, revenue_share, payment, adjustment]
+      description: '`reward_order` is a customer''s reward pack you opened (Customer rewards), with its `pack_type`.'
     SettlementEntry:
       type: object
       required: [id, kind, amount, created_at, customer, order_id]
@@ -4685,9 +4996,10 @@ components:
         amount: { type: number, description: 'Positive adds to what you owe; negative takes from it.' }
         created_at: { type: string, format: date-time }
         customer: { type: [string, 'null'], description: 'The customer, by your own id; null on an entry that isn''t a customer''s.' }
-        order_id: { type: [string, 'null'], description: 'On `order` and `order_refund`: our order `id` (not the Order''s `order_id`, which is your Idempotency-Key). A multi-pack order has one entry per pack, each with that unit''s `id`.' }
+        order_id: { type: [string, 'null'], description: 'On `order`, `reward_order` and `order_refund`: our order `id` (not the Order''s `order_id`, which is your Idempotency-Key). A multi-pack order has one entry per pack, each with that unit''s `id`.' }
         card_id: { type: string, description: 'On `sellback`: the card sold.' }
         sellback_id: { type: string, description: 'On `sellback`: the sale''s `transaction_id`.' }
+        pack_type: { type: string, description: 'On `reward_order`: the reward pack opened.' }
         shipment_id: { type: string, description: 'On `shipping` and `shipping_refund`: the customer shipment''s `id`.' }
         reason: { type: [string, 'null'], description: 'On `order_refund` and `shipping_refund`: why.' }
         period: { type: [string, 'null'], description: 'On `revenue_share`: the month it is for.' }
@@ -4724,6 +5036,99 @@ components:
           description: The month's entries, newest first.
           items: { $ref: '#/components/schemas/SettlementEntry' }
         next_cursor: { $ref: '#/components/schemas/NextCursor' }
+    RewardTierId:
+      type: string
+      enum: [bronze, silver, gold, emerald, diamond, sapphire, ruby, obsidian]
+      description: A VIP tier, lowest first. Bronze 2,000 XP, Silver 5,000, Gold 20,000, Emerald 100,000, Diamond 300,000, Sapphire 1,000,000, Ruby 3,000,000, Obsidian 6,000,000.
+    RewardTier:
+      type: object
+      required: [id, name, xp]
+      properties:
+        id: { $ref: '#/components/schemas/RewardTierId' }
+        name: { type: string, examples: [Gold] }
+        xp: { type: number, description: 'The XP the tier starts at.' }
+    CustomerRewards:
+      type: object
+      description: Non-crypto model with rewards on. A customer's progress on the VIP ladder.
+      required: [customer, xp, tier, next_tier, next_milestone, unopened_reward_packs]
+      properties:
+        customer: { type: string, description: 'The `customer` you asked for.' }
+        xp: { type: number, description: 'Lifetime XP: 1 per $1 of the packs the customer opened, at their price on your statement. Never resets; reward packs earn none.' }
+        tier:
+          description: The highest tier reached. Null below Bronze. Never lost.
+          oneOf:
+            - $ref: '#/components/schemas/RewardTier'
+            - type: 'null'
+        next_tier:
+          description: The next tier. Null at Obsidian.
+          oneOf:
+            - allOf:
+                - $ref: '#/components/schemas/RewardTier'
+                - type: object
+                  required: [xp_needed]
+                  properties:
+                    xp_needed: { type: number, description: 'XP still to go.' }
+            - type: 'null'
+        next_milestone:
+          description: The next milestone pack before the next tier. Null below Bronze, and once the tier's three milestones have paid.
+          oneOf:
+            - type: object
+              required: [xp, xp_needed, pack_type, pack_name]
+              properties:
+                xp: { type: number, description: 'Where it pays.' }
+                xp_needed: { type: number }
+                pack_type: { type: string }
+                pack_name: { type: string }
+            - type: 'null'
+        unopened_reward_packs: { type: integer, description: 'Reward packs waiting to open.' }
+    RewardPack:
+      type: object
+      description: Non-crypto model with rewards on. A reward pack a customer earned.
+      required: [pack_id, pack_type, pack_name, reason, tier, status, order_id, granted_at, opened_at]
+      properties:
+        pack_id: { type: string, format: uuid, description: 'Pass it to Open a customer''s reward pack.' }
+        pack_type: { type: string, description: 'The pack it opens as, such as `gold`, or `singles_10` for the Collector Pack (raw Pokémon singles).' }
+        pack_name: { type: string }
+        reason: { type: string, enum: [tier, milestone], description: '`tier`: the one-time pack for reaching a tier. `milestone`: a pack on the way to the next tier.' }
+        tier:
+          description: The tier it was earned at.
+          oneOf:
+            - $ref: '#/components/schemas/RewardTierId'
+            - type: 'null'
+        status: { type: string, enum: [unopened, opened] }
+        order_id: { type: [string, 'null'], description: 'Once opened through the API, the `order_id` of the order that opened it.' }
+        granted_at: { type: string, format: date-time }
+        opened_at: { type: [string, 'null'], format: date-time }
+    RewardPackPage:
+      type: object
+      required: [customer, packs, next_cursor]
+      properties:
+        customer: { type: string }
+        packs:
+          type: array
+          description: Newest first.
+          items: { $ref: '#/components/schemas/RewardPack' }
+        next_cursor: { $ref: '#/components/schemas/NextCursor' }
+    OpenRewardPackResponse:
+      type: object
+      required: [order, card]
+      properties:
+        order:
+          description: The order that opened the pack, with `custody` `vault`, `odds` `standard` and `reward_pack_id`.
+          allOf:
+            - $ref: '#/components/schemas/Order'
+        card:
+          description: The card in the customer's vault. Null while the order is still opening (poll Get an order), or on a retry once the card has been sold back or shipped.
+          oneOf:
+            - $ref: '#/components/schemas/VaultCard'
+            - type: 'null'
+        idempotent_replay: { type: boolean, const: true, description: 'Only on a retry for a pack already opened.' }
+    RewardGranted:
+      type: object
+      required: [customer, reward_pack]
+      properties:
+        customer: { type: string, description: Your id for the customer. }
+        reward_pack: { $ref: '#/components/schemas/RewardPack' }
     SandboxWebhookDeliveries:
       type: object
       description: The webhook deliveries this call made.

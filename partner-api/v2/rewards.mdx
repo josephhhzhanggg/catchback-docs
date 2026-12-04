@@ -1,0 +1,95 @@
+---
+title: "Customer rewards"
+description: "Non-crypto model: your customers earn XP on the packs they open, climb CatchBack's VIP tiers, and earn reward packs you open for them."
+---
+
+For [Non-crypto model](/partner-api/v2/settlement) programs that CatchBack has turned rewards on for. Ask your contact to turn it on. A Crypto Wallet program gets `400 NOT_PARTNER_SETTLED` from these endpoints, and a program with rewards off gets `403 REWARDS_NOT_ENABLED`.
+
+With rewards on, your customers climb the same VIP ladder as CatchBack's own players.
+
+- **XP:** each pack a customer opens earns 1 XP per $1 of its price on your statement, counted when the pack opens into the vault (the order reaches `in_vault`). XP never resets. Reward packs earn none.
+- **Tiers:** Bronze (2,000 XP), Silver (5,000), Gold (20,000), Emerald (100,000), Diamond (300,000), Sapphire (1,000,000), Ruby (3,000,000), Obsidian (6,000,000). Reaching a tier earns that tier's pack, once, and a tier is never lost.
+- **Milestones:** three packs inside each tier, at 1/4, 1/2 and 3/4 of the way to the next tier, each the pack one tier below the customer's. Past Obsidian, a Ruby pack every 500,000 XP.
+- **Who pays:** you. A reward pack costs nothing until it is opened. Opening one is charged to your statement at your price for that pack, as a `reward_order` entry with no revenue share.
+
+## Every reward
+
+In order. Each pays once per customer, ever.
+
+| XP | Reward pack | Why |
+|---:|---|---|
+| 2,000 | Bronze | tier: Bronze |
+| 2,750 / 3,500 / 4,250 | Collector | milestones |
+| 5,000 | Silver | tier: Silver |
+| 8,750 / 12,500 / 16,250 | Bronze | milestones |
+| 20,000 | Gold | tier: Gold |
+| 40,000 / 60,000 / 80,000 | Silver | milestones |
+| 100,000 | Emerald | tier: Emerald |
+| 150,000 / 200,000 / 250,000 | Gold | milestones |
+| 300,000 | Diamond | tier: Diamond |
+| 475,000 / 650,000 / 825,000 | Emerald | milestones |
+| 1,000,000 | Sapphire | tier: Sapphire |
+| 1,500,000 / 2,000,000 / 2,500,000 | Diamond | milestones |
+| 3,000,000 | Ruby | tier: Ruby |
+| 3,750,000 / 4,500,000 / 5,250,000 | Sapphire | milestones |
+| 6,000,000 | Obsidian | tier: Obsidian |
+| every 500,000 after | Ruby | milestones |
+
+The Collector Pack (`pack_type: "singles_10"`) is a $10 pack of raw (ungraded) Pokémon singles; its cards show in the vault with `category: "singles"`. Every other reward pack opens as a Pokémon pack.
+
+Tier ids, in the API: `bronze`, `silver`, `gold`, `emerald`, `diamond`, `sapphire`, `ruby`, `obsidian`.
+
+## A customer's progress
+
+[`GET /customers/{customer}/rewards`](/partner-api/v2/endpoints/get-customer-rewards):
+
+```json
+{
+  "rewards": {
+    "customer": "user-1842", "xp": 23150,
+    "tier": { "id": "gold", "name": "Gold", "xp": 20000 },
+    "next_tier": { "id": "emerald", "name": "Emerald", "xp": 100000, "xp_needed": 76850 },
+    "next_milestone": { "xp": 40000, "xp_needed": 16850, "pack_type": "silver", "pack_name": "Silver" },
+    "unopened_reward_packs": 1
+  }
+}
+```
+
+`tier` is null below Bronze; `next_tier` is null at Obsidian. A customer you haven't sold to gets zeros. `POST /orders` answers `accepted` before the pack opens, so it carries no progress: read this after the order's `nft_order.updated` reaches `in_vault`.
+
+## Reward packs
+
+| Endpoint | Does |
+|---|---|
+| [`GET /customers/{customer}/reward-packs`](/partner-api/v2/endpoints/list-customer-reward-packs) | The customer's reward packs, newest first: unopened by default, `?status=opened` or `all` for history. Each has `pack_id`, `pack_type`, `pack_name`, `reason` (`tier` or `milestone`), `tier`, `status`, `order_id` (once opened), `granted_at` and `opened_at`. Page with `limit` and `cursor`. |
+| [`POST /customers/{customer}/reward-packs/{pack_id}/open`](/partner-api/v2/endpoints/open-customer-reward-pack) | Opens one. It becomes an order for that pack at Standard odds, and the card lands in the customer's vault like any pull: it shows in `GET /customers/{customer}/vault` and sells back or ships as usual. |
+| [`POST /customers/{customer}/tier`](/partner-api/v2/endpoints/set-customer-tier) `{ "tier": "gold" }` | Starts a customer at a tier, for your own VIPs. |
+
+**Opening a pack.** The response is `{ order, card }`. `card` is the vault card, or null while the order is still opening: poll [`GET /orders/{id}`](/partner-api/v2/endpoints/get-order). The order is like any other in `GET /orders` and `nft_order.updated`, with `reward_pack_id` set and an `order_id` of `reward_…`. No `Idempotency-Key` is sent: retrying the same pack returns the same order (`200`, `idempotent_replay: true`).
+
+- It counts against your credit limit (`402 CREDIT_LIMIT`), but not against the daily limits.
+- `503 REWARD_PACK_UNAVAILABLE` means the pack can't open right now (restocking). Nothing is charged and the pack stays unopened: retry later.
+- If the order is accepted but the pack then can't open, the order ends `refunded` and its price comes back off your statement as an `order_refund`. The pack is unopened again, and opening it later makes a new order.
+- A customer who is self-excluded or banned can't open reward packs (`403 CUSTOMER_BLOCKED`); theirs stay unopened.
+- A pack already opened is `409 REWARD_PACK_ALREADY_OPENED`.
+
+**Starting tier.** Upward only: the customer's XP rises to the tier's floor, and they get every tier and milestone pack up to it, the tier itself included, as if they had climbed there (lifting to Gold grants 9 reward packs, each with its own `reward.granted` webhook). Each pack is charged only when opened. Their next rewards come from there. It works before their first order. A customer already at or above the tier is unchanged (`lifted: false`).
+
+## The `reward.granted` webhook
+
+Sent when a customer earns a reward pack, to your webhook. `data` carries the customer and the new pack, as `reward-packs` lists it:
+
+```json
+{ "customer": "user-1842", "reward_pack": { "pack_id": "4f0c2a8e-1b9d-4e57-9a63-0c1d2e3f4a5b", "pack_type": "gold", "pack_name": "Gold", "reason": "tier", "tier": "gold", "status": "unopened", "order_id": null, "granted_at": "2026-12-03T18:02:11.000Z", "opened_at": null } }
+```
+
+See [Webhooks](/partner-api/v2/webhooks#events).
+
+## Building it
+
+1. **Progress bar.** Show `xp`, `tier` and `next_tier.xp_needed` from `GET /customers/{customer}/rewards`. Refresh it on `nft_order.updated` at `in_vault` and on `reward.granted`.
+2. **Rewards tab.** List `GET /customers/{customer}/reward-packs`; badge it with `unopened_reward_packs`. On `reward.granted`, tell the customer they earned a pack.
+3. **Open button.** `POST /customers/{customer}/reward-packs/{pack_id}/open`. Show the reveal from `card`, or poll `GET /orders/{id}` while it is null. The card is then in `GET /customers/{customer}/vault` like any pull. On `503 REWARD_PACK_UNAVAILABLE`, keep the pack and offer a retry.
+4. **Your VIPs (optional).** Before or after their first order, `POST /customers/{customer}/tier` starts them at a tier.
+
+In the sandbox, the same endpoints work once we turn rewards on for your sandbox program.

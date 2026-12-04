@@ -11,7 +11,7 @@ MCP (the [Model Context Protocol](https://modelcontextprotocol.io)) is the open 
 
 - **It can** search and read these docs, browse packs and odds, create orders, follow them until the item is delivered, check what a wallet holds, get sell-back quotes, estimate and create shipments, manage your webhook, read your revenue statement, and drive the sandbox.
 - **On the Crypto Wallet model it can't move money or tokens.** Your customer pays for each order and shipment, and the person holding a token signs the transaction that sells it back or ships it. Nothing is charged to your key.
-- **On the Non-crypto model it can.** `create_order`, `sell_back_customer_card` and `create_customer_shipment` put an order, a sell-back credit or a shipment on your statement, in real money outside the sandbox.
+- **On the Non-crypto model it can.** `create_order`, `sell_back_customer_card`, `create_customer_shipment` and `open_customer_reward_pack` put an order, a sell-back credit or a shipment on your statement, in real money outside the sandbox.
 - **It can't rotate or revoke keys.** Do that through the API, so an assistant can never lock itself out.
 
 ## Connect
@@ -95,6 +95,10 @@ Once connected, ask your assistant to:
 | `estimate_customer_shipment` | Non-crypto model: rates to ship vault cards | [Ship](/partner-api/v2/settlement) |
 | `create_customer_shipment` | Non-crypto model: ship vault cards, shipping on your statement | [Ship](/partner-api/v2/settlement) |
 | `list_customer_shipments` | Non-crypto model: a customer's shipments and tracking | [Ship](/partner-api/v2/settlement) |
+| `get_customer_rewards` | Non-crypto model with rewards on: a customer's XP, tier and next reward | [Get a customer's rewards](/partner-api/v2/endpoints/get-customer-rewards) |
+| `list_customer_reward_packs` | Non-crypto model with rewards on: the reward packs a customer has earned | [List a customer's reward packs](/partner-api/v2/endpoints/list-customer-reward-packs) |
+| `open_customer_reward_pack` | Non-crypto model with rewards on: open a reward pack into the vault, charged to your statement | [Open a customer's reward pack](/partner-api/v2/endpoints/open-customer-reward-pack) |
+| `set_customer_tier` | Non-crypto model with rewards on: start a customer at a tier | [Set a customer's tier](/partner-api/v2/endpoints/set-customer-tier) |
 | `get_settlement` | Non-crypto model: what you owe, your limits and a month of your statement | [Your statement](/partner-api/v2/settlement) |
 | `sandbox_pay` | Sandbox only: pay a payment | [Sandbox: pay](/partner-api/v2/endpoints/sandbox-pay) |
 | `sandbox_tick` | Sandbox only: run the background work now | [Sandbox: tick](/partner-api/v2/endpoints/sandbox-tick) |
@@ -105,7 +109,7 @@ The `sandbox_` tools return `404` outside the sandbox.
 ## Arguments
 
 - **`order_id`:** `create_order`, `create_shipment`, `create_token_shipment` and `create_customer_shipment` take an `order_id`, which is sent as the `Idempotency-Key`. Have the assistant make a new one for each order and reuse it when retrying that order: a retry with the same `order_id` returns the same order, while a new `order_id` creates a second one. `get_order` and `get_order_verification` also take `order_id`, your id or ours.
-- **Ids in the path:** `token_id` (token, quote and one-token shipment tools), `quote_id` (`get_quote`), `shipment_id` (`get_shipment`, `renew_shipment`, `sandbox_ship`), `wallet` (`list_wallet_tokens`), `webhook_id` (`delete_webhook`, `test_webhook`), `intent_id` (`sandbox_pay`), and on a non-crypto program `customer` (the customer tools) and `card_id` (`get_customer_card`, `sell_back_customer_card`).
+- **Ids in the path:** `token_id` (token, quote and one-token shipment tools), `quote_id` (`get_quote`), `shipment_id` (`get_shipment`, `renew_shipment`, `sandbox_ship`), `wallet` (`list_wallet_tokens`), `webhook_id` (`delete_webhook`, `test_webhook`), `intent_id` (`sandbox_pay`), and on a non-crypto program `customer` (the customer tools), `card_id` (`get_customer_card`, `sell_back_customer_card`) and `pack_id` (`open_customer_reward_pack`).
 - **Everything else** is the endpoint's query parameter or body field of the same name.
 - **Errors** come back as a tool result with `isError: true`, the HTTP status and the error body, including its `code`, so the assistant can read it and react. A few codes come from the MCP server itself, with no HTTP status (`UNKNOWN_TOOL`, `MISSING_SCOPE`, `MISSING_ARGUMENT`, `UNKNOWN_ARGUMENT`, `BAD_ARGUMENT`, `BAD_PATH`, `DOC_NOT_FOUND`, `DOCS_UNAVAILABLE`): see [Errors](/partner-api/v2/errors#mcp-server-codes).
 
