@@ -18,7 +18,7 @@ Newest first, each order in the [Get an order](/partner-api/v2/endpoints/get-ord
   The same filter under the Non-crypto model's name: a `customer` id. If you send both, `partner_user_ref` is used.
 </ParamField>
 <ParamField query="status" type="string">
-  `awaiting_payment`, `paid`, `rolled`, `minted`, `in_vault` (Non-crypto model), `mint_failed`, `expired`, `refund_due` or `refunded`. Default: all.
+  `awaiting_payment`, `accepted` (Non-crypto model), `paid`, `rolled`, `minted`, `in_vault` (Non-crypto model), `mint_failed`, `expired`, `refund_due` or `refunded`. Default: all.
 </ParamField>
 <ParamField query="limit" type="integer" default="25">
   1-100.

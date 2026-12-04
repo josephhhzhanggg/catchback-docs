@@ -5,6 +5,10 @@ description: "What changed in Partner API v2, newest first."
 
 Changes to `v2` are additive: a response can gain fields, an enum can gain values, and a new endpoint can appear, so build your parser to ignore what it doesn't know. Dates are US Pacific time.
 
+<Update label="December 3, 2026" description="Non-crypto orders open off the request">
+  - Non-crypto model: `POST /orders` no longer holds the request while packs open. The response is the order at the new status `accepted` (charged to your statement), each pack opens off the request, and `nft_order.updated` marks it `in_vault` (or `refunded`). `GET /orders` filters by `?status=accepted`; `paid` now names a Crypto Wallet order only. Build for `accepted` where you built for `in_vault` in the create response.
+</Update>
+
 <Update label="December 1, 2026" description="Custom packs">
   - New: [custom packs](/partner-api/v2/custom-packs). Your customer picks 5 to 10 cards and sets each card's odds; one card is drawn, by the same engine as the custom packs on catchbackcards.com, on both integration models.
   - New endpoints: [`GET /catalog/custom/cards`](/partner-api/v2/endpoints/list-custom-pack-cards) lists the cards a customer can pick, and [`POST /custom-packs/price`](/partner-api/v2/endpoints/price-custom-pack) prices a selection (the pack's expected value, no fee) and returns the odds the draw uses.

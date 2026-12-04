@@ -28,16 +28,16 @@ awaiting_payment ──payment settles──▶ paid ──pack opened──▶ 
 
 ## Order statuses: Non-crypto model
 
-There's no payment step: the order is charged to your statement when it's accepted, and each pack opens straight away.
+There's no payment step: the order is charged to your statement when it's accepted, and each pack opens off your request — `nft_order.updated` tells you when it lands.
 
 ```text
-paid ──pack opened──▶ in_vault
-  └─pack can't open─▶ refunded   (taken back off your statement)
+accepted ──pack opened──▶ in_vault
+   └─pack can't open─▶ refunded   (taken back off your statement)
 ```
 
 | Status | Meaning | Final? |
 |---|---|---|
-| `paid` | Accepted and on your statement; the pack opens next | no |
+| `accepted` | Charged to your statement; its packs are opening off your request | no |
 | `in_vault` | The pack opened: `pull` is set and the item is in the customer's vault ([`GET /customers/{customer}/vault`](/partner-api/v2/settlement)) | **yes** |
 | `refunded` | The pack couldn't open (for example it sold out in between). The order is taken back off your statement as an `order_refund` entry; `failure_reason` says why | **yes** |
 

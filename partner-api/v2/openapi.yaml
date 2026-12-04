@@ -379,7 +379,7 @@ paths:
 
         **Custom packs:** send `custom` (the cards and odds you priced with Price a custom pack) and `max_price` instead of `pack_type`, with no `category`, `odds` or `quantity` other than 1 (each card is one physical item, so a custom pack is ordered one at a time). The pack is priced again; a price above `max_price` is `409 PRICE_CHANGED` and a card that is gone `409 CUSTOM_CARDS_UNAVAILABLE`. The order has `pack_type` and `category` `custom`, `odds` null and a `custom` block. When it opens it is checked again: a card that is gone, or cards now worth more than was paid, refund it, as a pack whose odds stopped selling is.
 
-        **non-crypto programs:** send `customer` (your id for the customer) and no wallet fields (`recipient`, `refund_address`, `partner_user_ref`, `holder`, `payout_chain`, `payout_address`): sending any of them is `400 WALLET_FIELDS_NOT_ACCEPTED`. There is no payment step: the order is charged to your statement when it is accepted, its packs open at once, and the response has no `payment`. The order has `custody: vault` and `customer`, `recipient` and `mint_chain` are null, and each pack ends `in_vault` (or `refunded`, with the price taken back off your statement, if it can't open). The first order for a new `customer` creates that customer. [Non-crypto model](/partner-api/v2/settlement).
+        **non-crypto programs:** send `customer` (your id for the customer) and no wallet fields (`recipient`, `refund_address`, `partner_user_ref`, `holder`, `payout_chain`, `payout_address`): sending any of them is `400 WALLET_FIELDS_NOT_ACCEPTED`. There is no payment step: the order is charged to your statement when it is accepted and the response is the order at `accepted`, with no `payment`; each pack then opens off your request, `nft_order.updated` marking it `in_vault` (or `refunded`, with the price taken back off your statement, if it can't open). The order has `custody: vault` and `customer`, and `recipient` and `mint_chain` are null. The first order for a new `customer` creates that customer. [Non-crypto model](/partner-api/v2/settlement).
       parameters:
         - $ref: '#/components/parameters/OrderIdempotencyKey'
       requestBody:
@@ -499,7 +499,7 @@ paths:
                     order:
                       order_id: acme-ord-7f3a91
                       id: 9c4e1a7b-2d3f-4e5a-8b6c-0d1e2f3a4b5c
-                      status: in_vault
+                      status: accepted
                       pack_type: bronze
                       category: pokemon
                       odds: standard
@@ -655,7 +655,7 @@ paths:
           description: Only orders in this status.
           schema:
             type: string
-            enum: [awaiting_payment, paid, rolled, minted, in_vault, mint_failed, expired, refund_due, refunded]
+            enum: [awaiting_payment, accepted, paid, rolled, minted, in_vault, mint_failed, expired, refund_due, refunded]
         - $ref: '#/components/parameters/Limit'
         - $ref: '#/components/parameters/Cursor'
       responses:
@@ -3846,7 +3846,7 @@ components:
               address: { type: string }
     OrderStatus:
       type: string
-      enum: [awaiting_payment, paid, rolled, minted, in_vault, mint_failed, expired, refund_due, refunded]
+      enum: [awaiting_payment, accepted, paid, rolled, minted, in_vault, mint_failed, expired, refund_due, refunded]
       description: |-
         - `awaiting_payment`: waiting for the payment, for up to 24 hours.
         - `expired`: not paid within 24 hours. A payment that still arrives is refunded in full.
@@ -3945,7 +3945,7 @@ components:
         id: { type: string, format: uuid }
         status:
           type: string
-          enum: [awaiting_payment, paid, rolled, minted, in_vault, mint_failed, expired, refund_due, refunded, processing, completed]
+          enum: [awaiting_payment, accepted, paid, rolled, minted, in_vault, mint_failed, expired, refund_due, refunded, processing, completed]
           description: '`awaiting_payment` until paid; once paid, the units'' status when they all agree; otherwise `processing` while any unit is still moving, and `completed` once every unit is final.'
         quantity: { type: integer, minimum: 2, maximum: 10 }
         pack_type: { type: string }
