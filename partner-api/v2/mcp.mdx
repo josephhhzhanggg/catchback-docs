@@ -11,7 +11,7 @@ MCP (the [Model Context Protocol](https://modelcontextprotocol.io)) is the open 
 
 - **It can** search and read these docs, browse packs and odds, create orders, follow them until the item is delivered, check what a wallet holds, get sell-back quotes, estimate and create shipments, manage your webhook, read your revenue statement, and drive the sandbox.
 - **On the Crypto Wallet model it can't move money or tokens.** Your customer pays for each order and shipment, and the person holding a token signs the transaction that sells it back or ships it. Nothing is charged to your key.
-- **On the Non-crypto model it can.** `create_order`, `sell_back_customer_card` and `create_customer_shipment` put an order, a sell-back credit or postage on your statement, in real money outside the sandbox.
+- **On the Non-crypto model it can.** `create_order`, `sell_back_customer_card` and `create_customer_shipment` put an order, a sell-back credit or a shipment on your statement, in real money outside the sandbox.
 - **It can't rotate or revoke keys.** Do that through the API, so an assistant can never lock itself out.
 
 ## Connect
@@ -93,7 +93,7 @@ Once connected, ask your assistant to:
 | `get_customer_card` | Non-crypto model: one vault card, as the vault lists it | [One card](/partner-api/v2/endpoints/get-customer-card) |
 | `sell_back_customer_card` | Non-crypto model: sell a vault card back, credited to your statement | [Sell back](/partner-api/v2/settlement) |
 | `estimate_customer_shipment` | Non-crypto model: rates to ship vault cards | [Ship](/partner-api/v2/settlement) |
-| `create_customer_shipment` | Non-crypto model: ship vault cards, postage on your statement | [Ship](/partner-api/v2/settlement) |
+| `create_customer_shipment` | Non-crypto model: ship vault cards, shipping on your statement | [Ship](/partner-api/v2/settlement) |
 | `list_customer_shipments` | Non-crypto model: a customer's shipments and tracking | [Ship](/partner-api/v2/settlement) |
 | `get_settlement` | Non-crypto model: what you owe, your limits and a month of your statement | [Your statement](/partner-api/v2/settlement) |
 | `sandbox_pay` | Sandbox only: pay a payment | [Sandbox: pay](/partner-api/v2/endpoints/sandbox-pay) |

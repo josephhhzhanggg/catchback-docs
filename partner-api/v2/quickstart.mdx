@@ -199,7 +199,7 @@ curl -X POST "$CATCHBACK_BASE_URL/api/partner/v2/sandbox/shipments/SHIPMENT_ID" 
 curl "$CATCHBACK_BASE_URL/api/partner/v2/customers/$CUSTOMER/shipments" -H "Authorization: Bearer $CATCHBACK_KEY"
 ```
 
-**6. Read your statement:** the orders, the sell-back credit and the postage, by customer id.
+**6. Read your statement:** the orders, the sell-back credit and the shipping (postage plus the $5.99-per-card processing fee), by customer id.
 
 ```bash
 curl "$CATCHBACK_BASE_URL/api/partner/v2/settlement" -H "Authorization: Bearer $CATCHBACK_KEY"

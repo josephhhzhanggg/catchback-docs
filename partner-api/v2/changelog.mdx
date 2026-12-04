@@ -5,6 +5,14 @@ description: "What changed in Partner API v2, newest first."
 
 Changes to `v2` are additive: a response can gain fields, an enum can gain values, and a new endpoint can appear, so build your parser to ignore what it doesn't know. Dates are US Pacific time.
 
+<Update label="December 4, 2026" description="Card processing fee on shipments">
+  - Every shipment now includes a **card processing fee of $5.99 for each item** in the box, on both integration models. Postage is still the carrier's rate, charged once per box. See [What shipping costs](/partner-api/v2/shipping#what-shipping-costs).
+  - Every rate from the shipment estimates ([Estimate a shipment](/partner-api/v2/endpoints/estimate-shipment), [a one-token shipment](/partner-api/v2/endpoints/estimate-token-shipment), [a customer shipment](/partner-api/v2/endpoints/estimate-customer-shipment)) has a new `processing_fee`, and `total` now includes it. On the Non-crypto model `total` is now always returned (it used to come only with `cover_amount`); it is `null` only where you asked for cover and the service has none.
+  - **What to do:** show your customer the rate's `total`, and send it as `max_cost`. A `max_cost` set to the old price (the postage alone) is refused with `409 PRICE_CHANGED`, and nothing is charged.
+  - `409 PRICE_CHANGED` on a shipment now also has `processing_fee`, and on the Non-crypto model always `shipping_cost` (the postage). The `ShippingRate` and `CustomerShippingRate` schemas gain `processing_fee`, and `Error` gains `processing_fee`.
+  - Non-crypto model: the fee goes on your statement with the postage, in the shipment's one `shipping` entry and in `shipment_total` on `402 CREDIT_LIMIT`. Your customer is never charged by us.
+</Update>
+
 <Update label="December 4, 2026" description="Classic odds are no longer sold to partners">
   - The `classic` odds choice is withdrawn. Packs are sold at `standard`, `hot`, `chill` and `fifty_fifty` (where offered), and `classic` is never listed in a pack's `odds` or `odds_choices`. The `Odds` enum loses `classic`, MCP tools included.
   - An order or pool read naming `odds: "classic"` is `400 BAD_ODDS`, with the message `Classic odds are not sold to partners; odds must be one of standard, hot, chill, fifty_fifty`. This applies to single and multi-pack orders on both integration models.
