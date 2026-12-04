@@ -7,7 +7,7 @@ description: "Create a shipment of one token: one tap (the holder signs once to 
 Scope: `nft:orders`
 
 <Tip>
-  **One tap.** Where your program supports it, `payment.method` is `"signature"` (the default there): the holder signs `payment.sign` once, and you send that to [Burn without gas](/partner-api/v2/endpoints/relay-burn) as `permit_signature`. It pays the postage and burns together. See [One tap](/partner-api/v2/shipping#one-tap-pay-and-burn-together).
+  **One tap.** Where your program supports it, `payment.method` is `"signature"` (the default there): the holder signs `payment.sign` once, and you send that to [Burn without gas](/partner-api/v2/endpoints/relay-burn) as `permit_signature`. It pays for the shipping and burns together. See [One tap](/partner-api/v2/shipping#one-tap-pay-and-burn-together).
 </Tip>
 
 The same as [Create a shipment](/partner-api/v2/endpoints/create-shipment), for one token: it takes the same body without `token_ids` and answers with the shipment as `quote` (no `shipment_id`, no `tokens`: the token's own `quote_id` names the shipment). Once paid, [Get a shipment](/partner-api/v2/endpoints/get-shipment) with the `quote_id` returns what the holder burns with; the burn ships the item.
@@ -35,7 +35,8 @@ The same as [Create a shipment](/partner-api/v2/endpoints/create-shipment), for 
   `"signature"`: one tap, pay and burn together (the default where your program supports it; `409 SIGNATURE_PAYMENT_UNAVAILABLE` where it doesn't). `"checkout"`: pay first through the returned `payment`, then burn.
 </ParamField>
 <ParamField body="max_cost" type="number" required>
-  The most the holder will pay for shipping, in dollars: pass the estimate's `total`.
+  The most the holder will pay for shipping, in dollars: pass the chosen rate's `total` from the estimate (the postage, the card processing fee and any cover premium).
+  If the shipment now costs more, nothing is created and you get `PRICE_CHANGED` with the current `amount` and its `processing_fee`.
 </ParamField>
 <ParamField body="cover_amount" type="number | null">
   Shipping insurance cover in dollars.
@@ -46,10 +47,10 @@ The same as [Create a shipment](/partner-api/v2/endpoints/create-shipment), for 
 **201** (200 with `"idempotent_replay": true` on a replay).
 
 <ResponseField name="quote" type="object">
-  The shipment: `quote_id`, `token_id`, `status`, `shipping_cost`, `holder`, `expires_at`, `paid_at`, `payment_refund_due`, `payment_method` (`signature` or `checkout`) and `burn` (null until paid). On a one-tap shipment `expires_at` is the end of the 30 minutes to sign.
+  The shipment: `quote_id`, `token_id`, `status`, `shipping_cost` (what the holder pays: the postage, the $5.99 card processing fee and any cover premium), `holder`, `expires_at`, `paid_at`, `payment_refund_due`, `payment_method` (`signature` or `checkout`) and `burn` (null until paid). On a one-tap shipment `expires_at` is the end of the 30 minutes to sign.
 </ResponseField>
 <ResponseField name="payment" type="object | null">
-  `method` says which. `"checkout"`: a Payment Intent, as for [Create a shipment](/partner-api/v2/endpoints/create-shipment). `"signature"`: `amount` (the postage), `token` (the stablecoin) and `sign` (the typed data the holder signs). `null` on a replay once paid, or once a one-tap shipment's 30 minutes to sign have passed.
+  `method` says which. `"checkout"`: a Payment Intent, as for [Create a shipment](/partner-api/v2/endpoints/create-shipment). `"signature"`: `amount` (the `shipping_cost`), `token` (the stablecoin) and `sign` (the typed data the holder signs). `null` on a replay once paid, or once a one-tap shipment's 30 minutes to sign have passed.
 </ResponseField>
 <ResponseField name="idempotent_replay" type="boolean">Present and `true` on a replay.</ResponseField>
 
@@ -72,7 +73,7 @@ curl -X POST https://sandbox.catchbackcards.com/api/partner/v2/tokens/8126457398
     "holder": "0x8f3c...e21a",
     "address": { "name": "Alice Tester", "address1": "1 Market St", "city": "San Francisco", "state": "CA", "zip": "94105", "country": "US", "phone": "4155550100" },
     "rate": { "carrier": "USPS", "token": "usps_priority" },
-    "max_cost": 9.85,
+    "max_cost": 15.84,
     "payment_method": "checkout"
   }'
 ```
@@ -84,7 +85,7 @@ curl -X POST https://sandbox.catchbackcards.com/api/partner/v2/tokens/8126457398
   "quote": {
     "quote_id": "0xa93f...0c2d",
     "status": "awaiting_payment",
-    "shipping_cost": 9.85,
+    "shipping_cost": 15.84,
     "holder": "0x8f3c...e21a",
     "expires_at": "2026-11-17T18:40:00.000Z",
     "paid_at": null,
@@ -97,7 +98,7 @@ curl -X POST https://sandbox.catchbackcards.com/api/partner/v2/tokens/8126457398
     "intent_id": "pi_01JE...",
     "client_secret": "pi_01JE..._secret_...",
     "publishable_key": "pk_live_...",
-    "amount": 9.85,
+    "amount": 15.84,
     "deposit_addresses": [
       { "chain": "evm:8453", "address": "0x..." },
       { "chain": "solana:mainnet", "address": "..." }

@@ -18,7 +18,7 @@ The customer's latest 100 shipments, newest first, each in the shape [Create a c
 
 <ResponseField name="customer" type="string">The id you asked for.</ResponseField>
 <ResponseField name="shipments" type="object[]">
-  Up to 100, newest first: `id`, `status` (`pending`, `processing`, `shipped`, `delivered`, `cancelled` or `needs_review`), `card_ids`, `carrier`, `service`, `service_token`, `cost`, `cover_amount`, `insurance_cost`, `destination_country`, `tracking_number`, `tracking_url`, `created_at`, `status_updated_at`, `shipped_at`, `expected_delivery` (a `YYYY-MM-DD` date) and `delivered_at`, plus `needs_review: true` or `address_removed: true` when they apply.
+  Up to 100, newest first: `id`, `status` (`pending`, `processing`, `shipped`, `delivered`, `cancelled` or `needs_review`), `card_ids`, `carrier`, `service`, `service_token`, `cost` (what went on your statement: the postage, the card processing fee and any cover premium), `cover_amount`, `insurance_cost`, `destination_country`, `tracking_number`, `tracking_url`, `created_at`, `status_updated_at`, `shipped_at`, `expected_delivery` (a `YYYY-MM-DD` date) and `delivered_at`, plus `needs_review: true` or `address_removed: true` when they apply.
 </ResponseField>
 
 ## Errors
@@ -48,7 +48,7 @@ curl https://sandbox.catchbackcards.com/api/partner/v2/customers/user-1842/shipm
       "carrier": "USPS",
       "service": "Ground Advantage",
       "service_token": "r_9f3c",
-      "cost": 7.5,
+      "cost": 13.49,
       "cover_amount": null,
       "insurance_cost": 0,
       "destination_country": "US",

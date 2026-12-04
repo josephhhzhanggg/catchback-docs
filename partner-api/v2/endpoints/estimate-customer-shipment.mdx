@@ -8,7 +8,8 @@ Scope: `nft:orders` · Rate limit: 30 a minute, shared with [Estimate a shipment
 
 For [Non-crypto model](/partner-api/v2/settlement) programs only; a Crypto Wallet program gets `400 NOT_PARTNER_SETTLED`.
 
-Live carrier rates to ship 1-10 of a customer's vault cards to an address in one box. Charges nothing and stores nothing: the address only goes to the carrier for the quote. Pass a rate's `carrier` and `token` to [Create a customer shipment](/partner-api/v2/endpoints/create-customer-shipment), with `max_cost` set to that rate's `total` if you sent `cover_amount`, else its `amount`.
+Live carrier rates to ship 1-10 of a customer's vault cards to an address in one box. Charges nothing and stores nothing: the address only goes to the carrier for the quote. Pass a rate's `carrier` and `token` to [Create a customer shipment](/partner-api/v2/endpoints/create-customer-shipment), with `max_cost` set to that rate's `total`.
+Each rate's `total` includes the card processing fee: see [What shipping costs](/partner-api/v2/shipping#what-shipping-costs).
 
 <ParamField path="customer" type="string" required>
   Your own id for the customer.
@@ -35,11 +36,12 @@ Live carrier rates to ship 1-10 of a customer's vault cards to an address in one
     <ResponseField name="carrier" type="string" />
     <ResponseField name="service" type="string" />
     <ResponseField name="token" type="string">Pass `carrier` and `token` as `rate` to Create a customer shipment.</ResponseField>
-    <ResponseField name="amount" type="number">The postage. Pass it as `max_cost` when you sent no `cover_amount`.</ResponseField>
+    <ResponseField name="amount" type="number">The postage, once for the box.</ResponseField>
     <ResponseField name="estimated_days" type="integer | null" />
     <ResponseField name="cover_available" type="boolean">Only with `cover_amount`: whether this service offers the cover.</ResponseField>
     <ResponseField name="insurance_premium" type="number | null">Only with `cover_amount`: the cover's premium on this rate.</ResponseField>
-    <ResponseField name="total" type="number | null">Only with `cover_amount`: the postage plus the premium (null when the cover isn't available). Pass it as `max_cost`.</ResponseField>
+    <ResponseField name="processing_fee" type="number">The card processing fee: $5.99 for each card in the box.</ResponseField>
+    <ResponseField name="total" type="number | null">What the shipment costs, and what goes on your statement: the postage, the processing fee and any cover premium. Null only when you sent `cover_amount` and this service has no cover. Pass it as `max_cost`.</ResponseField>
   </Expandable>
 </ResponseField>
 
@@ -87,7 +89,7 @@ curl -X POST https://sandbox.catchbackcards.com/api/partner/v2/customers/user-18
   "order_value": 31,
   "max_cover": null,
   "rates": [
-    { "carrier": "USPS", "service": "Ground Advantage", "token": "r_9f3c", "amount": 7.5, "estimated_days": 3 }
+    { "carrier": "USPS", "service": "Ground Advantage", "token": "r_9f3c", "amount": 7.5, "estimated_days": 3, "processing_fee": 5.99, "total": 13.49 }
   ]
 }
 ```
@@ -100,7 +102,7 @@ curl -X POST https://sandbox.catchbackcards.com/api/partner/v2/customers/user-18
   "max_cover": 420,
   "cover_amount": 400,
   "rates": [
-    { "carrier": "USPS", "service": "Priority Mail", "token": "r_1a7d", "amount": 9.85, "estimated_days": 2, "cover_available": true, "insurance_premium": 4.2, "total": 14.05 }
+    { "carrier": "USPS", "service": "Priority Mail", "token": "r_1a7d", "amount": 9.85, "estimated_days": 2, "cover_available": true, "insurance_premium": 4.2, "processing_fee": 5.99, "total": 20.04 }
   ]
 }
 ```
