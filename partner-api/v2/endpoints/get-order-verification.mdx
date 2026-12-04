@@ -42,7 +42,7 @@ A multi-pack order's own `id` or `Idempotency-Key` returns `{ order_id, batch_id
 
 <RequestExample>
 ```bash cURL
-curl https://sandbox.catchbackcards.com/api/partner/v2/orders/okx-ord-7f3a9c21/verification \
+curl https://sandbox.catchbackcards.com/api/partner/v2/orders/ord-7f3a9c21/verification \
   -H "Authorization: Bearer $CATCHBACK_KEY"
 ```
 </RequestExample>
@@ -51,7 +51,7 @@ curl https://sandbox.catchbackcards.com/api/partner/v2/orders/okx-ord-7f3a9c21/v
 ```json 200
 {
   "verification": {
-    "order_id": "okx-ord-7f3a9c21",
+    "order_id": "ord-7f3a9c21",
     "id": "3d2b8f0e-6c1a-4f7e-9a51-2b0d8c4e7f13",
     "pull_id": "6a0f...",
     "card_id": "a1c4...",

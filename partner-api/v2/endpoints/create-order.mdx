@@ -129,7 +129,7 @@ If the chosen odds stop selling before the payment settles, the pack isn't opene
 ```bash cURL
 curl -X POST https://sandbox.catchbackcards.com/api/partner/v2/orders \
   -H "Authorization: Bearer $CATCHBACK_KEY" \
-  -H "Idempotency-Key: okx-ord-7f3a9c21" \
+  -H "Idempotency-Key: ord-7f3a9c21" \
   -H "Content-Type: application/json" \
   -d '{
     "pack_type": "bronze",
@@ -138,14 +138,14 @@ curl -X POST https://sandbox.catchbackcards.com/api/partner/v2/orders \
     "quantity": 1,
     "recipient": "0x8f3c...e21a",
     "refund_address": "0x8f3c...e21a",
-    "partner_user_ref": "okx-uid-102938"
+    "partner_user_ref": "user-102938"
   }'
 ```
 
 ```bash Custom pack
 curl -X POST https://sandbox.catchbackcards.com/api/partner/v2/orders \
   -H "Authorization: Bearer $CATCHBACK_KEY" \
-  -H "Idempotency-Key: okx-ord-custom-0001" \
+  -H "Idempotency-Key: ord-custom-0001" \
   -H "Content-Type: application/json" \
   -d '{
     "custom": { "cards": [
@@ -179,7 +179,7 @@ curl -X POST https://sandbox.catchbackcards.com/api/partner/v2/orders \
 ```json 201
 {
   "order": {
-    "order_id": "okx-ord-7f3a9c21",
+    "order_id": "ord-7f3a9c21",
     "id": "3d2b8f0e-6c1a-4f7e-9a51-2b0d8c4e7f13",
     "status": "awaiting_payment",
     "pack_type": "bronze",
@@ -187,7 +187,7 @@ curl -X POST https://sandbox.catchbackcards.com/api/partner/v2/orders \
     "odds": "standard",
     "price": 25,
     "recipient": "0x8f3c...e21a",
-    "mint_chain": "evm:196",
+    "mint_chain": "evm:8453",
     "paid_at": null,
     "custody": "wallet",
     "pull": null,
@@ -211,7 +211,7 @@ curl -X POST https://sandbox.catchbackcards.com/api/partner/v2/orders \
 ```json 201 multi-pack
 {
   "order": {
-    "order_id": "okx-ord-9b21e4c0",
+    "order_id": "ord-9b21e4c0",
     "id": "5f1c2a90-8d3e-4b6a-9e1f-7c0a2b4d6e81",
     "status": "awaiting_payment",
     "quantity": 3,
@@ -221,12 +221,12 @@ curl -X POST https://sandbox.catchbackcards.com/api/partner/v2/orders \
     "unit_price": 25,
     "price": 75,
     "recipient": "0x8f3c...e21a",
-    "mint_chain": "evm:196",
+    "mint_chain": "evm:8453",
     "paid_at": null,
     "units": [
-      { "order_id": "okx-ord-9b21e4c0", "id": "a0e1...", "batch_id": "5f1c2a90-8d3e-4b6a-9e1f-7c0a2b4d6e81", "unit": 1, "status": "awaiting_payment", "pack_type": "bronze", "category": "pokemon", "odds": "standard", "price": 25, "recipient": "0x8f3c...e21a", "mint_chain": "evm:196", "paid_at": null, "pull": null, "token": null, "failure_reason": null, "created_at": "2026-11-16T18:02:11.420Z" },
-      { "order_id": "okx-ord-9b21e4c0", "id": "b7d2...", "batch_id": "5f1c2a90-8d3e-4b6a-9e1f-7c0a2b4d6e81", "unit": 2, "status": "awaiting_payment", "...": "..." },
-      { "order_id": "okx-ord-9b21e4c0", "id": "c4f9...", "batch_id": "5f1c2a90-8d3e-4b6a-9e1f-7c0a2b4d6e81", "unit": 3, "status": "awaiting_payment", "...": "..." }
+      { "order_id": "ord-9b21e4c0", "id": "a0e1...", "batch_id": "5f1c2a90-8d3e-4b6a-9e1f-7c0a2b4d6e81", "unit": 1, "status": "awaiting_payment", "pack_type": "bronze", "category": "pokemon", "odds": "standard", "price": 25, "recipient": "0x8f3c...e21a", "mint_chain": "evm:8453", "paid_at": null, "pull": null, "token": null, "failure_reason": null, "created_at": "2026-11-16T18:02:11.420Z" },
+      { "order_id": "ord-9b21e4c0", "id": "b7d2...", "batch_id": "5f1c2a90-8d3e-4b6a-9e1f-7c0a2b4d6e81", "unit": 2, "status": "awaiting_payment", "...": "..." },
+      { "order_id": "ord-9b21e4c0", "id": "c4f9...", "batch_id": "5f1c2a90-8d3e-4b6a-9e1f-7c0a2b4d6e81", "unit": 3, "status": "awaiting_payment", "...": "..." }
     ],
     "created_at": "2026-11-16T18:02:11.420Z"
   },
@@ -260,7 +260,7 @@ curl -X POST https://sandbox.catchbackcards.com/api/partner/v2/orders \
 ```json 201 Custom pack
 {
   "order": {
-    "order_id": "okx-ord-custom-0001",
+    "order_id": "ord-custom-0001",
     "id": "6e2a9c41-7b3d-4f5e-8a1c-2d4e6f8a0b13",
     "status": "awaiting_payment",
     "pack_type": "custom",
@@ -275,7 +275,7 @@ curl -X POST https://sandbox.catchbackcards.com/api/partner/v2/orders \
     ] },
     "price": 62.4,
     "recipient": "0x8f3c...e21a",
-    "mint_chain": "evm:196",
+    "mint_chain": "evm:8453",
     "paid_at": null,
     "custody": "wallet",
     "pull": null,
