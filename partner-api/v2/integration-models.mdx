@@ -59,7 +59,7 @@ sequenceDiagram
   CB->>Ch: Sell-back: USDC to the customer's wallet
 ```
 
-One-tap shipping pays the postage and burns the token with that same single signature.
+One-tap shipping pays the shipping and burns the token with that same single signature.
 
 **The calls:** [create an order](/partner-api/v2/endpoints/create-order) with `recipient` (2), its [payment](/partner-api/v2/payments) (3-4), [follow it](/partner-api/v2/endpoints/get-order) to `minted` (6), [quote a sell-back](/partner-api/v2/endpoints/create-sellback-quote) or [a shipment](/partner-api/v2/endpoints/create-token-shipment) (7-8), [send the signed burn](/partner-api/v2/endpoints/relay-burn) (10-11). Guides: [Sell-back](/partner-api/v2/sell-back), [Shipping](/partner-api/v2/shipping).
 
@@ -95,7 +95,7 @@ sequenceDiagram
   CB->>CB: Credit your statement
   P->>C: You credit your customer
   P->>CB: Ship 1-10 items to an address
-  CB->>CB: Postage on your statement, then we ship
+  CB->>CB: Shipping on your statement, then we ship
   CB-->>P: Tracking, by webhook or on request
   Note over P,CB: Any time: read your statement
 ```
@@ -112,7 +112,7 @@ No payment request, no wallet and no signature: every call is server to server w
 | **Who pays for a pack** | The customer, in USDC from their wallet | You, on your statement |
 | **Where the item goes** | Minted to their wallet | Their vault with us |
 | **Sell back** | Customer signs once; USDC to their wallet | One API call; credited to your statement |
-| **Ship** | Customer signs once; postage paid in the same step | One API call; postage on your statement |
+| **Ship** | Customer signs once; shipping paid in the same step | One API call; shipping on your statement |
 | **Showing their items** | The tokens in their wallet | Their vault, from the API |
 | **Chain** | Base, Solana or your own chain | None |
 | **Crypto your customer sees** | A wallet and one signature | None |

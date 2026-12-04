@@ -15,7 +15,7 @@ Error bodies are `{ "error": "<message>" }`. Errors your integration should act 
 |---|---|
 | `400` | Bad parameter or body |
 | `401` | Missing, malformed, disabled, expired or unknown API key |
-| `402` | Not enough money: your credit limit (`CREDIT_LIMIT`), or the holder's postage on a one-tap burn (`INSUFFICIENT_FUNDS`) |
+| `402` | Not enough money: your credit limit (`CREDIT_LIMIT`), or the holder's shipping payment on a one-tap burn (`INSUFFICIENT_FUNDS`) |
 | `403` | Scope, program, or a wallet or customer we can't serve |
 | `404` | No such order, token, quote, shipment, payment, webhook, customer, card or pack in your program, or no such endpoint (`NOT_FOUND`) |
 | `409` | The token, shipment, key, rate or price is not in the state the request needs |
@@ -81,7 +81,7 @@ The errors every endpoint can return before it does anything else (`401`, `403`,
 | `SIGNATURE_PAYMENT_UNAVAILABLE` | `409` | one-token shipment, burn | One-tap shipping isn't set up for this token or its contract has no postage configured; send `payment_method: "checkout"` |
 | `POSTAGE_DUE` | `409` | burn | A one-tap shipment was sent `holder_signature`; send `permit_signature` |
 | `BAD_PERMIT_SIGNATURE` | `400` | burn | `permit_signature` isn't hex, isn't the holder's signature over the shipment's `payment.sign`, or the quote isn't a one-tap shipment |
-| `INSUFFICIENT_FUNDS` | `402` | burn | The holder's wallet doesn't hold the postage in the stablecoin |
+| `INSUFFICIENT_FUNDS` | `402` | burn | The holder's wallet doesn't hold the shipping cost in the stablecoin |
 | `PERMIT2_NOT_APPROVED` | `409` | burn | The holder's wallet hasn't approved Permit2 for the stablecoin yet (once per wallet) |
 | `TOKEN_IN_SHIPMENT` | `409` | shipments, quote, burn | A token already has a paid shipment waiting for its burn; the body's `token_ids` lists them (and `quote_id` names the shipment on the one-token endpoints). Only that shipment's own burn goes: a burn with any other quote is refused. Until it ships, the token can't be sold back either |
 | `BAD_COVER` | `400` | shipments, estimates | `cover_amount` isn't a positive dollar amount with at most two decimals |
@@ -124,7 +124,7 @@ The errors every endpoint can return before it does anything else (`401`, `403`,
 | `IDEMPOTENCY_RETRY` | `409` | customer shipments | A shipment with this `Idempotency-Key` just failed; retry with the same key |
 | `BAD_PERIOD` | `400` | settlement | `period` isn't a `YYYY-MM` month |
 | `SHIPMENT_OUTCOME_UNKNOWN` | `500` | customer shipments | We couldn't confirm it went through; it's with our team. Retrying with the same `Idempotency-Key` is safe and never charges twice |
-| `SHIPMENT_NOT_CREATED` | `503` | customer shipments | It didn't go through, and its postage is being taken off your statement; retry |
+| `SHIPMENT_NOT_CREATED` | `503` | customer shipments | It didn't go through, and its charge is being taken off your statement; retry |
 | `UNKNOWN_SHIPMENT` | `404` | shipment GET, renew, sandbox shipments | No such shipment in your program |
 | `NOT_PAID` | `409` | renew, burn | The shipping isn't paid yet |
 | `ALREADY_REDEEMED` | `409` | renew | The token (every token, on a multi-token shipment) was already burned and the box is shipping, or the grace period closed the box |

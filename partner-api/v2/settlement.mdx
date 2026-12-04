@@ -11,7 +11,7 @@ This is one of the two [integration models](/partner-api/v2/integration-models),
 | A customer is | A wallet address | Your own id for them |
 | Their cards | NFTs in their wallet | In their CatchBack vault, read with the API |
 | Sell-backs | USDC to their wallet | Credited to your statement |
-| Shipping | Paid by the holder | On your statement |
+| Shipping (postage + $5.99 per card) | Paid by the holder | On your statement |
 | Revenue share | Paid to your USDC address | Netted on your statement |
 
 The endpoints for catalog, odds, orders, webhooks and keys are the same. Wallet fields (`recipient`, `refund_address`, `partner_user_ref`, `holder`, `payout_chain`, `payout_address`) are refused: an order, a shipment estimate or a shipment that sends any of them answers `400 WALLET_FIELDS_NOT_ACCEPTED`, with `fields` naming them. Token ids, quotes and burns aren't used: the wallet, token, quote and shipment endpoints answer `400 CRYPTO_WALLET_MODEL_ONLY`.
@@ -135,8 +135,8 @@ Sells the card at its current offer and credits the payout to your statement; no
 
 ## Ship: estimate, then create
 
-1. [`POST /customers/{customer}/shipments/estimate`](#ship-estimate-then-create) with 1-10 `card_ids` (from the vault, one box) and an `address` returns `rates`, each with a `carrier`, `service`, `token` and `amount`. Add `cover_amount` to price shipping insurance: each rate then also has a `total`, the postage plus the cover's premium.
-2. `POST /customers/{customer}/shipments` with the same `card_ids` and `address`, the chosen `rate: { carrier, token }`, and `max_cost` (that rate's `total` if you sent `cover_amount`, else its `amount`), plus an `Idempotency-Key` (shipment keys are per program: the same key for another customer is `422 IDEMPOTENCY_KEY_REUSED`). The postage (and any cover) goes on your statement; past your credit limit it is refused with `402 CREDIT_LIMIT` (with `owed`, `credit_limit` and `shipment_total`). Each key can create up to 50 shipments a UTC day (then `429 DAILY_SHIPMENT_LIMIT_REACHED`, with `retry_after_seconds`). The response is the shipment, with its `id`.
+1. [`POST /customers/{customer}/shipments/estimate`](#ship-estimate-then-create) with 1-10 `card_ids` (from the vault, one box) and an `address` returns `rates`, each with a `carrier`, `service`, `token`, `amount` (the postage), `processing_fee` ($5.99 for each card) and `total`, the shipment's price. Add `cover_amount` to price shipping insurance: each rate then also has an `insurance_premium`, included in `total` (`total` is `null` where a service has no cover). See [What shipping costs](/partner-api/v2/shipping#what-shipping-costs).
+2. `POST /customers/{customer}/shipments` with the same `card_ids` and `address`, the chosen `rate: { carrier, token }`, and `max_cost` (that rate's `total`), plus an `Idempotency-Key` (shipment keys are per program: the same key for another customer is `422 IDEMPOTENCY_KEY_REUSED`). The shipment's `total` (postage, card processing fee and any cover) goes on your statement as one `shipping` entry; past your credit limit it is refused with `402 CREDIT_LIMIT` (with `owed`, `credit_limit` and `shipment_total`). Each key can create up to 50 shipments a UTC day (then `429 DAILY_SHIPMENT_LIMIT_REACHED`, with `retry_after_seconds`). The response is the shipment, with its `id`.
 3. Follow it with [`nft_shipment.updated`](/partner-api/v2/webhooks#events) or `GET /customers/{customer}/shipments` (the customer's latest 100, newest first). `status` moves `processing` → `shipped` (with `carrier` and `tracking_number`) → `delivered`. The first webhook, at `processing`, comes when the shipment is created.
 
 A rate that rose above `max_cost` since the estimate is refused with `PRICE_CHANGED`. A card refusal has one of two codes:
@@ -145,6 +145,8 @@ A rate that rose above `max_cost` since the estimate is refused with `PRICE_CHAN
 - `CARDS_NOT_SHIPPABLE`: the card was in this vault but can't ship now: sold back, already shipping, listed or on hold. `cards` gives each one's `reason`, except when a card left the vault while the shipment was being created.
 
 A shipment that doesn't go through is taken off your statement.
+
+**Who pays for shipping:** we never charge your customer. The shipment's `total` is added to what you owe us, and you charge your customer for shipping however you choose, in your own app. For example, one card at $9.85 postage adds **$15.84** to your statement ($9.85 + $5.99); a box of three adds $27.82.
 
 ## Your statement: `GET /settlement`
 

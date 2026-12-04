@@ -39,7 +39,7 @@ info:
     - **`x-moves-money: true`:** marks the operations that start real money moving in production: the
       customer pays (an order or a shipment), or the holder is paid in USDC (a sell-back quote, and the
       burn that settles it). On a non-crypto program they put an order, a sell-back credit or
-      postage on your statement instead. In the sandbox the same operations move
+      shipping on your statement instead. In the sandbox the same operations move
       only simulated money, so flag them in your tooling, but they are safe to call there.
   contact:
     name: CatchBack support
@@ -1061,7 +1061,7 @@ paths:
       description: |-
         EVM only. The holder signs the quote (EIP-712, the same domain and `Quote` type the contract checks) instead of sending a transaction, and we send `burnWithQuoteFor(quote, signature, holderSignature)` and pay its gas. Works for a sell-back quote and for each token's `burn` in a paid shipment; the payout or shipment follows as for a burn the holder sent. ERC-1271 wallets can sign.
 
-        A one-tap shipment sends `permit_signature` instead, and we send `shipWithPayment`: the postage moves and the token burns together.
+        A one-tap shipment sends `permit_signature` instead, and we send `shipWithPayment`: the shipping payment moves and the token burns together.
 
         The signature authorizes only that quote, once, and is checked on chain. We simulate the burn before sending it, so a refusal sends nothing. A repeat call for the same quote returns the first `tx_hash` and sends nothing, also after the burn is final (`RELAY_IN_PROGRESS` while that send is in flight). While a burn with another of the token's quotes is in flight, or once it has landed, the call answers `TOKEN_BURNED`; a recorded burn expires the token's other unpaid quotes (outside a multi-token shipment). While the token has a paid shipment waiting, only that shipment's burn goes. [Sell-back](/partner-api/v2/sell-back#evm-without-gas).
       parameters:
@@ -1105,7 +1105,7 @@ paths:
               example: { error: "holder_signature is not the holder's signature over this quote.", code: BAD_HOLDER_SIGNATURE }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '402':
-          description: '`INSUFFICIENT_FUNDS`: one-tap only: the holder''s wallet doesn''t hold the postage in the stablecoin.'
+          description: '`INSUFFICIENT_FUNDS`: one-tap only: the holder''s wallet doesn''t hold the shipping cost in the stablecoin.'
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
@@ -1270,7 +1270,7 @@ paths:
       description: |-
         **Rate limit:** 30 a minute, shared with Estimate a one-token shipment.
 
-        Carrier rates to ship 1-25 tokens held by one wallet in one box. Charges nothing and stores nothing. `amount` is the carrier rate; `total` is what the holder pays (the rate plus any cover premium): pass it as `max_cost` when you create the shipment. A refusal about particular tokens lists them in `token_ids`.
+        Carrier rates to ship 1-25 tokens held by one wallet in one box. Charges nothing and stores nothing. `amount` is the carrier rate; `processing_fee` is the card processing fee, $5.99 for each item shipped; `total` is what the holder pays (the rate, any cover premium and the processing fee): pass it as `max_cost` when you create the shipment. A refusal about particular tokens lists them in `token_ids`.
       requestBody:
         required: true
         content:
@@ -1289,7 +1289,7 @@ paths:
               schema: { $ref: '#/components/schemas/ShippingRates' }
               example:
                 rates:
-                  - { carrier: USPS, service: Priority Mail, token: usps_priority, amount: 9.85, estimated_days: 3, total: 9.85 }
+                  - { carrier: USPS, service: Priority Mail, token: usps_priority, amount: 9.85, estimated_days: 3, processing_fee: 11.98, total: 21.83 }
         '400': { $ref: '#/components/responses/ShipmentEstimateBadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/NotHolderForbidden' }
@@ -1320,7 +1320,7 @@ paths:
               holder: 0x8f3c...e21a
               address: { name: Alice Tester, address1: 1 Market St, city: San Francisco, state: CA, zip: '94105', country: US, phone: '4155550100' }
               rate: { carrier: USPS, token: usps_priority }
-              max_cost: 9.85
+              max_cost: 21.83
               cover_amount: null
       responses:
         '201':
@@ -1332,7 +1332,7 @@ paths:
                 shipment:
                   shipment_id: 7e2a91c4-5b0d-4f3e-8a6c-1d9b0e2f4a73
                   status: awaiting_payment
-                  shipping_cost: 9.85
+                  shipping_cost: 21.83
                   holder: 0x8f3c...e21a
                   expires_at: '2026-11-17T18:40:00.000Z'
                   paid_at: null
@@ -1345,7 +1345,7 @@ paths:
                   intent_id: pi_01JE...
                   client_secret: pi_01JE..._secret_...
                   publishable_key: pk_live_...
-                  amount: 9.85
+                  amount: 21.83
                   deposit_addresses:
                     - { chain: 'evm:8453', address: 0x5a4d...0002 }
                     - { chain: 'solana:mainnet', address: 7kPq...Rt4w }
@@ -1398,7 +1398,7 @@ paths:
                 shipments:
                   - quote_id: 0xc41d...77e2
                     status: ready
-                    shipping_cost: 9.85
+                    shipping_cost: 15.84
                     holder: 0x8f3c...e21a
                     expires_at: '2026-11-17T18:41:02.000Z'
                     paid_at: '2026-11-16T18:41:02.000Z'
@@ -1452,7 +1452,7 @@ paths:
               schema: { $ref: '#/components/schemas/ShippingRates' }
               example:
                 rates:
-                  - { carrier: USPS, service: Priority Mail, token: usps_priority, amount: 9.85, estimated_days: 3, total: 9.85 }
+                  - { carrier: USPS, service: Priority Mail, token: usps_priority, amount: 9.85, estimated_days: 3, processing_fee: 5.99, total: 15.84 }
         '400': { $ref: '#/components/responses/ShipmentEstimateBadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/NotHolderForbidden' }
@@ -1481,7 +1481,7 @@ paths:
               holder: 0x8f3c...e21a
               address: { name: Alice Tester, address1: 1 Market St, city: San Francisco, state: CA, zip: '94105', country: US, phone: '4155550100' }
               rate: { carrier: USPS, token: usps_priority }
-              max_cost: 9.85
+              max_cost: 15.84
               payment_method: checkout
       responses:
         '201':
@@ -1493,7 +1493,7 @@ paths:
                 quote:
                   quote_id: 0xa93f...0c2d
                   status: awaiting_payment
-                  shipping_cost: 9.85
+                  shipping_cost: 15.84
                   holder: 0x8f3c...e21a
                   expires_at: '2026-11-17T18:40:00.000Z'
                   paid_at: null
@@ -1505,7 +1505,7 @@ paths:
                   intent_id: pi_01JE...
                   client_secret: pi_01JE..._secret_...
                   publishable_key: pk_live_...
-                  amount: 9.85
+                  amount: 15.84
                   deposit_addresses:
                     - { chain: 'evm:8453', address: 0x5a4d...0002 }
                     - { chain: 'solana:mainnet', address: 7kPq...Rt4w }
@@ -1548,7 +1548,7 @@ paths:
                 shipment:
                   shipment_id: 7e2a91c4-5b0d-4f3e-8a6c-1d9b0e2f4a73
                   status: redeemed
-                  shipping_cost: 9.85
+                  shipping_cost: 21.83
                   holder: 0x8f3c...e21a
                   expires_at: '2026-11-17T18:41:02.000Z'
                   paid_at: '2026-11-16T18:41:02.000Z'
@@ -1604,7 +1604,7 @@ paths:
                 shipment:
                   shipment_id: 7e2a91c4-5b0d-4f3e-8a6c-1d9b0e2f4a73
                   status: ready
-                  shipping_cost: 9.85
+                  shipping_cost: 21.83
                   holder: 0x8f3c...e21a
                   expires_at: '2026-11-19T09:12:40.000Z'
                   paid_at: '2026-11-16T18:41:02.000Z'
@@ -1863,7 +1863,7 @@ paths:
       description: |-
         **non-crypto programs only.** **Rate limit:** 30 a minute, shared with Estimate a shipment and Estimate a one-token shipment.
 
-        Live carrier rates to ship 1-10 of a customer's vault cards in one box to an address. Charges nothing and stores nothing: the address only goes to the carrier for the quote. Pass a rate's `carrier` and `token` to Create a customer shipment, with `max_cost` set to that rate's `total` if you sent `cover_amount` (the postage plus the cover's premium), else its `amount`. [Non-crypto model](/partner-api/v2/settlement).
+        Live carrier rates to ship 1-10 of a customer's vault cards in one box to an address. Charges nothing and stores nothing: the address only goes to the carrier for the quote. Pass a rate's `carrier` and `token` to Create a customer shipment, with `max_cost` set to that rate's `total`: the postage, any cover premium and the card processing fee, $5.99 for each item shipped. [Non-crypto model](/partner-api/v2/settlement).
       parameters:
         - $ref: '#/components/parameters/Customer'
       requestBody:
@@ -1889,7 +1889,7 @@ paths:
                     order_value: 31
                     max_cover: null
                     rates:
-                      - { carrier: USPS, service: Ground Advantage, token: r_9f3c, amount: 7.5, estimated_days: 3 }
+                      - { carrier: USPS, service: Ground Advantage, token: r_9f3c, amount: 7.5, estimated_days: 3, processing_fee: 5.99, total: 13.49 }
                 insured:
                   summary: With cover_amount
                   value:
@@ -1899,7 +1899,7 @@ paths:
                     max_cover: 420
                     cover_amount: 400
                     rates:
-                      - { carrier: USPS, service: Priority Mail, token: r_1a7d, amount: 9.85, estimated_days: 2, cover_available: true, insurance_premium: 4.2, total: 14.05 }
+                      - { carrier: USPS, service: Priority Mail, token: r_1a7d, amount: 9.85, estimated_days: 2, cover_available: true, insurance_premium: 4.2, processing_fee: 5.99, total: 20.04 }
         '400': { $ref: '#/components/responses/CustomerShipmentBadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/CustomerShipmentForbidden' }
@@ -1928,7 +1928,7 @@ paths:
       description: |-
         **non-crypto programs only.** **Rate limit:** 30 a minute, shared with Create an order and Sell back a customer's card.
 
-        Ships 1-10 of a customer's vault cards in one box at a rate from Estimate a customer shipment. We re-quote the rate; the postage (and any cover's premium) goes on your statement, and nothing is paid or signed. Past your credit limit it is refused with `402 CREDIT_LIMIT`. A shipment that doesn't go through is taken off your statement.
+        Ships 1-10 of a customer's vault cards in one box at a rate from Estimate a customer shipment. We re-quote the rate; the shipment's total (the postage, any cover's premium and the $5.99-per-card processing fee) goes on your statement, and nothing is paid or signed. Past your credit limit it is refused with `402 CREDIT_LIMIT`. A shipment that doesn't go through is taken off your statement.
 
         The response is the shipment (`processing`), with its `id`. It then moves to `shipped` (with `carrier` and `tracking_number`) and `delivered`: follow it with List a customer's shipments or the `nft_shipment.updated` webhook. A replay with the same `Idempotency-Key` answers `200` with the shipment as it stands now and `idempotent_replay: true`, and never charges twice. Each key may create at most 50 shipments a UTC day. [Non-crypto model](/partner-api/v2/settlement).
       parameters:
@@ -1943,10 +1943,10 @@ paths:
               card_ids: [838a5e7f-dc62-4618-ad4a-cf015de20536]
               address: { name: Alice Tester, address1: 1 Market St, city: San Francisco, state: CA, zip: '94105', country: US, phone: '4155550100' }
               rate: { carrier: USPS, token: r_9f3c }
-              max_cost: 7.5
+              max_cost: 13.49
       responses:
         '201':
-          description: Created. The postage is on your statement.
+          description: Created. The shipment's total is on your statement.
           content:
             application/json:
               schema: { $ref: '#/components/schemas/CustomerShipment' }
@@ -1957,7 +1957,7 @@ paths:
                 carrier: USPS
                 service: Ground Advantage
                 service_token: r_9f3c
-                cost: 7.5
+                cost: 13.49
                 cover_amount: null
                 insurance_cost: 0
                 destination_country: US
@@ -1991,11 +1991,11 @@ paths:
               example: { error: 'max_cost (the most you will pay for this shipment, in dollars, with any cover) is required', code: BAD_MAX_COST }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '402':
-          description: '`CREDIT_LIMIT`: the postage would take what you owe past your credit limit. The body has `owed`, `credit_limit` and `shipment_total`. Nothing is created or charged.'
+          description: '`CREDIT_LIMIT`: the shipment''s total would take what you owe past your credit limit. The body has `owed`, `credit_limit` and `shipment_total`. Nothing is created or charged.'
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
-              example: { error: This shipment would take your statement past its credit limit., code: CREDIT_LIMIT, owed: 9995, credit_limit: 10000, shipment_total: 7.5 }
+              example: { error: This shipment would take your statement past its credit limit., code: CREDIT_LIMIT, owed: 9995, credit_limit: 10000, shipment_total: 13.49 }
         '403': { $ref: '#/components/responses/CustomerShipmentForbidden' }
         '404': { $ref: '#/components/responses/CustomerNotFound' }
         '409':
@@ -2004,13 +2004,13 @@ paths:
             - `CARDS_NOT_IN_VAULT`, `CARDS_NOT_SHIPPABLE`: as on the estimate. `CARDS_NOT_SHIPPABLE` is also the answer when a card left the vault while the shipment was being created.
             - `RATE_UNAVAILABLE`: the carrier no longer offers that rate; estimate again.
             - `COVER_UNAVAILABLE`: the chosen service has no cover option; choose another rate or leave `cover_amount` out.
-            - `PRICE_CHANGED`: the rate (with any cover) now costs more than `max_cost`. The body has the current `amount` and your `max_cost` (and, with cover, `shipping_cost` and `insurance_premium`).
+            - `PRICE_CHANGED`: the rate, any cover and the processing fee now cost more than `max_cost`. The body has the current `amount`, your `max_cost`, and its parts: `shipping_cost`, `processing_fee` and, with cover, `insurance_premium`.
             - `IDEMPOTENCY_IN_PROGRESS`: a shipment with this key is still being created (`shipment_id`, `started_at`; `needs_review` when it is with our team). Wait, then retry with the same key.
             - `IDEMPOTENCY_RETRY`: an earlier attempt with this key just failed and charged nothing. Retry with the same key.
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
-              example: { error: The rate is now above your max_cost., code: PRICE_CHANGED, amount: 7.95, max_cost: 7.5 }
+              example: { error: The rate and the processing fee are now above your max_cost., code: PRICE_CHANGED, amount: 13.49, max_cost: 7.5, shipping_cost: 7.5, processing_fee: 5.99 }
         '422':
           description: '`IDEMPOTENCY_KEY_REUSED`: the key was already used in your program for a different shipment, including one for another customer.'
           content:
@@ -2043,7 +2043,7 @@ paths:
               example: { error: Could not confirm the carrier rate. Please try again. }
         '503':
           description: |-
-            - `SHIPMENT_NOT_CREATED`: the shipment didn't go through and its postage is being taken off your statement (`needs_review`).
+            - `SHIPMENT_NOT_CREATED`: the shipment didn't go through and its charge is being taken off your statement (`needs_review`).
             - No `code`: the shipment didn't go through and nothing was charged, or we couldn't run a check; retry with the same `Idempotency-Key`. Or `AUTH_UNAVAILABLE`.
           content:
             application/json:
@@ -2082,7 +2082,7 @@ paths:
                     carrier: USPS
                     service: Ground Advantage
                     service_token: r_9f3c
-                    cost: 7.5
+                    cost: 13.49
                     cover_amount: null
                     insurance_cost: 0
                     destination_country: US
@@ -2334,9 +2334,9 @@ paths:
                   totals:
                     order: { amount: 250, entries: 10 }
                     sellback: { amount: -31, entries: 1 }
-                    shipping: { amount: 17.65, entries: 2 }
+                    shipping: { amount: 29.63, entries: 2 }
                 entries:
-                  - { id: 4f6a2b1c-3d5e-4f70-8a9b-0c1d2e3f4a5b, kind: shipping, amount: 7.5, created_at: '2026-11-24T18:20:02.301Z', customer: user-1842, order_id: null, shipment_id: 80ba23e1-58ae-45d1-ba15-f88fdea1fb52 }
+                  - { id: 4f6a2b1c-3d5e-4f70-8a9b-0c1d2e3f4a5b, kind: shipping, amount: 13.49, created_at: '2026-11-24T18:20:02.301Z', customer: user-1842, order_id: null, shipment_id: 80ba23e1-58ae-45d1-ba15-f88fdea1fb52 }
                   - { id: 2e8c4d6f-1a3b-4c5d-9e7f-8a9b0c1d2e3f, kind: sellback, amount: -31, created_at: '2026-11-24T18:11:40.902Z', customer: user-1842, order_id: null, card_id: 838a5e7f-dc62-4618-ad4a-cf015de20536, sellback_id: 5b1e2c3d-4f5a-4b6c-8d7e-9f0a1b2c3d4e }
                   - { id: 7a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d, kind: order, amount: 25, created_at: '2026-11-24T18:02:10.884Z', customer: user-1842, order_id: 9c4e1a7b-2d3f-4e5a-8b6c-0d1e2f3a4b5c }
                 next_cursor: null
@@ -2854,7 +2854,7 @@ webhooks:
                   quote_id: 0xa93f...0c2d
                   shipment_id: 0xa93f...0c2d
                   status: redeemed
-                  shipping_cost: 9.85
+                  shipping_cost: 15.84
                   holder: 0x8f3c...e21a
                   expires_at: '2026-11-17T18:41:02.000Z'
                   paid_at: '2026-11-16T18:41:02.000Z'
@@ -3180,11 +3180,11 @@ components:
         - `SIGNATURE_PAYMENT_UNAVAILABLE`: `payment_method: "signature"` sent, but one-tap shipping isn't set up for this token's contract; send `checkout` (Create a one-token shipment only).
         - `RATE_UNAVAILABLE`: the carrier no longer offers that rate; estimate again.
         - `COVER_UNAVAILABLE`: the chosen service has no cover option; choose another rate or leave `cover_amount` out.
-        - `PRICE_CHANGED`: the shipping cost is now above `max_cost`; the body has the current `amount`.
+        - `PRICE_CHANGED`: the shipping cost is now above `max_cost`; the body has the current `amount` and its `processing_fee`.
       content:
         application/json:
           schema: { $ref: '#/components/schemas/Error' }
-          example: { error: The shipping cost is now above max_cost., code: PRICE_CHANGED, amount: 10.4 }
+          example: { error: The shipping cost is now above max_cost., code: PRICE_CHANGED, amount: 16.39, processing_fee: 5.99 }
     ShipmentKeyReused:
       description: '`IDEMPOTENCY_KEY_REUSED`: the key was already used for a different shipment.'
       content:
@@ -3340,7 +3340,7 @@ components:
         owed: { type: number, description: 'On `CREDIT_LIMIT`, what you owe now.' }
         credit_limit: { type: number, description: 'On `CREDIT_LIMIT`, your credit limit.' }
         order_total: { type: number, description: 'On `CREDIT_LIMIT`, `CUSTOMER_DAILY_LIMIT` and `DAILY_LIMIT` from Create an order, the order''s total.' }
-        shipment_total: { type: number, description: 'On `CREDIT_LIMIT` from Create a customer shipment, the postage (with any cover).' }
+        shipment_total: { type: number, description: 'On `CREDIT_LIMIT` from Create a customer shipment, the shipment''s total (postage, any cover and the processing fee).' }
         spent_today: { type: number, description: 'On `CUSTOMER_DAILY_LIMIT` and `DAILY_LIMIT`, what was spent this UTC day.' }
         limit: { type: number, description: 'On `CUSTOMER_DAILY_LIMIT` and `DAILY_LIMIT`, the daily limit in dollars; on `DAILY_SHIPMENT_LIMIT_REACHED`, the shipments allowed a day; on `TOO_MANY_UNPAID_ORDERS`, the unpaid packs allowed.' }
         resets_at: { type: string, format: date-time, description: 'On `DAILY_SHIPMENT_LIMIT_REACHED`, the next UTC midnight.' }
@@ -3371,7 +3371,8 @@ components:
         payout_amount: { type: number, description: 'On `PRICE_CHANGED` from Sell back a customer''s card, the current offer.' }
         payout_rate: { type: [number, 'null'], description: 'On `PRICE_CHANGED` from Sell back a customer''s card, the current rate.' }
         max_cost: { type: number, description: 'On `PRICE_CHANGED` from Create a customer shipment, the `max_cost` you sent.' }
-        shipping_cost: { type: number, description: 'On `PRICE_CHANGED` from Create a customer shipment with cover, the postage alone.' }
+        shipping_cost: { type: number, description: 'On `PRICE_CHANGED` from Create a customer shipment, the postage alone.' }
+        processing_fee: { type: number, description: 'On `PRICE_CHANGED` from a shipment, the card processing fee: $5.99 for each item.' }
         insurance_premium: { type: number, description: 'On `PRICE_CHANGED` from Create a customer shipment with cover, the cover''s premium.' }
         shipment_id: { type: string, description: 'On `SHIPMENT_OUTCOME_UNKNOWN` and `IDEMPOTENCY_IN_PROGRESS`, the shipment.' }
         started_at: { type: string, format: date-time, description: 'On `IDEMPOTENCY_IN_PROGRESS`, when that shipment started.' }
@@ -4198,14 +4199,15 @@ components:
         - $ref: '#/components/schemas/TokenShipmentEstimateRequest'
     ShippingRate:
       type: object
-      required: [carrier, service, token, amount, estimated_days, total]
+      required: [carrier, service, token, amount, estimated_days, processing_fee, total]
       properties:
         carrier: { type: string }
         service: { type: string }
         token: { type: string, description: 'Pass it back as `rate.token`.' }
-        amount: { type: number, description: 'The carrier rate.' }
+        amount: { type: number, description: 'The carrier rate (the postage).' }
         estimated_days: { type: [integer, 'null'] }
-        total: { type: number, description: 'What the holder pays (the rate plus any cover premium). Pass it as `max_cost`.' }
+        processing_fee: { type: number, description: 'The card processing fee: $5.99 for each token in the shipment.' }
+        total: { type: number, description: 'What the holder pays: the rate, any cover premium and the processing fee. Pass it as `max_cost`.' }
     ShippingRates:
       type: object
       required: [rates]
@@ -4236,7 +4238,7 @@ components:
             payment_method:
               type: string
               enum: [signature, checkout]
-              description: '`signature`: one tap, the holder signs once to pay the postage and burn together (the default where the program supports it; `409 SIGNATURE_PAYMENT_UNAVAILABLE` otherwise). `checkout`: pay first through the returned payment, then burn.'
+              description: '`signature`: one tap, the holder signs once to pay the shipping and burn together (the default where the program supports it; `409 SIGNATURE_PAYMENT_UNAVAILABLE` otherwise). `checkout`: pay first through the returned payment, then burn.'
     CreateShipmentRequest:
       allOf:
         - type: object
@@ -4584,16 +4586,17 @@ components:
         cover_amount: { $ref: '#/components/schemas/CoverAmount' }
     CustomerShippingRate:
       type: object
-      required: [carrier, service, token, amount, estimated_days]
+      required: [carrier, service, token, amount, estimated_days, processing_fee, total]
       properties:
         carrier: { type: string }
         service: { type: string }
         token: { type: string, description: 'Pass it back as `rate.token`.' }
-        amount: { type: number, description: 'The postage. Pass it as `max_cost` when you sent no `cover_amount`.' }
+        amount: { type: number, description: 'The postage.' }
         estimated_days: { type: [integer, 'null'] }
         cover_available: { type: boolean, description: 'Only with `cover_amount`: whether this service offers the cover.' }
         insurance_premium: { type: [number, 'null'], description: 'Only with `cover_amount`: the cover''s premium on this rate.' }
-        total: { type: [number, 'null'], description: 'Only with `cover_amount`: the postage plus the premium, or null when the cover isn''t available. Pass it as `max_cost`.' }
+        processing_fee: { type: number, description: 'The card processing fee: $5.99 for each card in the shipment.' }
+        total: { type: [number, 'null'], description: 'What the shipment costs, and what goes on your statement: the postage, any cover premium and the processing fee. Null only when you sent `cover_amount` and this service has no cover. Pass it as `max_cost`.' }
     CustomerShippingRates:
       type: object
       required: [destination_country, package_type, order_value, max_cover, rates]
@@ -4619,7 +4622,7 @@ components:
           properties:
             carrier: { type: string, maxLength: 100 }
             token: { type: string, maxLength: 100 }
-        max_cost: { type: number, exclusiveMinimum: 0, maximum: 10000, description: 'The most the shipping may cost, in dollars: the estimate rate''s `total` when you sent `cover_amount`, else its `amount`. If the re-quote is higher, nothing is created (`PRICE_CHANGED`).' }
+        max_cost: { type: number, exclusiveMinimum: 0, maximum: 10000, description: 'The most the shipping may cost, in dollars: the estimate rate''s `total` (the postage, any cover premium and the processing fee). If the re-quote is higher, nothing is created (`PRICE_CHANGED`).' }
         cover_amount: { $ref: '#/components/schemas/CoverAmount' }
     CustomerShipment:
       type: object
