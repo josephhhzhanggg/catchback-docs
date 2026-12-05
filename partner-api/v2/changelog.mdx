@@ -5,18 +5,18 @@ description: "What changed in Partner API v2, newest first."
 
 Changes to `v2` are additive: a response can gain fields, an enum can gain values, and a new endpoint can appear, so build your parser to ignore what it doesn't know. Dates are US Pacific time.
 
-<Update label="December 5, 2026" description="Customer rewards">
+<Update label="December 5, 2026" description="50/50 on agreed pricing terms">
+  - A program with its own agreed pricing terms can now be offered `fifty_fifty`, when those terms include 50/50. It then sells back on those terms like every other choice: the pool's `fresh_buyback_rate` shows the rate.
+  - Where your terms don't include 50/50, nothing changes: the pack's `odds` leave it out, and naming it is `400 BAD_ODDS`.
+</Update>
+
+<Update label="December 4, 2026" description="Customer rewards">
   - New for the Non-crypto model: [customer rewards](/partner-api/v2/rewards). When CatchBack turns rewards on for your program, your customers earn 1 XP per $1 of the packs they open, climb the VIP tiers (Bronze to Obsidian), and earn tier and milestone reward packs. A reward pack costs nothing until you open it; opening one is charged to your statement at your price for that pack, with no revenue share. Ask your contact to turn it on.
   - New endpoints: [`GET /customers/{customer}/rewards`](/partner-api/v2/endpoints/get-customer-rewards), [`GET /customers/{customer}/reward-packs`](/partner-api/v2/endpoints/list-customer-reward-packs), [`POST /customers/{customer}/reward-packs/{pack_id}/open`](/partner-api/v2/endpoints/open-customer-reward-pack) and [`POST /customers/{customer}/tier`](/partner-api/v2/endpoints/set-customer-tier). MCP tools: `get_customer_rewards`, `list_customer_reward_packs`, `open_customer_reward_pack` and `set_customer_tier`.
   - New webhook event `reward.granted`, sent when a customer earns a reward pack. The `WebhookEnvelope` `type` enum gains it.
   - An order that opened a reward pack has `reward_pack_id` and an `order_id` of `reward_…`. The statement gains the entry kind `reward_order`, with `pack_type`.
   - New error codes: `REWARDS_NOT_ENABLED`, `REWARD_PACK_NOT_FOUND`, `REWARD_PACK_ALREADY_OPENED`, `REWARD_PACK_UNAVAILABLE` (with `retryable: true`) and `BAD_TIER`. `Error` gains `retryable`.
   - All of this is additive. With rewards off, nothing changes for your program.
-</Update>
-
-<Update label="December 5, 2026" description="50/50 on agreed pricing terms">
-  - A program with its own agreed pricing terms can now be offered `fifty_fifty`, when those terms include 50/50. It then sells back on those terms like every other choice: the pool's `fresh_buyback_rate` shows the rate.
-  - Where your terms don't include 50/50, nothing changes: the pack's `odds` leave it out, and naming it is `400 BAD_ODDS`.
 </Update>
 
 <Update label="December 4, 2026" description="Card processing fee on shipments">
