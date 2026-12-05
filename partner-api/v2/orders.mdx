@@ -41,7 +41,7 @@ accepted ──pack opened──▶ in_vault
 | `in_vault` | The pack opened: `pull` is set and the item is in the customer's vault ([`GET /customers/{customer}/vault`](/partner-api/v2/settlement)) | **yes** |
 | `refunded` | The pack couldn't open (for example it sold out in between). The order is taken back off your statement as an `order_refund` entry; `failure_reason` says why | **yes** |
 
-These orders also carry `custody: "vault"` and `customer`, and never a `token`, `recipient` or payment. An order refused at the door (`CREDIT_LIMIT`, `CUSTOMER_DAILY_LIMIT`, `DAILY_LIMIT`, `CUSTOMER_BLOCKED`) creates nothing and charges nothing.
+These orders also carry `custody: "vault"` and `customer`, and never a `token`, `recipient` or payment. An order that opened a customer's [reward pack](/partner-api/v2/rewards) also carries `reward_pack_id`, and its `order_id` is `reward_…`. An order refused at the door (`CREDIT_LIMIT`, `CUSTOMER_DAILY_LIMIT`, `DAILY_LIMIT`, `CUSTOMER_BLOCKED`) creates nothing and charges nothing.
 
 ## The pull and the token
 

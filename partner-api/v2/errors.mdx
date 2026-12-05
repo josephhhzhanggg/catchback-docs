@@ -61,7 +61,7 @@ The errors every endpoint can return before it does anything else (`401`, `403`,
 | `VERIFY_UNAVAILABLE` | `503` | verification | The proof couldn't be loaded right now; retry shortly |
 | `BAD_CURSOR` | `400` | lists | `cursor` isn't a `next_cursor` from a previous page |
 | `BAD_LIMIT` | `400` | lists | `limit` isn't 1-100 |
-| `BAD_STATUS` | `400` | order and shipment lists | `status` isn't one the list filters on; the message lists them |
+| `BAD_STATUS` | `400` | order, shipment and reward pack lists | `status` isn't one the list filters on; the message lists them |
 | `BAD_ADDRESS` | `400` | lists, wallet tokens, shipments, estimates | A wallet (`wallet`, or the path's address) is not an address on your mint chain; on a shipment or estimate, the shipping address is invalid (for example a control or invisible character, or an unknown US state) and `fields` maps each bad field to a message |
 | `BAD_PARTNER_USER_REF` | `400` | orders, order list | `partner_user_ref` (or `customer` on the order list) isn't 1-128 characters of `A-Z a-z 0-9 _ . : -` |
 | `UNKNOWN_TOKEN` | `404` | token GET, quote, shipments, estimates, burn | No such token on your program's contract; on the multi-token endpoints `token_ids` lists the unknown ones |
@@ -100,10 +100,10 @@ The errors every endpoint can return before it does anything else (`401`, `403`,
 | `WALLET_FIELDS_NOT_ACCEPTED` | `400` | orders, customer shipments and estimates | Non-crypto model: a wallet field (`recipient`, `refund_address`, `partner_user_ref`, `holder`, `payout_chain` or `payout_address`) was sent; `fields` lists them. Send `customer` only |
 | `BAD_CUSTOMER` | `400` | orders, customer tools | `customer` missing, only dots, or not 1-128 characters of `A-Z a-z 0-9 _ . : -` |
 | `CUSTOMER_NOT_FOUND` | `404` | customer tools | No customer with that id has bought from your program |
-| `CUSTOMER_BLOCKED` | `403` | orders, customer shipments | We can't sell to, or ship for, this customer. Don't retry |
+| `CUSTOMER_BLOCKED` | `403` | orders, customer shipments, reward pack open | We can't sell to, or ship for, this customer. Don't retry. On a reward pack, the pack stays unopened |
 | `CUSTOMER_UNAVAILABLE` | `403` | customer shipments | This customer's account is unavailable |
-| `CUSTOMER_CHECK_UNAVAILABLE` | `503` | orders | Non-crypto model: we couldn't check the customer just now. Nothing is charged; retry shortly with the same `Idempotency-Key` |
-| `CREDIT_LIMIT` | `402` | orders, customer shipments | It would take what you owe past your credit limit; the body has `owed` and `credit_limit`, plus `order_total` on orders and `shipment_total` on shipments. Nothing is charged |
+| `CUSTOMER_CHECK_UNAVAILABLE` | `503` | orders, reward pack open | Non-crypto model: we couldn't check the customer just now. Nothing is charged; retry shortly (on an order, with the same `Idempotency-Key`) |
+| `CREDIT_LIMIT` | `402` | orders, customer shipments, reward pack open | It would take what you owe past your credit limit; the body has `owed` and `credit_limit`, plus `order_total` on orders and reward pack opens and `shipment_total` on shipments. Nothing is charged |
 | `CUSTOMER_DAILY_LIMIT` | `429` | orders | This customer hit their daily limit (UTC day); the body has `spent_today`, `limit`, `order_total` and `retry_after_seconds` |
 | `DAILY_LIMIT` | `429` | orders | Your program hit its daily limit; same fields |
 | `BAD_CARD` | `400` | customer card, customer sell-back | `card_id` isn't 1-128 characters of `A-Z a-z 0-9 _ . : -`. A well-formed id that isn't in this customer's vault is `404 CARD_NOT_IN_VAULT` |
@@ -123,6 +123,11 @@ The errors every endpoint can return before it does anything else (`401`, `403`,
 | `IDEMPOTENCY_IN_PROGRESS` | `409` | customer shipments | A shipment with this `Idempotency-Key` is still being created; retry it shortly |
 | `IDEMPOTENCY_RETRY` | `409` | customer shipments | A shipment with this `Idempotency-Key` just failed; retry with the same key |
 | `BAD_PERIOD` | `400` | settlement | `period` isn't a `YYYY-MM` month |
+| `REWARDS_NOT_ENABLED` | `403` | customer rewards, reward packs, tier | Non-crypto model: [customer rewards](/partner-api/v2/rewards) aren't turned on for your program. Ask your CatchBack contact |
+| `REWARD_PACK_NOT_FOUND` | `404` | reward pack open | No reward pack with that id for this customer |
+| `REWARD_PACK_ALREADY_OPENED` | `409` | reward pack open | The pack was already opened |
+| `REWARD_PACK_UNAVAILABLE` | `503` | reward pack open | The pack can't open right now (restocking); the body has `retryable: true`. Nothing is charged and the pack stays unopened: retry later |
+| `BAD_TIER` | `400` | tier | `tier` isn't one of `bronze`, `silver`, `gold`, `emerald`, `diamond`, `sapphire`, `ruby`, `obsidian` |
 | `SHIPMENT_OUTCOME_UNKNOWN` | `500` | customer shipments | We couldn't confirm it went through; it's with our team. Retrying with the same `Idempotency-Key` is safe and never charges twice |
 | `SHIPMENT_NOT_CREATED` | `503` | customer shipments | It didn't go through, and its charge is being taken off your statement; retry |
 | `UNKNOWN_SHIPMENT` | `404` | shipment GET, renew, sandbox shipments | No such shipment in your program |

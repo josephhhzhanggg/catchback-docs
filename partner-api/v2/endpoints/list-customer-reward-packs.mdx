@@ -1,0 +1,83 @@
+---
+title: "List a customer's reward packs"
+api: "GET /api/partner/v2/customers/{customer}/reward-packs"
+description: "Non-crypto model with rewards on: the tier and milestone packs a customer has earned, newest first."
+---
+
+Scope: `nft:orders`
+
+For [Non-crypto model](/partner-api/v2/settlement) programs with [customer rewards](/partner-api/v2/rewards) turned on; a Crypto Wallet program gets `400 NOT_PARTNER_SETTLED`, and a program with rewards off gets `403 REWARDS_NOT_ENABLED`.
+
+The reward packs the customer has earned, newest first: unopened by default. Open one with [Open a customer's reward pack](/partner-api/v2/endpoints/open-customer-reward-pack). A customer you have never sold to has none, not a `404`.
+
+<ParamField path="customer" type="string" required>
+  Your own id for the customer.
+</ParamField>
+<ParamField query="status" type="string" default="unopened">
+  `unopened`, `opened` or `all`.
+</ParamField>
+<ParamField query="limit" type="integer" default="25">
+  Packs per page, 1-100.
+</ParamField>
+<ParamField query="cursor" type="string">
+  The `next_cursor` of the previous page. Opaque: pass it back unchanged. Omit for the first page.
+</ParamField>
+
+## Response
+
+<ResponseField name="customer" type="string">The id you asked for.</ResponseField>
+<ResponseField name="packs" type="object[]">
+  Newest first.
+  <Expandable title="pack">
+    <ResponseField name="pack_id" type="string">The reward pack. Pass it to [open it](/partner-api/v2/endpoints/open-customer-reward-pack).</ResponseField>
+    <ResponseField name="pack_type" type="string">The pack it opens as, such as `gold`, or `singles_10` for the Collector Pack.</ResponseField>
+    <ResponseField name="pack_name" type="string">Its display name.</ResponseField>
+    <ResponseField name="reason" type="string">`tier` (the one-time pack for reaching a tier) or `milestone` (a pack on the way to the next tier).</ResponseField>
+    <ResponseField name="tier" type="string | null">The tier it was earned at, as a tier id (`bronze` … `obsidian`).</ResponseField>
+    <ResponseField name="status" type="string">`unopened` or `opened`.</ResponseField>
+    <ResponseField name="order_id" type="string | null">Once opened through the API, the `order_id` of the order that opened it. Otherwise null.</ResponseField>
+    <ResponseField name="granted_at" type="string">When the customer earned it.</ResponseField>
+    <ResponseField name="opened_at" type="string | null">When it was opened.</ResponseField>
+  </Expandable>
+</ResponseField>
+<ResponseField name="next_cursor" type="string | null">Pass it back unchanged as `cursor` for the next page. Null on the last page.</ResponseField>
+
+## Errors
+
+| Status | Code | When |
+|---|---|---|
+| `400` | `NOT_PARTNER_SETTLED` | Your program pays through customer wallets |
+| `400` | `BAD_CUSTOMER` | `customer` isn't 1-128 characters of `A-Z a-z 0-9 _ . : -`, or is only dots |
+| `400` | `BAD_STATUS` | `status` isn't `unopened`, `opened` or `all` |
+| `400` | `BAD_LIMIT` | `limit` isn't 1-100 |
+| `400` | `BAD_CURSOR` | `cursor` isn't a `next_cursor` from a previous page |
+| `403` | `REWARDS_NOT_ENABLED` | Rewards aren't turned on for your program |
+
+<RequestExample>
+```bash cURL
+curl "https://sandbox.catchbackcards.com/api/partner/v2/customers/user-1842/reward-packs?status=unopened" \
+  -H "Authorization: Bearer $CATCHBACK_KEY"
+```
+</RequestExample>
+
+<ResponseExample>
+```json 200
+{
+  "customer": "user-1842",
+  "packs": [
+    {
+      "pack_id": "4f0c2a8e-1b9d-4e57-9a63-0c1d2e3f4a5b",
+      "pack_type": "gold",
+      "pack_name": "Gold",
+      "reason": "tier",
+      "tier": "gold",
+      "status": "unopened",
+      "order_id": null,
+      "granted_at": "2026-12-03T18:02:11.000Z",
+      "opened_at": null
+    }
+  ],
+  "next_cursor": null
+}
+```
+</ResponseExample>
