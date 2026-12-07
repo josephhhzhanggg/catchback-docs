@@ -20,7 +20,7 @@ This response never includes the `payment` object: replay the create POST to get
   <Expandable title="shipment">
     <ResponseField name="shipment_id" type="string">Multi-token shipments only.</ResponseField>
     <ResponseField name="status" type="string">`awaiting_payment`, `ready`, `expired`, `redeemed` or `partially_redeemed` (multi-token only).</ResponseField>
-    <ResponseField name="shipping_cost" type="number" />
+    <ResponseField name="shipping_cost" type="number">What the holder pays: the postage, the card processing fee ($5.99 for each token) and any cover premium.</ResponseField>
     <ResponseField name="holder" type="string">Every burn must come from this wallet.</ResponseField>
     <ResponseField name="expires_at" type="string">The end of the burn window: 24 hours from payment, shared by every token. A one-tap shipment: the end of its 30 minutes to sign.</ResponseField>
     <ResponseField name="paid_at" type="string | null" />
@@ -60,7 +60,7 @@ curl https://sandbox.catchbackcards.com/api/partner/v2/shipments/7e2a91c4-5b0d-4
   "shipment": {
     "shipment_id": "7e2a91c4-5b0d-4f3e-8a6c-1d9b0e2f4a73",
     "status": "redeemed",
-    "shipping_cost": 9.85,
+    "shipping_cost": 21.83,
     "holder": "0x8f3c...e21a",
     "expires_at": "2026-11-17T18:41:02.000Z",
     "paid_at": "2026-11-16T18:41:02.000Z",
@@ -89,7 +89,7 @@ curl https://sandbox.catchbackcards.com/api/partner/v2/shipments/7e2a91c4-5b0d-4
   "shipment": {
     "shipment_id": "7e2a91c4-5b0d-4f3e-8a6c-1d9b0e2f4a73",
     "status": "ready",
-    "shipping_cost": 9.85,
+    "shipping_cost": 21.83,
     "holder": "0x8f3c...e21a",
     "expires_at": "2026-11-17T18:41:02.000Z",
     "paid_at": "2026-11-16T18:41:02.000Z",

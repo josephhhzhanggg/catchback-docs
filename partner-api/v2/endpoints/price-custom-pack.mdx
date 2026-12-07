@@ -9,21 +9,21 @@ Scope: `nft:orders` · Rate limit: 30 a minute, shared with the shipment estimat
 The price of a [custom pack](/partner-api/v2/custom-packs) now. It writes nothing and reserves nothing. Card values move, so [Create an order](/partner-api/v2/endpoints/create-order) prices the pack again: send the price you showed as `max_price`.
 
 <ParamField body="cards" type="object[]" required>
-  5 to 10 different cards from [List custom pack cards](/partner-api/v2/endpoints/list-custom-pack-cards), each `{ "card_source", "id", "odds" }`. `odds` is any positive number; the cards' odds are normalized to sum to 1 and made the whole-number weights the draw uses (each card at least 1 in 1,000,000).
+  5 to 10 different cards from [List custom pack cards](/partner-api/v2/endpoints/list-custom-pack-cards), each `{ "card_source", "id", "odds" }`. `odds` is any positive number up to 1,000,000; the cards' odds are normalized to sum to 1 and made the whole-number weights the draw uses (each card at least 1 in 1,000,000).
 </ParamField>
 
 ## Response
 
 <ResponseField name="price" type="number">The price now, in dollars, to the cent: the pack's expected value, with no fee on top. On a program with its own contract terms it follows them.</ResponseField>
 <ResponseField name="cards" type="object[]">Each card with its `name`, `value` and `odds` as the draw uses them. Show these odds.</ResponseField>
-<ResponseField name="fresh_buyback_rate" type="number">The sell-back rate in the fresh window, as a fraction (`1` = 100%). See [Sell-back](/partner-api/v2/sell-back#what-a-sell-back-pays).</ResponseField>
+<ResponseField name="fresh_buyback_rate" type="number">The sell-back rate in the 5-minute fresh window after the pull, as a fraction: `0.9` (90%) on our standard terms, or your program's agreed rate. After the window a custom pull sells back at 80%. See [Custom packs](/partner-api/v2/custom-packs#selling-back).</ResponseField>
 
 ## Errors
 
 | Status | Code | When |
 |---|---|---|
 | `400` | `BAD_JSON` | The body isn't JSON |
-| `400` | `BAD_CUSTOM_PACK` | Not 5-10 cards, a card twice, an unknown `card_source`, a malformed `id`, or `odds` that aren't a positive number. The message names the card |
+| `400` | `BAD_CUSTOM_PACK` | Not 5-10 cards, a card twice, an unknown `card_source`, a malformed `id`, or `odds` that aren't a positive number up to 1,000,000 (the message names the card and the limit). The message names the card |
 | `409` | `CUSTOM_CARDS_UNAVAILABLE` | Some cards can't go in a custom pack now (pulled, sold, or unknown); `unavailable` lists them |
 
 <RequestExample>

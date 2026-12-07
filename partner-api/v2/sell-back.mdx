@@ -21,7 +21,7 @@ The offer is anchored to the **token**, not to whoever holds it:
 
 | Phase | When | Pays |
 |---|---|---|
-| Fresh | The first 5 minutes after the token is confirmed on chain | The fresh rate of the odds bought (100% on packs that offer the odds choice; the pool's `fresh_buyback_rate` gives it) of the value at pull |
+| Fresh | The first 5 minutes after the token is confirmed on chain | The pack's fresh rate of the value at pull: 100% on catalog packs that offer the odds choice (the pool's `fresh_buyback_rate` gives it), and 90% on [custom packs](/partner-api/v2/custom-packs#selling-back) (the price response's `fresh_buyback_rate`) |
 | Locked | Then until 7 days after the pull (`order.pull.pulled_at`) | 80% of the value at pull, whatever the market does |
 | Market | After that | 80% of the item's current market value |
 

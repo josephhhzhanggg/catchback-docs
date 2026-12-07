@@ -5,6 +5,18 @@ description: "What changed in Partner API v2, newest first."
 
 Changes to `v2` are additive: a response can gain fields, an enum can gain values, and a new endpoint can appear, so build your parser to ignore what it doesn't know. Dates are US Pacific time.
 
+<Update label="December 7, 2026" description="Corrections from partner testing">
+  - **Shipping `max_cost`:** send the estimate rate's `total` (the postage, the card processing fee and any cover premium), not its `amount`. The [quickstart](/partner-api/v2/quickstart#non-crypto-model-in-the-sandbox) and the customer shipment pages still said `amount`, which is refused with `409 PRICE_CHANGED`. A customer shipment rate's `total` is always returned; it is `null` only when you asked for cover and the service has none.
+  - **Create a customer shipment** answers with the shipment itself, not wrapped in `{ "shipment": ... }` as the Crypto Wallet create is. [Create a customer shipment](/partner-api/v2/endpoints/create-customer-shipment) now says so up front, and its `cost` includes the processing fee.
+  - **Custom pack sell-back:** the fresh rate is 90% for 5 minutes after the pull on our standard terms (or your agreed rate, in the price response's `fresh_buyback_rate`), then 80%. The 100% fresh rate is only for catalog packs that offer the odds choice. See [Custom packs](/partner-api/v2/custom-packs#selling-back).
+  - **Idempotency for custom packs:** an order's key is compared on `custom.cards` as sent (the same cards, in the same order, with the odds as typed), `max_price` and the customer. A `409 PRICE_CHANGED` creates nothing, so you can retry with the same key and the new `max_price`; the earlier advice to use a new key was unnecessary. See [Idempotency](/partner-api/v2/idempotency#what-counts-as-the-same-request).
+  - **`max_price` is optional,** and an order without it has no price cap: always send it.
+  - **Custom pack odds** may be at most 1,000,000 each; above that, or 0 or below, is `400 BAD_CUSTOM_PACK`, with a message naming the card and the limit. One pack may mix categories.
+  - **Custom pack proof:** the Partner API can't reveal a custom pack's server seed yet, so its proof stays `verified: false`. [Verify a pull](/partner-api/v2/verify-a-pull#custom-packs-commit-reveal) shows what the proof holds today. This is a known limitation.
+  - **Non-crypto orders** go `accepted` then `in_vault` within seconds, with `pull: null` until the pack opens; the OpenAPI spec's `OrderStatus` and its Non-crypto order example now match. The spec's order request no longer defaults `category` to `pokemon`, so a generated client won't send it with `custom`.
+  - Smaller fixes: `BAD_QUERY` lists a bad `sort`, the statement's `kind` list includes `reward_order`, and [Your program's terms](/partner-api/v2/integration-models#your-programs-terms) lists the custom pack price.
+</Update>
+
 <Update label="December 5, 2026" description="50/50 on agreed pricing terms">
   - A program with its own agreed pricing terms can now be offered `fifty_fifty`, when those terms include 50/50. It then sells back on those terms like every other choice: the pool's `fresh_buyback_rate` shows the rate.
   - Where your terms don't include 50/50, nothing changes: the pack's `odds` leave it out, and naming it is `400 BAD_ODDS`.

@@ -179,7 +179,7 @@ curl -X POST "$CATCHBACK_BASE_URL/api/partner/v2/customers/$CUSTOMER/cards/CARD_
   -H "Authorization: Bearer $CATCHBACK_KEY" -H "Content-Type: application/json" -d '{}'
 ```
 
-**4. Ship the other.** Estimate (the sandbox has one fixed rate, with no insurance: leave `cover_amount` out), then create the shipment with that rate and its `amount` as `max_cost`:
+**4. Ship the other.** Estimate (the sandbox has one fixed rate, with no insurance: leave `cover_amount` out), then create the shipment with that rate and its `total` as `max_cost`. `total` is the postage ($9.85) plus the card processing fee ($5.99 a card), so $15.84 for one card; the postage `amount` alone is refused with `409 PRICE_CHANGED`:
 
 ```bash
 curl -X POST "$CATCHBACK_BASE_URL/api/partner/v2/customers/$CUSTOMER/shipments/estimate" \
@@ -188,7 +188,7 @@ curl -X POST "$CATCHBACK_BASE_URL/api/partner/v2/customers/$CUSTOMER/shipments/e
 
 curl -X POST "$CATCHBACK_BASE_URL/api/partner/v2/customers/$CUSTOMER/shipments" \
   -H "Authorization: Bearer $CATCHBACK_KEY" -H "Idempotency-Key: ship-$(date +%s)" -H "Content-Type: application/json" \
-  -d '{"card_ids":["SECOND_CARD_ID"],"address":{"name":"Alice Tester","address1":"1 Market St","city":"San Francisco","state":"CA","zip":"94105","country":"US","phone":"4155550100"},"rate":{"carrier":"USPS","token":"sbx_usps_priority"},"max_cost":9.85}'
+  -d '{"card_ids":["SECOND_CARD_ID"],"address":{"name":"Alice Tester","address1":"1 Market St","city":"San Francisco","state":"CA","zip":"94105","country":"US","phone":"4155550100"},"rate":{"carrier":"USPS","token":"sbx_usps_priority"},"max_cost":15.84}'
 ```
 
 **5. Play our shipping team**, then read the tracking:
@@ -217,7 +217,7 @@ Get started in your manager runs these same steps for you and ticks each one off
 | `publishable_key`, deposit addresses | Placeholders (`pk_sandbox`, fixed addresses) |
 | Background work and webhooks every two minutes | Also every two minutes, or right away when you call [`POST /sandbox/tick`](/partner-api/v2/endpoints/sandbox-tick) |
 | USDC payouts and refunds | Real transactions on Base Sepolia in **CatchBack Sandbox USDC** (`sbxUSDC`, 6 decimals, [`0x20f75eed30960c7420363eba937634be7c331141`](https://sepolia.basescan.org/token/0x20f75eed30960c7420363eba937634be7c331141)), a test token worth nothing: a `sent` payout's `tx_hash` opens on BaseScan. Solana payouts are simulated, with no `tx_hash`. Payouts, refunds and deposit addresses name the test networks, `evm:84532` (Base Sepolia) and `solana:devnet`; `evm:8453` and `solana:mainnet` are accepted there as those |
-| Carrier rates | One fixed rate: USPS Priority Mail (sandbox), $9.85, with no insurance option. A `cover_amount` on items worth $100 or less is refused at the estimate (`COVER_NOT_ALLOWED`, as in production); on more, the estimate's `total` carries no premium and create answers `COVER_UNAVAILABLE`. Leave `cover_amount` out |
+| Carrier rates | One fixed rate: USPS Priority Mail (sandbox), $9.85, with no insurance option. A `cover_amount` on items worth $100 or less is refused at the estimate (`COVER_NOT_ALLOWED`, as in production); on more, the estimate's rate comes back with `cover_available: false` and `total: null`, and create answers `COVER_UNAVAILABLE`. Leave `cover_amount` out |
 | Your mint chain | A public testnet, real contract |
 | Sanctions screening | The real OFAC list |
 | Webhook URLs | Public `https://` URLs, as in production. To receive on your own machine, use a tunnel such as ngrok |

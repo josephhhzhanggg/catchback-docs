@@ -41,7 +41,7 @@ What you owe now against your credit limit, your daily limits, and one UTC month
   The month's entries, newest first.
   <Expandable title="entry">
     <ResponseField name="id" type="string" />
-    <ResponseField name="kind" type="string">`order`, `order_refund`, `shipping`, `shipping_refund`, `sellback`, `revenue_share`, `payment` or `adjustment`.</ResponseField>
+    <ResponseField name="kind" type="string">`order`, `reward_order` (a customer's [reward pack](/partner-api/v2/rewards) you opened), `order_refund`, `shipping`, `shipping_refund`, `sellback`, `revenue_share`, `payment` or `adjustment`.</ResponseField>
     <ResponseField name="amount" type="number">Positive adds to what you owe; negative takes from it.</ResponseField>
     <ResponseField name="created_at" type="string" />
     <ResponseField name="customer" type="string | null">The customer, by your own id; null on an entry that isn't a customer's.</ResponseField>
@@ -75,9 +75,9 @@ curl "https://sandbox.catchbackcards.com/api/partner/v2/settlement?period=2026-1
 <ResponseExample>
 ```json 200
 {
-  "owed": 236.65,
+  "owed": 248.63,
   "credit_limit": 10000,
-  "available": 9763.35,
+  "available": 9751.37,
   "customer_daily_limit": 500,
   "daily_limit": null,
   "period": {
@@ -85,15 +85,15 @@ curl "https://sandbox.catchbackcards.com/api/partner/v2/settlement?period=2026-1
     "from": "2026-11-01T00:00:00.000Z",
     "to": "2026-12-01T00:00:00.000Z",
     "opening_balance": 0,
-    "closing_balance": 236.65,
+    "closing_balance": 248.63,
     "totals": {
       "order": { "amount": 250, "entries": 10 },
       "sellback": { "amount": -31, "entries": 1 },
-      "shipping": { "amount": 17.65, "entries": 2 }
+      "shipping": { "amount": 29.63, "entries": 2 }
     }
   },
   "entries": [
-    { "id": "4f6a2b1c-3d5e-4f70-8a9b-0c1d2e3f4a5b", "kind": "shipping", "amount": 7.5, "created_at": "2026-11-24T18:20:02.301Z", "customer": "user-1842", "order_id": null, "shipment_id": "80ba23e1-58ae-45d1-ba15-f88fdea1fb52" },
+    { "id": "4f6a2b1c-3d5e-4f70-8a9b-0c1d2e3f4a5b", "kind": "shipping", "amount": 13.49, "created_at": "2026-11-24T18:20:02.301Z", "customer": "user-1842", "order_id": null, "shipment_id": "80ba23e1-58ae-45d1-ba15-f88fdea1fb52" },
     { "id": "2e8c4d6f-1a3b-4c5d-9e7f-8a9b0c1d2e3f", "kind": "sellback", "amount": -31, "created_at": "2026-11-24T18:11:40.902Z", "customer": "user-1842", "order_id": null, "card_id": "838a5e7f-dc62-4618-ad4a-cf015de20536", "sellback_id": "5b1e2c3d-4f5a-4b6c-8d7e-9f0a1b2c3d4e" },
     { "id": "7a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d", "kind": "order", "amount": 25, "created_at": "2026-11-24T18:02:10.884Z", "customer": "user-1842", "order_id": "9c4e1a7b-2d3f-4e5a-8b6c-0d1e2f3a4b5c" }
   ],

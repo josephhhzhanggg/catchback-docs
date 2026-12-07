@@ -13,7 +13,7 @@ A refused order creates nothing. There is no limit on how much a wallet buys and
 The examples order `bronze`. Use a pack that is selling: pick one with `available: true` from [List packs](/partner-api/v2/endpoints/list-packs) (and odds whose `available` is true on [Get a pack's odds and pool](/partner-api/v2/endpoints/get-pack-pool)). Not every pack is stocked in the sandbox.
 
 <Note>
-  **non-crypto programs** ([Non-crypto model](/partner-api/v2/settlement)): send `customer`, your own id for the customer, and no wallet fields: `recipient`, `refund_address`, `partner_user_ref`, `holder`, `payout_chain` or `payout_address` is refused with `WALLET_FIELDS_NOT_ACCEPTED`. There is no payment step: the order is charged to your statement when it is accepted and the response is the order at `accepted`, with no `payment`. Each pack then opens off your request — `nft_order.updated` marks it `in_vault` instead of `minted` (or `refunded`, with the price taken back off your statement, if it can't open). The order has `custody: "vault"` and `customer`, and `recipient` and `mint_chain` are null. The first order for a new `customer` creates that customer. Your credit limit and daily limits apply.
+  **non-crypto programs** ([Non-crypto model](/partner-api/v2/settlement)): send `customer`, your own id for the customer, and no wallet fields: `recipient`, `refund_address`, `partner_user_ref`, `holder`, `payout_chain` or `payout_address` is refused with `WALLET_FIELDS_NOT_ACCEPTED`. There is no payment step: the order is charged to your statement when it is accepted and the response is the order at `accepted`, with no `payment`. Each pack then opens off your request, and `nft_order.updated` marks it `in_vault` instead of `minted` (or `refunded`, with the price taken back off your statement, if it can't open). The order has `custody: "vault"` and `customer`, and `recipient` and `mint_chain` are null. The first order for a new `customer` creates that customer. Your credit limit and daily limits apply.
 </Note>
 
 <Note>
@@ -34,7 +34,7 @@ The examples order `bronze`. Use a pack that is selling: pick one with `availabl
   A [custom pack](/partner-api/v2/custom-packs), instead of `pack_type`: `{ "cards": [{ "card_source", "id", "odds" }] }`, the 5-10 cards and odds you priced with [Price a custom pack](/partner-api/v2/endpoints/price-custom-pack).
 </ParamField>
 <ParamField body="max_price" type="number">
-  With `custom`: the most the customer agreed to pay, in dollars (the price you showed). A higher price now is `409 PRICE_CHANGED`. Part of the request an `Idempotency-Key` is compared on.
+  With `custom`: the most the customer agreed to pay, in dollars (the price you showed). A higher price now is `409 PRICE_CHANGED`, and nothing is created, so you can retry with the same `Idempotency-Key` and the new `max_price`. Optional, but always send it: an order without it is charged the price at the time of the order, with no cap. Part of the request an `Idempotency-Key` is compared on: send the same `max_price` on every retry.
 </ParamField>
 <ParamField body="category" type="string" default="pokemon">
   As for [List packs](/partner-api/v2/endpoints/list-packs).
@@ -116,7 +116,7 @@ If the chosen odds stop selling before the payment settles, the pack isn't opene
 | `404` | `PACK_NOT_OFFERED` | That pack isn't sold through your program |
 | `409` | `ODDS_UNAVAILABLE` | Those odds aren't selling right now (this is also how a sold-out pack answers); `odds` echoes the choice and `reason` says why: `Out of stock`, `Odds maintenance in progress` or `Not available right now`. Nothing is created |
 | `409` | `CUSTOM_CARDS_UNAVAILABLE` | A custom pack's card was pulled or sold since you priced it; `unavailable` lists them. Nothing is created |
-| `409` | `PRICE_CHANGED` | A custom pack now costs more than `max_price`; the body has the new `price` and your `max_price`. Nothing is created |
+| `409` | `PRICE_CHANGED` | A custom pack now costs more than `max_price`; the body has the new `price` and your `max_price`. Nothing is created, so the same `Idempotency-Key` can be retried with a new `max_price` |
 | `422` | `IDEMPOTENCY_KEY_REUSED` | The key was already used for a different order |
 | `429` | `TOO_MANY_UNPAID_ORDERS` | Crypto Wallet model: this wallet has too many unpaid packs in your program. The body has `unpaid_packs`, `limit` and `retry_after_seconds`. Have it pay one, or wait |
 | `429` | `CUSTOMER_DAILY_LIMIT` | Non-crypto model: this customer has spent their limit for the UTC day. The body has `spent_today`, `limit`, `order_total` and `retry_after_seconds` |

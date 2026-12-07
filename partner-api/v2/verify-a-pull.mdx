@@ -5,7 +5,7 @@ description: "Check that an order's pull followed from its seed: one request wit
 
 Every pack is opened provably fairly. [Verify an order's pull](/partner-api/v2/endpoints/get-order-verification) returns the proof and a public `verify_url` that re-runs the check with no key: the same check the Verify button in our app runs. You can also replay the draw yourself from the published algorithm. How the draw works: [Provably Fair](/about-catchback/provably-fair).
 
-A [custom pack](/partner-api/v2/custom-packs) draws with commit-reveal seeds instead: its proof has `verification_type: "commit_reveal"`, shows every check (the pool, the card at the drawn index, the result hash), and keeps `verified` false until the seed is revealed.
+A [custom pack](/partner-api/v2/custom-packs) draws with commit-reveal seeds instead: its proof has `verification_type: "commit_reveal"`, shows every check (the pool, the card at the drawn index, the result hash), and keeps `verified` false until the seed is revealed. The Partner API can't reveal it yet: see [Custom packs (commit-reveal)](#custom-packs-commit-reveal).
 
 ## Get the proof
 
@@ -143,6 +143,60 @@ export async function checkPull(verification) {
 ```
 
 Two things can make the card you received differ from the one the seed picked, and the response says which in `step5_result_verification.delivered_by`: `chase` when the chase draw won the pack's chase card, and `collision_reroll` when another pull claimed the selected card a moment earlier, so you got the next available card. The result hash always binds the card you received.
+
+## Custom packs (commit-reveal)
+
+<Warning>
+  Known limitation: no Partner API call reveals a custom pack's server seed yet, so every custom pack pull's proof answers `verified: false`.
+  The record is still checked: the five checks below pass on an intact pull.
+  This page will say how to reveal the seed once partners can.
+</Warning>
+
+A custom pack's draw is committed before it happens: the server seed's SHA-256 hash (`server_seed_hash`) is fixed first, and the draw comes from that seed, a client seed and a nonce over the pack's pool (its cards and their whole-number weights, out of 1,000,000).
+Until the server seed is revealed, the proof checks everything that doesn't need it, and the draw itself can't be replayed.
+The commitment is first visible in the proof, after the draw: neither the price response nor the order carries it.
+
+What [Verify an order's pull](/partner-api/v2/endpoints/get-order-verification) and its `verify_url` return for a custom pack pull today, trimmed:
+
+```json 200 (trimmed)
+{
+  "verified": false,
+  "verification_type": "commit_reveal",
+  "algorithm": "hmac-sha256-v1",
+  "transaction_id": "6a0f…",
+  "card_id": "9f341ded-…",
+  "pulled_card_name": "Pikachu",
+  "server_seed_revealed": false,
+  "server_seed": null,
+  "server_seed_hash": "3b7c…",
+  "client_seed": "d79bf6d234972765",
+  "nonce": 0,
+  "pool": { "keys": ["pokemon:9f341ded-…", "pokemon:…", "pokemon:…", "pokemon:…", "pokemon:…"], "weights": [300000, 300000, 200000, 100000, 100000] },
+  "pool_hash": "a41e…",
+  "selected_index": 0,
+  "result_hash": "c90d…",
+  "checks": [
+    { "name": "pool_valid", "passed": true },
+    { "name": "pool_hash", "passed": true },
+    { "name": "key_at_index", "passed": true },
+    { "name": "result_hash", "passed": true },
+    { "name": "card_delivered", "passed": true }
+  ],
+  "summary": { "all_steps_passed": false, "message": "The record is intact. The draw can be replayed once you rotate your seed, which reveals the server seed." }
+}
+```
+
+| Check | What it shows |
+|---|---|
+| `pool_valid` | The pool is well formed: unique cards, positive whole-number weights summing to 1,000,000 |
+| `pool_hash` | The pool is the one recorded when the pack opened |
+| `key_at_index` | The card at `selected_index` in the pool is the card recorded as drawn |
+| `result_hash` | The recorded result hasn't changed since the pull |
+| `card_delivered` | The card delivered is the card drawn |
+
+`summary.message` mentions rotating a seed: that is done in the CatchBack app, and isn't available through the Partner API, so ignore it.
+Show your customer the checks and `verify_url`, and don't present a custom pack pull as `verified` while `verified` is `false`.
+Once a seed is revealed, `server_seed` is set, two more checks run (`server_seed_commitment`, that the seed matches `server_seed_hash`, and `draw_replay`, that replaying the draw gives `selected_index`), and `verified` turns `true` when all pass.
 
 ## What the check shows
 
