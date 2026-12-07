@@ -7,6 +7,7 @@ description: "Carrier rates to ship 1-25 tokens held by one wallet in one box. C
 Scope: `nft:orders` · Rate limit: 30 a minute, shared with [Estimate a one-token shipment](/partner-api/v2/endpoints/estimate-token-shipment)
 
 Carrier rates to ship every token's item to the holder in one box. Charges nothing and stores nothing. The whole flow: [Shipping](/partner-api/v2/shipping).
+Each rate's `total` includes the card processing fee: see [What shipping costs](/partner-api/v2/shipping#what-shipping-costs).
 
 <ParamField body="token_ids" type="string[]" required>
   1-25 distinct decimal token ids of your program, all held by `holder`. Send them as strings.
@@ -28,9 +29,10 @@ Carrier rates to ship every token's item to the holder in one box. Charges nothi
     <ResponseField name="carrier" type="string" />
     <ResponseField name="service" type="string" />
     <ResponseField name="token" type="string">Pass `carrier` and `token` as `rate` to [Create a shipment](/partner-api/v2/endpoints/create-shipment).</ResponseField>
-    <ResponseField name="amount" type="number">The carrier rate.</ResponseField>
+    <ResponseField name="amount" type="number">The carrier rate (the postage), once for the box.</ResponseField>
     <ResponseField name="estimated_days" type="integer | null" />
-    <ResponseField name="total" type="number">What the holder pays: the rate plus any cover premium. Pass it as `max_cost`.</ResponseField>
+    <ResponseField name="processing_fee" type="number">The card processing fee: $5.99 for each token in the box.</ResponseField>
+    <ResponseField name="total" type="number">What the holder pays: the rate, any cover premium and the processing fee. Pass it as `max_cost`.</ResponseField>
   </Expandable>
 </ResponseField>
 
@@ -75,7 +77,7 @@ curl -X POST https://sandbox.catchbackcards.com/api/partner/v2/shipments/estimat
 ```json 200
 {
   "rates": [
-    { "carrier": "USPS", "service": "Priority Mail", "token": "usps_priority", "amount": 9.85, "estimated_days": 3, "total": 9.85 }
+    { "carrier": "USPS", "service": "Priority Mail", "token": "usps_priority", "amount": 9.85, "estimated_days": 3, "processing_fee": 11.98, "total": 21.83 }
   ]
 }
 ```

@@ -7,7 +7,7 @@ A custom pack is one your customer designs: they pick 5 to 10 cards, set each ca
 
 ## The flow
 
-1. **Pick cards:** [List custom pack cards](/partner-api/v2/endpoints/list-custom-pack-cards), one category per call, highest value first.
+1. **Pick cards:** [List custom pack cards](/partner-api/v2/endpoints/list-custom-pack-cards), one category per call, highest value first. One pack can mix cards from different categories: each card carries its own `card_source`.
 2. **Price the pack:** [Price a custom pack](/partner-api/v2/endpoints/price-custom-pack) with the cards and odds. Show the customer the price and each card's odds as returned.
 3. **Order it:** [Create an order](/partner-api/v2/endpoints/create-order) with `custom` instead of `pack_type`, and `max_price` set to the price you showed.
 
@@ -29,7 +29,17 @@ curl -X POST https://sandbox.catchbackcards.com/api/partner/v2/orders \
   }'
 ```
 
-On the Non-crypto model send `customer` instead of `recipient`, as for any order. Send no `pack_type`, `category` or `odds`, and `quantity` only as 1: each card is one physical item, so a custom pack is ordered one at a time.
+On the Non-crypto model send `customer` instead of `recipient`, as for any order:
+
+```bash
+curl -X POST https://sandbox.catchbackcards.com/api/partner/v2/orders \
+  -H "Authorization: Bearer $CATCHBACK_KEY" \
+  -H "Idempotency-Key: ord-custom-0002" \
+  -H "Content-Type: application/json" \
+  -d '{ "custom": { "cards": [ ...the same five cards... ] }, "max_price": 62.4, "customer": "user-1842" }'
+```
+
+Send no `pack_type`, `category` or `odds`, and `quantity` only as 1: each card is one physical item, so a custom pack is ordered one at a time.
 
 The order is the usual order with `pack_type: "custom"`, `category: "custom"`, `odds: null` and a `custom` block listing each card with the odds the draw uses.
 
@@ -39,21 +49,45 @@ The price is the pack's expected value: each card's value times its odds, summed
 
 Card values move with our daily price update, so the order prices the pack again:
 
-- a price above `max_price` is refused with `409 PRICE_CHANGED`, with the new `price`; show it and order again with a new `Idempotency-Key`;
+- a price above `max_price` is refused with `409 PRICE_CHANGED`, with the new `price` and your `max_price`.
+  Nothing is created, so once the customer accepts the new price you can order again with the same `Idempotency-Key` and the new `max_price` (a new key works too);
 - a card pulled or sold since you priced it is refused with `409 CUSTOM_CARDS_UNAVAILABLE`, and `unavailable` lists the cards to swap out.
+
+Always send `max_price`.
+It is optional: an order without it is charged the price at the time of the order, however far it has moved, with no cap.
 
 ## The odds
 
-The odds you send can be any positive numbers. They are normalized to sum to 1 and made the whole-number weights the draw uses, so each card is at least 1 in 1,000,000. The price endpoint and the order return the odds as drawn; show those.
+The odds you send can be any positive numbers up to 1,000,000 each, as weights (`30`, `20`, ...) or as fractions (`0.3`, `0.2`, ...): both price the same pack.
+A card's odds that are 0, negative or not a number are refused with `400 BAD_CUSTOM_PACK` and `cards[<i>].odds must be a positive number`; above 1,000,000 the message is `cards[<i>].odds must be at most 1,000,000`.
+
+The odds are normalized to sum to 1 and made the whole-number weights the draw uses, out of 1,000,000, so each card is at least 1 in 1,000,000.
+The odds returned are those weights divided by 1,000,000 and sum to exactly 1; any rounding leftover goes to one card (so `30/30/20/15/5` can come back as `0.3, 0.299999, 0.2, 0.15, 0.050001`).
+The price endpoint and the order return the odds as drawn; show those.
+On a retry of one order, send the odds exactly as you first sent them: an `Idempotency-Key` compares them as sent ([Idempotency](/partner-api/v2/idempotency#what-counts-as-the-same-request)).
 
 ## When the pack opens
 
-The pack opens after the payment settles on the Crypto Wallet model, and at once on the Non-crypto model. It is checked again then: if a card is gone, or the cards are now worth more than was paid, it isn't opened and the order is refunded, exactly as a pack whose odds stopped selling is (`refund_due` then `refunded` in USDC on the Crypto Wallet model; `refunded` to your statement on the Non-crypto model). `failure_reason` is `CUSTOM_CARDS_UNAVAILABLE` or `PRICE_CHANGED`.
+The pack opens after the payment settles on the Crypto Wallet model, and at once on the Non-crypto model: the order answers `accepted` with `pull: null`, and moves to `in_vault` within seconds, with no [`sandbox/tick`](/partner-api/v2/endpoints/sandbox-tick) needed in the sandbox. It is checked again then: if a card is gone, or the cards are now worth more than was paid, it isn't opened and the order is refunded, exactly as a pack whose odds stopped selling is (`refund_due` then `refunded` in USDC on the Crypto Wallet model; `refunded` to your statement on the Non-crypto model). `failure_reason` is `CUSTOM_CARDS_UNAVAILABLE` or `PRICE_CHANGED`.
 
 ## Selling back
 
-A custom pull sells back like any pull ([Sell-back](/partner-api/v2/sell-back), or [Sell back a customer's card](/partner-api/v2/endpoints/sell-back-customer-card) on the Non-crypto model): at `fresh_buyback_rate` inside its fresh window, and on the usual schedule after.
+A custom pull sells back like any pull ([Sell-back](/partner-api/v2/sell-back), or [Sell back a customer's card](/partner-api/v2/endpoints/sell-back-customer-card) on the Non-crypto model), but at its own fresh rate:
+
+| When | Pays, on our standard terms |
+|---|---|
+| The first 5 minutes (after `pulled_at` on the Non-crypto model, after the token is confirmed on chain on the Crypto Wallet model) | 90% of the value at pull (`fresh_buyback_rate`) |
+| Then until 7 days after the pull | 80% of the value at pull |
+| After that | 80% of the card's current market value |
+
+Custom packs are not paid 100% in the fresh window: that rate is only for catalog packs that offer the odds choice.
+If your program has its own terms, `fresh_buyback_rate` in the [price response](/partner-api/v2/endpoints/price-custom-pack) is your fresh rate, and each card's `sellback` (a token's, or a vault item's on the Non-crypto model) always shows what it pays now.
 
 ## Proof
 
 A custom pack draws with commit-reveal seeds. [Verify an order's pull](/partner-api/v2/endpoints/get-order-verification) returns `verification_type: "commit_reveal"`: every check (the pool, the card at the drawn index, the result hash) is shown, and `verified` stays false until the seed is revealed.
+
+<Warning>
+  Known limitation: the Partner API can't reveal a custom pack's seed yet, so a custom pack pull's proof stays `verified: false`.
+  See [Verify a pull](/partner-api/v2/verify-a-pull#custom-packs-commit-reveal) for what the proof shows today.
+</Warning>
