@@ -42,14 +42,14 @@ Every event is a JSON `POST` with this envelope:
 | `sellback.updated` | A sell-back payout changes status: `pending` (the burn was seen), `sending`, `sent`, `held`, `failed` | `{ "quote": ... }`, as [`GET /quotes/{quoteId}`](/partner-api/v2/endpoints/get-quote) returns it |
 | `nft_shipment.updated` | A shipment is paid (`ready`), a token is burned (`redeemed`), or the box moves: `fulfilment.status` `pending`, `processing`, `shipped`, `delivered`, `cancelled`, `needs_review` | `{ "shipment": ... }`: the token's shipment with its `fulfilment` (below) |
 | | **Non-crypto model:** the same three types, with the customer by your id instead of a wallet, plus `reward.granted` | |
-| `nft_order.updated` | The order opens into the vault (`in_vault`) or is refused (`refund_due`/`refunded`). `accepted` never sends an event — it is the state the order is created in. The `in_vault` event is sent even when [Create an order](/partner-api/v2/endpoints/create-order) already answered `in_vault`, so handle it idempotently | `{ "order": ... }`, with `custody: "vault"` and `customer` |
-| `sellback.updated` | A sell-back is credited to your statement | `{ "sellback": { "id", "status": "credited", "customer", "card_id", "amount", "statement_entry_id", "created_at" } }` |
+| `nft_order.updated` | The order opens into the vault (`in_vault`) or is refused (`refund_due`/`refunded`), sent seconds after the pack opens. `accepted` never sends an event — it is the state the order is created in. The `in_vault` event is sent even when [Create an order](/partner-api/v2/endpoints/create-order) already answered `in_vault`, so handle it idempotently | `{ "order": ... }`, with `custody: "vault"` and `customer` |
+| `sellback.updated` | A sell-back is credited to your statement, sent seconds after [the sell-back](/partner-api/v2/settlement) is made | `{ "sellback": { "id", "status": "credited", "customer", "card_id", "amount", "statement_entry_id", "created_at" } }` |
 | `nft_shipment.updated` | A customer shipment is created (`processing`, its first event) or moves: `shipped`, `delivered`, `cancelled` | `{ "shipment": ... }` as [`GET /customers/{customer}/shipments`](/partner-api/v2/settlement) lists it, plus `customer` |
 | `reward.granted` | With [customer rewards](/partner-api/v2/rewards) on: a customer earned a reward pack. Sent once per pack | `{ "customer": ..., "reward_pack": ... }`, the pack at `unopened`, as [`GET /customers/{customer}/reward-packs`](/partner-api/v2/endpoints/list-customer-reward-packs) lists it |
 | `ping` | You called [`POST /webhooks/{id}/test`](/partner-api/v2/endpoints/test-webhook) | `{ "webhook_id": "<id>" }` |
 
 - `created_at` is when the change happened.
-- **The payload is the current state, not a diff.** It is built when we pick the change up (every two minutes), so several quick changes can arrive as one event carrying the latest status, and an intermediate status may never be sent on its own. Act on the status in the payload.
+- **The payload is the current state, not a diff.** It is built when we send it, so several quick changes can arrive as one event carrying the latest status, and an intermediate status may never be sent on its own. Act on the status in the payload.
 - **Multi-pack orders:** `nft_order.updated` fires for each unit, carrying the order's `order_id`, its `batch_id` and the `unit` number.
 - **Shipments:** `data.shipment` has the fields of the one-token shape: `quote_id`, `token_id`, `status`, `shipping_cost`, `holder`, `expires_at`, `paid_at`, `burn` and `fulfilment`, plus `shipment_id`: the box's id on a multi-token shipment, else the token's `quote_id`. Each event is about one token (its `quote_id`). When a multi-token box moves (`fulfilment` changes), every token burned into it gets its own event, with the same `shipment_id`, and `shipping_cost` is the whole box's postage. `GET /shipments/{shipment_id}` (or any token's `quote_id`) returns the whole box. On Solana `burn` is null in the event: fetch the GET for a fresh transaction.
 - **A burn window lapsing sends no event.** Watch `expires_at` and [renew](/partner-api/v2/endpoints/renew-shipment).
@@ -60,7 +60,18 @@ Every event is a JSON `POST` with this envelope:
 - **A 2xx response is delivered.** Anything else is a failure: another status, a redirect (we never follow one), no answer within **5 seconds**, or a connection error. Answer fast and do the work afterwards.
 - **Retries:** after a failure we try again **1 minute, 5 minutes, 30 minutes, 2 hours, 6 hours, 12 hours and 24 hours** later: **8 attempts** in all, over about 45 hours. After the eighth failure the event is dropped; poll to catch up.
 - **At least once.** The same event can arrive more than once (and events can arrive out of order). **Dedupe on `id`**: a retry carries the same `id` and the same body.
-- We send events every two minutes or so, so an event usually arrives within a few minutes of the change. In the [sandbox](/partner-api/v2/quickstart) the same schedule runs, and `POST /sandbox/tick`, `POST /sandbox/payments/{intentId}` and `POST /sandbox/shipments/{id}` also send any events waiting, at once.
+
+**How soon an event arrives:**
+
+| Change | Sent |
+|---|---|
+| Non-crypto model: an order's packs open (`nft_order.updated`, `in_vault`) | Seconds after the open, whether or not Create an order already answered with the cards |
+| Non-crypto model: a sell-back is credited (`sellback.updated`) | Seconds after the sell-back call |
+| Non-crypto model: a customer shipment is created (`nft_shipment.updated`, `processing`) | Within seconds |
+| Crypto Wallet model: a sell-back payout (`sellback.updated`) | The moment we see the burn (`pending`) and as the payout moves (`sent`, `held`, `failed`). We look for burns every two minutes or so |
+| Everything else | Within a few minutes: we pick these changes up every two minutes or so |
+
+A failed send is retried on the schedule above. In the [sandbox](/partner-api/v2/quickstart) the same timings apply, and `POST /sandbox/tick`, `POST /sandbox/payments/{intentId}` and `POST /sandbox/shipments/{id}` also send any events waiting, at once.
 
 Headers on every delivery:
 
