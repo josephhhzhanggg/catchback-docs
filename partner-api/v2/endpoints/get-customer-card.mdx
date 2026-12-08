@@ -15,7 +15,7 @@ It is never a catalog lookup: a card your program didn't pull into this customer
 Values are read on every call and can change at any time: graded cards with a daily sweep, other items whenever they are repriced. Re-read when you show a value, don't cache one for display longer than a few minutes, and read again right before a sell-back; see [Keeping values fresh](/partner-api/v2/settlement#keeping-values-fresh).
 
 <ParamField path="customer" type="string" required>
-  Your own id for the customer. 1-128 characters of `A-Z a-z 0-9 _ . : -`, not dots alone.
+  Your own id for the customer. 1-128 characters of `A-Z a-z 0-9 _ . : -`, not dots alone, and not starting with `pool:`.
 </ParamField>
 <ParamField path="card_id" type="string" required>
   A `card.id` from the customer's vault. A UUID matches in any case.
@@ -47,7 +47,7 @@ A vault card, the same object as one entry of the vault's `cards`.
 | Status | Code | When |
 |---|---|---|
 | `400` | `NOT_PARTNER_SETTLED` | Your program pays through customer wallets; read [a token](/partner-api/v2/endpoints/get-token) instead |
-| `400` | `BAD_CUSTOMER` | `customer` isn't 1-128 characters of `A-Z a-z 0-9 _ . : -`, or is only dots |
+| `400` | `BAD_CUSTOMER` | `customer` isn't 1-128 characters of `A-Z a-z 0-9 _ . : -`, or is only dots, or starts with `pool:` |
 | `400` | `BAD_CARD` | `card_id` isn't 1-128 characters of `A-Z a-z 0-9 _ . : -` |
 | `400` | `BAD_CATEGORY` | `category` isn't one of the catalogs |
 | `404` | `CUSTOMER_NOT_FOUND` | No customer with that id has bought from your program |

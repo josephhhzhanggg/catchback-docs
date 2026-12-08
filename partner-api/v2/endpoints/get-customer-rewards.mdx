@@ -11,7 +11,7 @@ For [Non-crypto model](/partner-api/v2/settlement) programs with [customer rewar
 The customer's progress on the VIP ladder. A customer you have never sold to gets zeros, not a `404`. [Create an order](/partner-api/v2/endpoints/create-order) answers `accepted` before the pack opens, so read this after the order's `nft_order.updated` reaches `in_vault`.
 
 <ParamField path="customer" type="string" required>
-  Your own id for the customer, as you sent it as `customer` on [Create an order](/partner-api/v2/endpoints/create-order). 1-128 characters of `A-Z a-z 0-9 _ . : -`, not dots alone.
+  Your own id for the customer, as you sent it as `customer` on [Create an order](/partner-api/v2/endpoints/create-order). 1-128 characters of `A-Z a-z 0-9 _ . : -`, not dots alone, and not starting with `pool:`.
 </ParamField>
 
 ## Response
@@ -34,7 +34,7 @@ Tier ids are `bronze`, `silver`, `gold`, `emerald`, `diamond`, `sapphire`, `ruby
 | Status | Code | When |
 |---|---|---|
 | `400` | `NOT_PARTNER_SETTLED` | Your program pays through customer wallets |
-| `400` | `BAD_CUSTOMER` | `customer` isn't 1-128 characters of `A-Z a-z 0-9 _ . : -`, or is only dots |
+| `400` | `BAD_CUSTOMER` | `customer` isn't 1-128 characters of `A-Z a-z 0-9 _ . : -`, or is only dots, or starts with `pool:` |
 | `403` | `REWARDS_NOT_ENABLED` | Rewards aren't turned on for your program. Ask your CatchBack contact |
 
 <RequestExample>

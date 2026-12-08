@@ -11,7 +11,7 @@ For [Non-crypto model](/partner-api/v2/settlement) programs with [customer rewar
 Starts a customer at a tier, for your own VIPs. Upward only: the customer's XP rises to the tier's floor, and they get every tier and milestone pack up to it, the tier itself included, as if they had climbed there (lifting to Gold grants 9 reward packs, each with its own `reward.granted` webhook). Each pack is charged only when opened. Their next rewards come from there. It works before their first order: a new `customer` id is set up for it. A customer already at or above the tier is unchanged (`lifted: false`) and gets nothing more. The lift itself charges nothing.
 
 <ParamField path="customer" type="string" required>
-  Your own id for the customer. 1-128 characters of `A-Z a-z 0-9 _ . : -`, not dots alone.
+  Your own id for the customer. 1-128 characters of `A-Z a-z 0-9 _ . : -`, not dots alone, and not starting with `pool:`.
 </ParamField>
 <ParamField body="tier" type="string" required>
   `bronze`, `silver`, `gold`, `emerald`, `diamond`, `sapphire`, `ruby` or `obsidian`. Case doesn't matter.
@@ -27,7 +27,7 @@ Starts a customer at a tier, for your own VIPs. Upward only: the customer's XP r
 | Status | Code | When |
 |---|---|---|
 | `400` | `NOT_PARTNER_SETTLED` | Your program pays through customer wallets |
-| `400` | `BAD_CUSTOMER` | `customer` isn't 1-128 characters of `A-Z a-z 0-9 _ . : -`, or is only dots |
+| `400` | `BAD_CUSTOMER` | `customer` isn't 1-128 characters of `A-Z a-z 0-9 _ . : -`, or is only dots, or starts with `pool:` |
 | `400` | `BAD_JSON` | The body isn't JSON |
 | `400` | `BAD_TIER` | `tier` isn't one of the tier ids |
 | `403` | `REWARDS_NOT_ENABLED` | Rewards aren't turned on for your program |

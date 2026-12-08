@@ -38,7 +38,7 @@ The examples order `bronze`. Use a pack that is selling: pick one with `availabl
   A [custom pack](/partner-api/v2/custom-packs), instead of `pack_type`: `{ "cards": [{ "card_source", "id", "odds" }] }`, the 5-10 cards and odds you priced with [Price a custom pack](/partner-api/v2/endpoints/price-custom-pack).
 </ParamField>
 <ParamField body="max_price" type="number">
-  With `custom`: the most the customer agreed to pay, in dollars (the price you showed). A higher price now is `409 PRICE_CHANGED`, and nothing is created, so you can retry with the same `Idempotency-Key` and the new `max_price`. Optional, but always send it: an order without it is charged the price at the time of the order, with no cap. Part of the request an `Idempotency-Key` is compared on: send the same `max_price` on every retry.
+  The most the customer agreed to pay for one pack, in dollars: a catalog pack's price (after any discount code), or a custom pack's live price. A higher price is `409 PRICE_CHANGED` (`price`, `max_price`), and nothing is created, so you can retry with the same `Idempotency-Key` and the new `max_price`. Optional, but always send it: an order without it is charged the price at the time of the order, with no cap. Part of the request an `Idempotency-Key` is compared on: send the same `max_price` on every retry.
 </ParamField>
 <ParamField body="discount_code" type="string">
   One of your own [discount codes](/partner-api/v2/discount-codes), matched case-insensitively. One catalog pack only: `quantity` 1, never with `custom`. With a code, `max_price` is compared to the price after the discount (`customer_price`). Part of the request an `Idempotency-Key` is compared on, when sent.
@@ -62,7 +62,7 @@ The examples order `bronze`. Use a pack that is selling: pick one with `availabl
   Crypto Wallet model: your opaque user id (1-128 characters of `A-Z a-z 0-9 _ . : -`). A malformed one is refused (`BAD_PARTNER_USER_REF`), never dropped. Never put personal data here. Refused on a non-crypto program (`WALLET_FIELDS_NOT_ACCEPTED`), where `customer` names the customer.
 </ParamField>
 <ParamField body="customer" type="string">
-  **non-crypto programs only, and required there.** Your own id for the customer: 1-128 characters of `A-Z a-z 0-9 _ . : -`, not dots alone. Use something stable that is not personal data (your internal user id, never an email address or phone number). Leading and trailing spaces are trimmed; ids are case-sensitive. The same `Idempotency-Key` with a different `customer` is `422`. Sent to a Crypto Wallet program, it is refused with `NOT_PARTNER_SETTLED`.
+  **non-crypto programs only, and required there.** Your own id for the customer: 1-128 characters of `A-Z a-z 0-9 _ . : -`, not dots alone, and not starting with `pool:`. Use something stable that is not personal data (your internal user id, never an email address or phone number). Leading and trailing spaces are trimmed; ids are case-sensitive. The same `Idempotency-Key` with a different `customer` is `422`. Sent to a Crypto Wallet program, it is refused with `NOT_PARTNER_SETTLED`.
 </ParamField>
 
 ## Response
@@ -121,7 +121,7 @@ If the chosen odds stop selling before the payment settles, the pack isn't opene
 | `400` | `BAD_PARTNER_USER_REF` | `partner_user_ref` isn't 1-128 characters of `A-Z a-z 0-9 _ . : -` |
 | `400` | `NOT_PARTNER_SETTLED` | Crypto Wallet model: `customer` was sent. Send `recipient` |
 | `400` | `WALLET_FIELDS_NOT_ACCEPTED` | Non-crypto model: a wallet field (`recipient`, `refund_address`, `partner_user_ref`, `holder`, `payout_chain` or `payout_address`) was sent; `fields` lists them. Send `customer` only |
-| `400` | `BAD_CUSTOMER` | Non-crypto model: `customer` is missing, or not 1-128 characters of `A-Z a-z 0-9 _ . : -`, or only dots |
+| `400` | `BAD_CUSTOMER` | Non-crypto model: `customer` is missing, or not 1-128 characters of `A-Z a-z 0-9 _ . : -`, or only dots, or starts with `pool:` |
 | `402` | `CREDIT_LIMIT` | Non-crypto model: the order would take what you owe past your credit limit. The body has `owed`, `credit_limit` and `order_total`. Nothing is charged |
 | `403` | `WALLET_REFUSED` | A wallet in the request failed sanctions screening |
 | `403` | `WALLET_BLOCKED` | This wallet may not buy from CatchBack |
@@ -133,7 +133,7 @@ If the chosen odds stop selling before the payment settles, the pack isn't opene
 | `409` | `DISCOUNT_CODE_CUSTOMER_LIMIT` | This customer (or wallet) has used the code as many times as it allows |
 | `409` | `ODDS_UNAVAILABLE` | Those odds aren't selling right now (this is also how a sold-out pack answers); `odds` echoes the choice and `reason` says why: `Out of stock`, `Odds maintenance in progress` or `Not available right now`. Nothing is created |
 | `409` | `CUSTOM_CARDS_UNAVAILABLE` | A custom pack's card was pulled or sold since you priced it; `unavailable` lists them. Nothing is created |
-| `409` | `PRICE_CHANGED` | A custom pack, or a pack after your discount code, now costs more than `max_price`; the body has the new `price` and your `max_price`. Nothing is created, so the same `Idempotency-Key` can be retried with a new `max_price` |
+| `409` | `PRICE_CHANGED` | The pack (a catalog pack's price after any discount code, or a custom pack's live price) now costs more than `max_price`; the body has the new `price` and your `max_price`. Nothing is created, so the same `Idempotency-Key` can be retried with a new `max_price` |
 | `422` | `IDEMPOTENCY_KEY_REUSED` | The key was already used for a different order |
 | `429` | `TOO_MANY_UNPAID_ORDERS` | Crypto Wallet model: this wallet has too many unpaid packs in your program. The body has `unpaid_packs`, `limit` and `retry_after_seconds`. Have it pay one, or wait |
 | `429` | `CUSTOMER_DAILY_LIMIT` | Non-crypto model: this customer has spent their limit for the UTC day. The body has `spent_today`, `limit`, `order_total` and `retry_after_seconds` |

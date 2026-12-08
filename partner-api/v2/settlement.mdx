@@ -18,7 +18,7 @@ The endpoints for catalog, odds, orders, webhooks and keys are the same. Wallet 
 
 ## Your customers
 
-Every call names a customer by `customer`: your id for them, 1-128 characters of `A-Z a-z 0-9 _ . : -`, not dots alone. Use something stable that is not personal data (your internal user id, never an email address or phone number).
+Every call names a customer by `customer`: your id for them, 1-128 characters of `A-Z a-z 0-9 _ . : -`, not dots alone, and not starting with `pool:`. Use something stable that is not personal data (your internal user id, never an email address or phone number).
 
 Ids are trimmed of leading and trailing spaces, and are case-sensitive: `User-1842` and `user-1842` are two customers. The first order for a new id creates that customer's CatchBack account (one refused for your credit limit or a daily limit creates none); later orders with the same id reach the same account. Ids are yours alone: the same id in another partner's program is a different customer. You never see or send our account ids.
 
@@ -44,7 +44,7 @@ An order is refused, and nothing is charged, when:
 | `429` | `CUSTOMER_DAILY_LIMIT` | This customer has spent their limit for the UTC day. Carries `spent_today`, `limit` and `retry_after_seconds`. |
 | `429` | `DAILY_LIMIT` | Your program has spent its daily limit, if it has one. Same fields. |
 | `403` | `CUSTOMER_BLOCKED` | We can't sell to this customer. Don't retry. |
-| `400` | `BAD_CUSTOMER` | `customer` is missing or not 1-128 of the allowed characters. |
+| `400` | `BAD_CUSTOMER` | `customer` is missing, not 1-128 of the allowed characters, only dots, or starts with `pool:`. |
 | `400` | `WALLET_FIELDS_NOT_ACCEPTED` | A wallet field was sent. Send `customer` only. |
 
 **Discount codes.** An order may carry one of your own [discount codes](/partner-api/v2/discount-codes), on one catalog pack. You charge your customer the discounted `customer_price`; your statement is still charged the full `list_price` (the order's `price`), and your credit limit, daily limits and revenue share all count the full price. The discount is yours: it never reduces what you owe us.
@@ -164,7 +164,7 @@ What you owe now, your limits, and one month of entries (`period=YYYY-MM`, the c
   "period": {
     "month": "2026-11", "from": "2026-11-01T00:00:00.000Z", "to": "2026-12-01T00:00:00.000Z",
     "opening_balance": 0, "closing_balance": 236.65,
-    "totals": { "order": { "amount": 250, "entries": 2 }, "sellback": { "amount": -31, "entries": 1 }, "shipping": { "amount": 17.65, "entries": 1 } }
+    "totals": { "order": { "amount": 250, "entries": 10 }, "sellback": { "amount": -31, "entries": 1 }, "shipping": { "amount": 17.65, "entries": 1 } }
   },
   "entries": [
     { "id": "…", "kind": "sellback", "amount": -31, "created_at": "…", "customer": "user-1842", "order_id": null, "card_id": "838a5e7f-…", "sellback_id": "…" }

@@ -40,7 +40,7 @@ If the order is accepted but the pack then can't open, the order ends `refunded`
 | Status | Code | When |
 |---|---|---|
 | `400` | `NOT_PARTNER_SETTLED` | Your program pays through customer wallets |
-| `400` | `BAD_CUSTOMER` | `customer` isn't 1-128 characters of `A-Z a-z 0-9 _ . : -`, or is only dots |
+| `400` | `BAD_CUSTOMER` | `customer` isn't 1-128 characters of `A-Z a-z 0-9 _ . : -`, or is only dots, or starts with `pool:` |
 | `402` | `CREDIT_LIMIT` | The pack's price would take what you owe past your credit limit. Carries `owed`, `credit_limit` and `order_total`. Nothing is charged |
 | `403` | `REWARDS_NOT_ENABLED` | Rewards aren't turned on for your program |
 | `403` | `CUSTOMER_BLOCKED` | The customer can't open packs (self-excluded or banned). The pack stays unopened. Don't retry |

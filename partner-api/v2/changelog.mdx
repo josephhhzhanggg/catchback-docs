@@ -14,6 +14,13 @@ Changes to `v2` are additive: a response can gain fields, an enum can gain value
   - New error codes: `BAD_DISCOUNT_CODE`, `DISCOUNT_CODE_NOT_FOUND`, `DISCOUNT_CODE_NOT_ELIGIBLE`, `DISCOUNT_CODE_NOT_ACTIVE`, `DISCOUNT_CODE_EXHAUSTED`, `DISCOUNT_CODE_CUSTOMER_LIMIT`, `DISCOUNT_OVER_MAX` and `DISCOUNT_CODE_TAKEN`. `Error` gains `max_discount_pct`, `starts_at` and `ends_at`.
 </Update>
 
+<Update label="December 7, 2026" description="Corrections from a fact check against the API">
+  - **`max_price` applies to every order,** not only custom packs: it is the most the customer agreed to pay for one pack, a catalog pack's price or a custom pack's live price. A higher price is `409 PRICE_CHANGED` with `price` and `max_price`.
+  - **Statement entries:** every `order`, `reward_order` and `order_refund` entry has `pack_type` and `idempotency_key` (your own order id). [Get your statement](/partner-api/v2/endpoints/get-settlement) and the OpenAPI spec now list both.
+  - **Customer ids** may not be dots alone, and may not start with `pool:`. Either is `400 BAD_CUSTOMER`.
+  - The example statement on [Non-crypto model](/partner-api/v2/settlement#your-statement-get-settlement) counts 10 bronze orders for its $250.
+</Update>
+
 <Update label="December 7, 2026" description="Corrections from partner testing">
   - **Shipping `max_cost`:** send the estimate rate's `total` (the postage, the card processing fee and any cover premium), not its `amount`. The [quickstart](/partner-api/v2/quickstart#non-crypto-model-in-the-sandbox) and the customer shipment pages still said `amount`, which is refused with `409 PRICE_CHANGED`. A customer shipment rate's `total` is always returned; it is `null` only when you asked for cover and the service has none.
   - **Create a customer shipment** answers with the shipment itself, not wrapped in `{ "shipment": ... }` as the Crypto Wallet create is. [Create a customer shipment](/partner-api/v2/endpoints/create-customer-shipment) now says so up front, and its `cost` includes the processing fee.
