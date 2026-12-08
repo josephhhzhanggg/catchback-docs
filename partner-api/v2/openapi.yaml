@@ -2007,9 +2007,11 @@ paths:
       description: |-
         **non-crypto programs only.** **Rate limit:** 30 a minute, shared with Create an order and Create a customer shipment.
 
-        Sells one vault card back at its current offer (the `sellback.amount` Get a customer's vault shows) and credits the payout to your statement. Nothing is paid out to the customer: you credit them your way. `min_payout` refuses an offer below it, so the customer is never paid less than you showed them.
+        Sells one vault card back at its current offer (the `sellback.amount` Get a customer's vault shows) and credits the payout to your statement. Nothing is paid out to the customer: you credit them your way.
 
-        A card sells once: a retry returns the first sale (`200`, `status: already_sold`) and never sells again, so no `Idempotency-Key` is needed. Retries sent at the same time get the same answer: one sells, the rest return `already_sold`. [Non-crypto model](/partner-api/v2/settlement).
+        Send the `sellback.amount` you showed your customer as `expected_payout`: the sale then pays exactly that amount or nothing, and an offer that has moved since, lower or higher, is `409 PRICE_CHANGED`. `min_payout` is the looser option: it refuses only a lower offer, and a higher one sells at the higher amount. Send one or the other, not both; with neither, the card sells at the offer at that moment.
+
+        A card sells once: a retry returns the first sale (`200`, `status: already_sold`), with its `payout_amount`, whatever `expected_payout` or `min_payout` it sends, and never sells again, so no `Idempotency-Key` is needed. Retries sent at the same time get the same answer: one sells, the rest return `already_sold`. Book the `payout_amount` in the response and key your ledger on `transaction_id`. [Non-crypto model](/partner-api/v2/settlement), [Sell-back prices](/partner-api/v2/prices#sell-back-prices).
       parameters:
         - $ref: '#/components/parameters/Customer'
         - name: card_id
@@ -2023,7 +2025,7 @@ paths:
         content:
           application/json:
             schema: { $ref: '#/components/schemas/CustomerSellbackRequest' }
-            example: { min_payout: 30 }
+            example: { expected_payout: 31 }
       responses:
         '201':
           description: Sold. The payout is on your statement.
@@ -2031,14 +2033,14 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/CustomerSellbackResponse' }
               example:
-                sellback: { status: sold, card_id: 838a5e7f-dc62-4618-ad4a-cf015de20536, transaction_id: 5b1e2c3d-4f5a-4b6c-8d7e-9f0a1b2c3d4e, payout_amount: 31, payout_rate: 1, on_statement: true }
+                sellback: { status: sold, card_id: 838a5e7f-dc62-4618-ad4a-cf015de20536, transaction_id: 5b1e2c3d-4f5a-4b6c-8d7e-9f0a1b2c3d4e, payout_amount: 31, payout_rate: 1, on_statement: true, statement_entry_id: 2e8c4d6f-1a3b-4c5d-9e7f-8a9b0c1d2e3f }
         '200':
           description: Already sold. The first sale, unchanged; nothing is sold or credited again.
           content:
             application/json:
               schema: { $ref: '#/components/schemas/CustomerSellbackResponse' }
               example:
-                sellback: { status: already_sold, card_id: 838a5e7f-dc62-4618-ad4a-cf015de20536, transaction_id: 5b1e2c3d-4f5a-4b6c-8d7e-9f0a1b2c3d4e, payout_amount: 31, payout_rate: null, on_statement: true }
+                sellback: { status: already_sold, card_id: 838a5e7f-dc62-4618-ad4a-cf015de20536, transaction_id: 5b1e2c3d-4f5a-4b6c-8d7e-9f0a1b2c3d4e, payout_amount: 31, payout_rate: 1, on_statement: true, statement_entry_id: 2e8c4d6f-1a3b-4c5d-9e7f-8a9b0c1d2e3f }
         '400':
           description: |-
             - `NOT_PARTNER_SETTLED`: your program pays through customer wallets; sell back with a quote and a burn.
@@ -2047,6 +2049,7 @@ paths:
             - `BAD_JSON`: the body isn't JSON.
             - `BAD_CATEGORY`: `category` isn't one of the catalogs.
             - `BAD_MIN_PAYOUT`: `min_payout` isn't a non-negative number.
+            - `BAD_EXPECTED_PAYOUT`: `expected_payout` isn't a non-negative number, or was sent together with `min_payout`.
             - `SELLBACK_REFUSED`: the sale itself was refused, for example a card that was shipped or is on its way out. The message says why. Nothing is sold.
           content:
             application/json:
@@ -2063,11 +2066,11 @@ paths:
               schema: { $ref: '#/components/schemas/Error' }
               example: { error: That card was not pulled into this customer's vault by this program., code: CARD_NOT_IN_VAULT }
         '409':
-          description: '`PRICE_CHANGED`: the current offer is below `min_payout`; the body has the current `payout_amount` and `payout_rate`. Nothing is sold. The sale''s own refusals keep their status and `code`: `409` `CARD_IN_BATTLE`, `CARD_LISTED_ON_MARKETPLACE`, `SHOP_PURCHASE_NOT_SELLABLE` or `GOODS_NOT_SELLABLE`, `403` `NO_PURCHASE_RECORD` (a sealed item with no purchase record), and `SELLBACK_REFUSED` (usually `400`) for any other.'
+          description: '`PRICE_CHANGED`: the current offer isn''t `expected_payout` (lower or higher), or is below `min_payout`; the body has the current `payout_amount` and `payout_rate`. Nothing is sold: show the new amount and ask your customer again. The sale''s own refusals keep their status and `code`: `409` `CARD_IN_BATTLE`, `CARD_LISTED_ON_MARKETPLACE`, `SHOP_PURCHASE_NOT_SELLABLE` or `GOODS_NOT_SELLABLE`, `403` `NO_PURCHASE_RECORD` (a sealed item with no purchase record), and `SELLBACK_REFUSED` (usually `400`) for any other.'
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
-              example: { error: 'This sell-back pays 29.5, below your min_payout of 30', code: PRICE_CHANGED, payout_amount: 29.5, payout_rate: 1 }
+              example: { error: 'This sell-back pays 29.5, not the 31 expected', code: PRICE_CHANGED, payout_amount: 29.5, payout_rate: 1 }
         '429': { $ref: '#/components/responses/RateLimited' }
         '500': { $ref: '#/components/responses/ServerError' }
         '503': { $ref: '#/components/responses/AuthUnavailable' }
@@ -2574,7 +2577,7 @@ paths:
       description: |-
         One webhook per key. The first call registers it and answers `201` with the signing secret: **the secret is shown once; store it.** Calling again changes the URL and answers `200` with `secret: null` (the secret stays the same). To get a new secret, delete the webhook and register again.
 
-        The URL must be a public `https://` URL on port 443, with a hostname (not an IP address) and no login in it, up to 2048 characters. The sandbox has the same rule. Events: `nft_order.updated`, `sellback.updated`, `nft_shipment.updated`, `reward.granted` (Non-crypto model with rewards on), and `ping` from Test a webhook.
+        The URL must be a public `https://` URL on port 443, with a hostname (not an IP address) and no login in it, up to 2048 characters. The sandbox has the same rule. Events: `nft_order.updated`, `sellback.updated`, `nft_shipment.updated`, `reward.granted` (Non-crypto model with rewards on), and `ping` from Test a webhook. There is no list of events to pick: the body takes only `url`, and the webhook receives every event type of your model, including `sellback.updated`.
       requestBody:
         required: true
         content:
@@ -3220,7 +3223,7 @@ webhooks:
       operationId: sellbackUpdatedEvent
       summary: Sell-back updated
       description: |-
-        **We send this to your webhook URL.** Crypto Wallet model: a sell-back payout changed status: `pending` (the burn was seen), `sending`, `sent`, `held`, `failed`; `data.quote` is the quote as Get a sell-back quote returns it. Non-crypto model: a customer's card was sold back and its payout credited to your statement; `data.sellback` is that credit (`status: credited`). Setup, signatures and retries: [Webhooks](/partner-api/v2/webhooks).
+        **We send this to your webhook URL.** Crypto Wallet model: a sell-back payout changed status: `pending` (the burn was seen), `sending`, `sent`, `held`, `failed`; `data.quote` is the quote as Get a sell-back quote returns it. Non-crypto model: a customer's card was sold back and its payout credited to your statement; `data.sellback` is that credit (`status: credited`), sent once per sale, seconds after the sell-back call (or, if that call answered `on_statement: false`, once the statement line is written). A retry that answers `already_sold` sends no new event. `sellback.id` is the sell-back response's `transaction_id`, and `amount` its `payout_amount`. Setup, signatures and retries: [Webhooks](/partner-api/v2/webhooks).
       security:
         - {}
       parameters:
@@ -3250,20 +3253,38 @@ webhooks:
                           required: [sellback]
                           properties:
                             sellback: { $ref: '#/components/schemas/SettledSellbackCredit' }
-            example:
-              id: evt_7d1c3a5e9b2f4c6e8a0d1b3c5e7f9a12
-              type: sellback.updated
-              created_at: '2026-11-16T18:23:40.551Z'
-              data:
-                quote:
-                  quote_id: 0x5e0c...91ab
-                  status: redeemed
-                  amount_usd: 330
-                  holder: 0x8f3c...e21a
-                  payout: { chain: 'evm:8453', address: 0x8f3c...e21a, status: sent, tx_hash: 0x77d0..., held: false }
-                  expires_at: '2026-11-16T18:30:00.000Z'
-                  redeemed_at: '2026-11-16T18:21:13.000Z'
-                  burn_tx: 0x3be1...
+            examples:
+              crypto_wallet:
+                summary: Crypto Wallet model
+                value:
+                  id: evt_7d1c3a5e9b2f4c6e8a0d1b3c5e7f9a12
+                  type: sellback.updated
+                  created_at: '2026-11-16T18:23:40.551Z'
+                  data:
+                    quote:
+                      quote_id: 0x5e0c...91ab
+                      status: redeemed
+                      amount_usd: 330
+                      holder: 0x8f3c...e21a
+                      payout: { chain: 'evm:8453', address: 0x8f3c...e21a, status: sent, tx_hash: 0x77d0..., held: false }
+                      expires_at: '2026-11-16T18:30:00.000Z'
+                      redeemed_at: '2026-11-16T18:21:13.000Z'
+                      burn_tx: 0x3be1...
+              non_crypto:
+                summary: Non-crypto model
+                value:
+                  id: evt_2a6c9e1f4b7d0a3c5e8f1b2d4a6c8e0f
+                  type: sellback.updated
+                  created_at: '2026-11-24T18:12:40.551Z'
+                  data:
+                    sellback:
+                      id: 5b1e2c3d-4f5a-4b6c-8d7e-9f0a1b2c3d4e
+                      status: credited
+                      customer: user-1842
+                      card_id: 838a5e7f-dc62-4618-ad4a-cf015de20536
+                      amount: 31
+                      statement_entry_id: 2e8c4d6f-1a3b-4c5d-9e7f-8a9b0c1d2e3f
+                      created_at: '2026-11-24T18:12:40.551Z'
       responses:
         '200': { $ref: '#/components/responses/WebhookAck' }
   nft_shipment.updated:
@@ -4002,6 +4023,7 @@ components:
         - CUSTOMER_UNAVAILABLE
         - BAD_CARD
         - BAD_MIN_PAYOUT
+        - BAD_EXPECTED_PAYOUT
         - CARD_NOT_IN_VAULT
         - CARDS_NOT_IN_VAULT
         - CARDS_NOT_SHIPPABLE
@@ -5246,21 +5268,23 @@ components:
       type: object
       properties:
         category: { $ref: '#/components/schemas/ItemCategory', description: 'The card''s `category` from the vault. Only needed when the customer holds two cards with the same id in different catalogs; without it, the one from the newest order is sold.' }
-        min_payout: { type: number, minimum: 0, description: 'The least to accept, in dollars. A lower current offer is refused with `PRICE_CHANGED` and nothing is sold. Send the `sellback.amount` of a read made right before.' }
+        expected_payout: { type: number, minimum: 0, description: 'The exact payout to accept, in dollars: the `sellback.amount` of a read made right before, as shown to your customer. A different current offer, lower or higher, is refused with `PRICE_CHANGED` and nothing is sold. Not with `min_payout` (`BAD_EXPECTED_PAYOUT`).' }
+        min_payout: { type: number, minimum: 0, description: 'The least to accept, in dollars. A lower current offer is refused with `PRICE_CHANGED` and nothing is sold; a higher one sells at the higher amount. Prefer `expected_payout`. Not with `expected_payout`.' }
     CustomerSellbackResponse:
       type: object
       required: [sellback]
       properties:
         sellback:
           type: object
-          required: [status, card_id, transaction_id, payout_amount, payout_rate, on_statement]
+          required: [status, card_id, transaction_id, payout_amount, payout_rate, on_statement, statement_entry_id]
           properties:
             status: { type: string, enum: [sold, already_sold], description: '`already_sold`: a retry; this is the first sale, unchanged.' }
             card_id: { type: string }
             transaction_id: { type: string, description: 'The sale. The statement entry''s `sellback_id`.' }
-            payout_amount: { type: number, description: 'Credited to your statement, in dollars.' }
-            payout_rate: { type: [number, 'null'], description: 'The rate paid (1 = 100%). Null on `already_sold`.' }
-            on_statement: { type: boolean, description: 'Whether the credit is on your statement yet. Rarely false, and then it is added shortly.' }
+            payout_amount: { type: number, description: 'Credited to your statement, in dollars. With `expected_payout`, always the amount you sent. On `already_sold`, the first sale''s amount: book this number.' }
+            payout_rate: { type: [number, 'null'], description: 'The rate paid (1 = 100%). Can be null on `already_sold`.' }
+            on_statement: { type: boolean, description: 'Whether the credit is on your statement yet. Rarely false, and then it is added within minutes and the `sellback.updated` webhook follows.' }
+            statement_entry_id: { type: [string, 'null'], format: uuid, description: 'The statement line for this sale: the entry''s `id` in Get your statement and `statement_entry_id` in the `sellback.updated` webhook. Null while `on_statement` is false.' }
     CardIdList:
       type: array
       minItems: 1
@@ -5346,16 +5370,16 @@ components:
         address_removed: { type: boolean, description: 'Present and true once the address has been deleted.' }
     SettledSellbackCredit:
       type: object
-      description: Non-crypto model. A customer card sold back, its payout credited to your statement (the sellback.updated webhook).
+      description: Non-crypto model. A customer card sold back, its payout credited to your statement (the sellback.updated webhook). Sent once per sale.
       required: [id, status, customer, card_id, amount, statement_entry_id, created_at]
       properties:
-        id: { type: string, description: "The sale; the statement entry's sellback_id." }
+        id: { type: string, description: "The sale: the sell-back response's `transaction_id` and the statement entry's `sellback_id`. Key your ledger on it." }
         status: { type: string, const: credited }
         customer: { type: [string, 'null'], description: Your id for the customer. }
-        card_id: { type: [string, 'null'] }
-        amount: { type: number, description: 'Credited to your statement, in dollars.' }
-        statement_entry_id: { type: string, format: uuid }
-        created_at: { type: string, format: date-time }
+        card_id: { type: [string, 'null'], description: "The card sold back: its `card.id` in the customer's vault." }
+        amount: { type: number, description: 'Credited to your statement, in dollars: the sell-back response''s `payout_amount`.' }
+        statement_entry_id: { type: string, format: uuid, description: "The statement line: its `id` in Get your statement, and the sell-back response's `statement_entry_id`." }
+        created_at: { type: string, format: date-time, description: 'When the credit went on your statement.' }
       example:
         id: 5b1e7c2a-0d4f-4e8b-9a61-3c2f8d0e1b47
         status: credited

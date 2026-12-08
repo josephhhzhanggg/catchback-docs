@@ -84,6 +84,7 @@
             "group": "Concepts",
             "pages": [
               "partner-api/v2/orders",
+              "partner-api/v2/prices",
               "partner-api/v2/verify-a-pull",
               "partner-api/v2/localization",
               "partner-api/v2/odds",

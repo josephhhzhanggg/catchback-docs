@@ -8,7 +8,7 @@ Scope: `nft:orders`
 
 For [Non-crypto model](/partner-api/v2/settlement) programs only; a Crypto Wallet program gets `400 NOT_PARTNER_SETTLED` and reads [a token](/partner-api/v2/endpoints/get-token) instead.
 
-One card the customer holds through your program, exactly as [Get a customer's vault](/partner-api/v2/endpoints/get-customer-vault) lists it: the card as it is right now (its current market value, grade, cert and images), the order that pulled it, its value when pulled and what a sell-back pays right now. Use it to refresh one card without reading the whole vault, for example when your customer opens it, and right before a sell-back: send its `sellback.amount` as `min_payout`.
+One card the customer holds through your program, exactly as [Get a customer's vault](/partner-api/v2/endpoints/get-customer-vault) lists it: the card as it is right now (its current market value, grade, cert and images), the order that pulled it, its value when pulled and what a sell-back pays right now. Use it to refresh one card without reading the whole vault, for example when your customer opens it, and right before a sell-back: send its `sellback.amount` as `expected_payout`, and the sale pays exactly that amount or nothing.
 
 It is never a catalog lookup: a card your program didn't pull into this customer's vault, or one sold back or shipped since, is `404 CARD_NOT_IN_VAULT`.
 
@@ -39,7 +39,7 @@ A vault card, the same object as one entry of the vault's `cards`.
 <ResponseField name="pulled_at" type="string" />
 <ResponseField name="value_at_pull" type="number">The card's value when it was pulled, in dollars. Never changes; `card.market_value` is today's.</ResponseField>
 <ResponseField name="sellback" type="object">
-  What a sell-back pays right now: `amount`, `rate`, `fresh`, `fresh_until` and `locked_until`, as on [Get a customer's vault](/partner-api/v2/endpoints/get-customer-vault). Send `amount` as `min_payout` when you [sell it back](/partner-api/v2/endpoints/sell-back-customer-card).
+  What a sell-back pays right now: `amount`, `rate`, `fresh`, `fresh_until` and `locked_until`, as on [Get a customer's vault](/partner-api/v2/endpoints/get-customer-vault). Send `amount` as `expected_payout` when you [sell it back](/partner-api/v2/endpoints/sell-back-customer-card): an offer that has moved since, up or down, is refused with `409 PRICE_CHANGED` and nothing is sold.
 </ResponseField>
 
 ## Errors

@@ -18,6 +18,7 @@ curl -X POST https://sandbox.catchbackcards.com/api/partner/v2/webhooks \
 
 The response is **201** the first time, with the signing secret. **The secret is shown once; store it.** It starts `whsec_`.
 
+- **Every event type, with no list to pick.** You send only the `url`, and the webhook receives every event below that your model produces.
 - **One webhook per key.** Calling [`POST /webhooks`](/partner-api/v2/endpoints/register-webhook) again changes the URL and answers **200** with `"secret": null`: the secret stays the same. To get a new secret, [`DELETE`](/partner-api/v2/endpoints/delete-webhook) the webhook and register again. The webhook's `id` is your key's `id`.
 - **The URL** must be a public `https://` URL on port 443, with a hostname (not an IP address) and no login in it, up to 2048 characters. The [sandbox](/partner-api/v2/quickstart) has the same rule: to receive on your own machine, use a tunnel such as ngrok.
 - [`GET /webhooks`](/partner-api/v2/endpoints/list-webhooks) shows it (never the secret), and [`POST /webhooks/{id}/test`](/partner-api/v2/endpoints/test-webhook) sends a signed `ping` right now and tells you how your receiver answered.
@@ -43,7 +44,7 @@ Every event is a JSON `POST` with this envelope:
 | `nft_shipment.updated` | A shipment is paid (`ready`), a token is burned (`redeemed`), or the box moves: `fulfilment.status` `pending`, `processing`, `shipped`, `delivered`, `cancelled`, `needs_review` | `{ "shipment": ... }`: the token's shipment with its `fulfilment` (below) |
 | | **Non-crypto model:** the same three types, with the customer by your id instead of a wallet, plus `reward.granted` | |
 | `nft_order.updated` | The order opens into the vault (`in_vault`) or is refused (`refund_due`/`refunded`), sent seconds after the pack opens. `accepted` never sends an event — it is the state the order is created in. The `in_vault` event is sent even when [Create an order](/partner-api/v2/endpoints/create-order) already answered `in_vault`, so handle it idempotently | `{ "order": ... }`, with `custody: "vault"` and `customer` |
-| `sellback.updated` | A sell-back is credited to your statement, sent seconds after [the sell-back](/partner-api/v2/settlement) is made | `{ "sellback": { "id", "status": "credited", "customer", "card_id", "amount", "statement_entry_id", "created_at" } }` |
+| `sellback.updated` | A sell-back is credited to your statement, sent once per sale, seconds after [the sell-back](/partner-api/v2/endpoints/sell-back-customer-card) is made. A retry that answers `already_sold` sends no new event | `{ "sellback": { "id", "status": "credited", "customer", "card_id", "amount", "statement_entry_id", "created_at" } }`, [below](#non-crypto-sell-back-event) |
 | `nft_shipment.updated` | A customer shipment is created (`processing`, its first event) or moves: `shipped`, `delivered`, `cancelled` | `{ "shipment": ... }` as [`GET /customers/{customer}/shipments`](/partner-api/v2/settlement) lists it, plus `customer` |
 | `reward.granted` | With [customer rewards](/partner-api/v2/rewards) on: a customer earned a reward pack. Sent once per pack | `{ "customer": ..., "reward_pack": ... }`, the pack at `unopened`, as [`GET /customers/{customer}/reward-packs`](/partner-api/v2/endpoints/list-customer-reward-packs) lists it |
 | `ping` | You called [`POST /webhooks/{id}/test`](/partner-api/v2/endpoints/test-webhook) | `{ "webhook_id": "<id>" }` |
@@ -54,6 +55,43 @@ Every event is a JSON `POST` with this envelope:
 - **Shipments:** `data.shipment` has the fields of the one-token shape: `quote_id`, `token_id`, `status`, `shipping_cost`, `holder`, `expires_at`, `paid_at`, `burn` and `fulfilment`, plus `shipment_id`: the box's id on a multi-token shipment, else the token's `quote_id`. Each event is about one token (its `quote_id`). When a multi-token box moves (`fulfilment` changes), every token burned into it gets its own event, with the same `shipment_id`, and `shipping_cost` is the whole box's postage. `GET /shipments/{shipment_id}` (or any token's `quote_id`) returns the whole box. On Solana `burn` is null in the event: fetch the GET for a fresh transaction.
 - **A burn window lapsing sends no event.** Watch `expires_at` and [renew](/partner-api/v2/endpoints/renew-shipment).
 - **Test events:** your manager (`catchbackcards.com/<slug>/admin/api`, Webhooks) can send any of these types as a test: signed like a real event, sent once, with `"test": true` in `data` and `test_` ids. Ignore them in production. The same tab shows each delivery's payload, retries a failed one and rotates the signing secret (the next delivery is signed with the new one).
+
+### Non-crypto sell-back event
+
+On the Non-crypto model, `sellback.updated` is sent once for each card you [sell back](/partner-api/v2/endpoints/sell-back-customer-card), when its payout is credited to your statement:
+
+```json
+{
+  "id": "evt_2a6c9e1f4b7d0a3c5e8f1b2d4a6c8e0f",
+  "type": "sellback.updated",
+  "created_at": "2026-11-24T18:12:40.551Z",
+  "data": {
+    "sellback": {
+      "id": "5b1e2c3d-4f5a-4b6c-8d7e-9f0a1b2c3d4e",
+      "status": "credited",
+      "customer": "user-1842",
+      "card_id": "838a5e7f-dc62-4618-ad4a-cf015de20536",
+      "amount": 31,
+      "statement_entry_id": "2e8c4d6f-1a3b-4c5d-9e7f-8a9b0c1d2e3f",
+      "created_at": "2026-11-24T18:12:40.551Z"
+    }
+  }
+}
+```
+
+| Field | What it is |
+|---|---|
+| `id` | The sale: the sell-back response's `transaction_id`, and the statement entry's `sellback_id`. Key your ledger on it |
+| `status` | Always `credited` |
+| `customer` | Your id for the customer |
+| `card_id` | The card sold back: its `card.id` in the customer's vault |
+| `amount` | Credited to your statement, in dollars: the sell-back response's `payout_amount` |
+| `statement_entry_id` | The statement line: its `id` in [Get your statement](/partner-api/v2/endpoints/get-settlement), and the sell-back response's `statement_entry_id` |
+| `created_at` | When the credit went on your statement |
+
+- It usually arrives seconds after the sell-back call. If that call answered `on_statement: false`, it comes when the statement line is written, within minutes.
+- The sell-back response already has everything in it, so the event is for keeping a second system in step, or for catching a sale whose response you lost.
+- The event has no `payout_rate`; the sell-back response has it.
 
 ## Delivery and retries
 
