@@ -55,7 +55,7 @@ Tier ids, in the API: `bronze`, `silver`, `gold`, `emerald`, `diamond`, `sapphir
 }
 ```
 
-`tier` is null below Bronze; `next_tier` is null at Obsidian. A customer you haven't sold to gets zeros. `POST /orders` answers `accepted` before the pack opens, so it carries no progress: read this after the order's `nft_order.updated` reaches `in_vault`.
+`tier` is null below Bronze; `next_tier` is null at Obsidian. A customer you haven't sold to gets zeros. The order response carries no progress: read this once the order is `in_vault`, either in the `POST /orders` response or, when that answered `accepted`, after the order's `nft_order.updated` reaches `in_vault`.
 
 ## Reward packs
 

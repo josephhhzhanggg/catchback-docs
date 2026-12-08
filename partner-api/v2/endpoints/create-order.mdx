@@ -13,7 +13,7 @@ A refused order creates nothing. There is no limit on how much a wallet buys and
 The examples order `bronze`. Use a pack that is selling: pick one with `available: true` from [List packs](/partner-api/v2/endpoints/list-packs) (and odds whose `available` is true on [Get a pack's odds and pool](/partner-api/v2/endpoints/get-pack-pool)). Not every pack is stocked in the sandbox.
 
 <Note>
-  **non-crypto programs** ([Non-crypto model](/partner-api/v2/settlement)): send `customer`, your own id for the customer, and no wallet fields: `recipient`, `refund_address`, `partner_user_ref`, `holder`, `payout_chain` or `payout_address` is refused with `WALLET_FIELDS_NOT_ACCEPTED`. There is no payment step: the order is charged to your statement when it is accepted and the response is the order at `accepted`, with no `payment`. Each pack then opens off your request, and `nft_order.updated` marks it `in_vault` instead of `minted` (or `refunded`, with the price taken back off your statement, if it can't open). The order has `custody: "vault"` and `customer`, and `recipient` and `mint_chain` are null. The first order for a new `customer` creates that customer. Your credit limit and daily limits apply.
+  **non-crypto programs** ([Non-crypto model](/partner-api/v2/settlement)): send `customer`, your own id for the customer, and no wallet fields: `recipient`, `refund_address`, `partner_user_ref`, `holder`, `payout_chain` or `payout_address` is refused with `WALLET_FIELDS_NOT_ACCEPTED`. There is no payment step: the order is charged to your statement when it is accepted, and each pack opens at once. The response waits for them (usually 1-2 seconds), so each unit comes back `in_vault` with its `pull`, including the card's `image_url` and `sellback`, and no `payment`: you need no polling and no card read to show the result. A pack that can't open comes back `refunded`, with the price taken back off your statement. If the packs take longer than 5 seconds, or you send `wait: false`, the response is the order at `accepted` instead, and `nft_order.updated` marks each unit `in_vault` when it opens. The order has `custody: "vault"` and `customer`, and `recipient` and `mint_chain` are null. The first order for a new `customer` creates that customer. Your credit limit and daily limits apply.
 </Note>
 
 <Note>
@@ -47,7 +47,7 @@ The examples order `bronze`. Use a pack that is selling: pick one with `availabl
   As for [List packs](/partner-api/v2/endpoints/list-packs).
 </ParamField>
 <ParamField body="odds" type="string">
-  `standard`, `hot`, `chill` or `fifty_fifty`: one the pack sells. Default: `standard`. Classic odds are not sold to partners. See [Odds](/partner-api/v2/odds).
+  `standard`, `hot`, `chill`, `fifty_fifty` or `classic`: one the pack sells (its `odds` in [List packs](/partner-api/v2/endpoints/list-packs)). Default: the pack's `default_odds`, which is `standard` wherever it sells, else the pack's one odds. `classic` is sold only on the classic-only packs (the CatchBox watch packs), where it is the only choice; on any other pack it is `400 BAD_ODDS`, with `odds` listing what that pack sells. See [Odds](/partner-api/v2/odds).
 </ParamField>
 <ParamField body="quantity" type="integer" default="1">
   1-10 packs. 2 or more makes a [multi-pack order](/partner-api/v2/orders#multi-pack-orders).
@@ -60,6 +60,9 @@ The examples order `bronze`. Use a pack that is selling: pick one with `availabl
 </ParamField>
 <ParamField body="partner_user_ref" type="string">
   Crypto Wallet model: your opaque user id (1-128 characters of `A-Z a-z 0-9 _ . : -`). A malformed one is refused (`BAD_PARTNER_USER_REF`), never dropped. Never put personal data here. Refused on a non-crypto program (`WALLET_FIELDS_NOT_ACCEPTED`), where `customer` names the customer.
+</ParamField>
+<ParamField body="wait" type="boolean" default="true">
+  **non-crypto programs only.** By default the response waits, up to 5 seconds, for the packs to open. Send `false` to get the order at `accepted` at once and follow it with `nft_order.updated`. Anything but `true` or `false` is `400 BAD_WAIT`.
 </ParamField>
 <ParamField body="customer" type="string">
   **non-crypto programs only, and required there.** Your own id for the customer: 1-128 characters of `A-Z a-z 0-9 _ . : -`, not dots alone, and not starting with `pool:`. Use something stable that is not personal data (your internal user id, never an email address or phone number). Leading and trailing spaces are trimmed; ids are case-sensitive. The same `Idempotency-Key` with a different `customer` is `422`. Sent to a Crypto Wallet program, it is refused with `NOT_PARTNER_SETTLED`.
@@ -74,7 +77,7 @@ The examples order `bronze`. Use a pack that is selling: pick one with `availabl
   <Expandable title="order">
     <ResponseField name="order_id" type="string">Your `Idempotency-Key`.</ResponseField>
     <ResponseField name="id" type="string">Our id. Either works in `GET /orders/{id}`.</ResponseField>
-    <ResponseField name="status" type="string">`awaiting_payment`; on a non-crypto program, `accepted` while its packs open, then `in_vault`. See [Orders and statuses](/partner-api/v2/orders).</ResponseField>
+    <ResponseField name="status" type="string">`awaiting_payment`; on a non-crypto program, normally `in_vault` (the packs already open), or `accepted` past the 5-second wait or with `wait: false`. See [Orders and statuses](/partner-api/v2/orders).</ResponseField>
     <ResponseField name="pack_type" type="string">`custom` on a custom pack.</ResponseField>
     <ResponseField name="category" type="string">`custom` on a custom pack.</ResponseField>
     <ResponseField name="odds" type="string | null">The odds the pack is opened at. Null on a custom pack.</ResponseField>

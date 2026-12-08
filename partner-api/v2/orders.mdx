@@ -28,7 +28,7 @@ awaiting_payment ──payment settles──▶ paid ──pack opened──▶ 
 
 ## Order statuses: Non-crypto model
 
-There's no payment step: the order is charged to your statement when it's accepted, and each pack opens off your request — `nft_order.updated` tells you when it lands.
+There's no payment step: the order is charged to your statement when it's accepted, and each pack opens at once. [Create an order](/partner-api/v2/endpoints/create-order) waits for the packs, so its response is normally already `in_vault`, each pull with the card's image and sell-back offer. Only when a pack takes longer than 5 seconds (or you send `wait: false`) does it answer `accepted`; then `nft_order.updated` tells you when it lands.
 
 ```text
 accepted ──pack opened──▶ in_vault
@@ -37,7 +37,7 @@ accepted ──pack opened──▶ in_vault
 
 | Status | Meaning | Final? |
 |---|---|---|
-| `accepted` | Charged to your statement; its packs are opening off your request | no |
+| `accepted` | Charged to your statement; its packs are still opening. Create an order answers this only past its 5-second wait, or with `wait: false` | no |
 | `in_vault` | The pack opened: `pull` is set and the item is in the customer's vault ([`GET /customers/{customer}/vault`](/partner-api/v2/settlement)) | **yes** |
 | `refunded` | The pack couldn't open (for example it sold out in between). The order is taken back off your statement as an `order_refund` entry; `failure_reason` says why | **yes** |
 
@@ -48,6 +48,7 @@ These orders also carry `custody: "vault"` and `customer`, and never a `token`, 
 Once paid and opened, the order carries:
 
 - `pull`: the item pulled (`card_id`, `category`, `name`, `value`, `pulled_at`). `category` is the pack's, or `singles` for a raw single. `pull.value` is the item's value when it was pulled; it anchors the [sell-back offer](/partner-api/v2/sell-back).
+  On the Non-crypto model, while the customer holds the card, the pull also has `image_url` and `sellback` (`amount`, `rate`, `fresh`, `fresh_until`, `locked_until`), exactly as [their vault](/partner-api/v2/endpoints/get-customer-vault) lists them, so you can show the card and its offer without reading it. Both are left out once the card was sold back, shipped or pulled again on a newer order.
 - `token` (Crypto Wallet model only): the NFT. On EVM it has `chain`, `contract`, `token_id`, `status` and `tx`; on a Solana program it has `collection` and `asset` instead of `contract`.
 
 `token.status`: `pending` (reserved, not sent), `submitted`, `confirmed`, `failed` (being retried), or `burned` once the token has been sold back or shipped.

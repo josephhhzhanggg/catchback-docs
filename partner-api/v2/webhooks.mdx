@@ -42,7 +42,7 @@ Every event is a JSON `POST` with this envelope:
 | `sellback.updated` | A sell-back payout changes status: `pending` (the burn was seen), `sending`, `sent`, `held`, `failed` | `{ "quote": ... }`, as [`GET /quotes/{quoteId}`](/partner-api/v2/endpoints/get-quote) returns it |
 | `nft_shipment.updated` | A shipment is paid (`ready`), a token is burned (`redeemed`), or the box moves: `fulfilment.status` `pending`, `processing`, `shipped`, `delivered`, `cancelled`, `needs_review` | `{ "shipment": ... }`: the token's shipment with its `fulfilment` (below) |
 | | **Non-crypto model:** the same three types, with the customer by your id instead of a wallet, plus `reward.granted` | |
-| `nft_order.updated` | The order opens into the vault (`in_vault`) or is refused (`refund_due`/`refunded`). `accepted` never sends an event — it is the state the order is created in | `{ "order": ... }`, with `custody: "vault"` and `customer` |
+| `nft_order.updated` | The order opens into the vault (`in_vault`) or is refused (`refund_due`/`refunded`). `accepted` never sends an event — it is the state the order is created in. The `in_vault` event is sent even when [Create an order](/partner-api/v2/endpoints/create-order) already answered `in_vault`, so handle it idempotently | `{ "order": ... }`, with `custody: "vault"` and `customer` |
 | `sellback.updated` | A sell-back is credited to your statement | `{ "sellback": { "id", "status": "credited", "customer", "card_id", "amount", "statement_entry_id", "created_at" } }` |
 | `nft_shipment.updated` | A customer shipment is created (`processing`, its first event) or moves: `shipped`, `delivered`, `cancelled` | `{ "shipment": ... }` as [`GET /customers/{customer}/shipments`](/partner-api/v2/settlement) lists it, plus `customer` |
 | `reward.granted` | With [customer rewards](/partner-api/v2/rewards) on: a customer earned a reward pack. Sent once per pack | `{ "customer": ..., "reward_pack": ... }`, the pack at `unopened`, as [`GET /customers/{customer}/reward-packs`](/partner-api/v2/endpoints/list-customer-reward-packs) lists it |
@@ -112,7 +112,7 @@ Poll, within the [request limits](/partner-api/v2/limits-and-compliance), when y
 
 | Waiting for | Poll | Every | Until |
 |---|---|---|---|
-| An order to finish | `GET /orders/{id}` | 5-10 s while `paid` or `rolled` (`accepted` on the Non-crypto model); 30 s while `awaiting_payment` | `minted` (`in_vault` on the Non-crypto model), `expired`, `refunded` (or `completed` for a multi-pack order) |
+| An order to finish | `GET /orders/{id}` | 5-10 s while `paid` or `rolled` (`accepted` on the Non-crypto model, which Create an order answers only past its 5-second wait or with `wait: false`); 30 s while `awaiting_payment` | `minted` (`in_vault` on the Non-crypto model), `expired`, `refunded` (or `completed` for a multi-pack order) |
 | A sell-back payout | `GET /quotes/{quoteId}` | 15-30 s | `payout.status` is `sent` (or `held`: then hourly) |
 | A shipping payment | `GET /shipments/{id}` | 10-30 s | `status` is `ready` |
 | A shipment | `GET /shipments/{id}` | every few minutes until `delivered`; hourly once `shipped` is fine | `fulfilment.status` reaches `delivered` |

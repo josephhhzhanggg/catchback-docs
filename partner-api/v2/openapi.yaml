@@ -176,7 +176,7 @@ paths:
         - $ref: '#/components/parameters/PackCategory'
         - name: odds
           in: query
-          description: One the pack sells. Default `standard`.
+          description: One the pack sells. Default the pack's `default_odds` (`standard` wherever it sells, else the pack's one choice).
           schema: { $ref: '#/components/schemas/Odds' }
       responses:
         '200':
@@ -216,7 +216,7 @@ paths:
           description: |-
             - `BAD_PACK`: `pack_type` missing (or over 100 characters).
             - `BAD_CATEGORY`: unknown `category`.
-            - `BAD_ODDS`: `odds` isn't `standard`, `hot`, `chill` or `fifty_fifty` (Classic odds are not sold to partners), or isn't one the pack sells to your program; in the second case `odds` lists the choices it sells.
+            - `BAD_ODDS`: `odds` isn't `standard`, `hot`, `chill`, `fifty_fifty` or `classic`, or isn't one the pack sells to your program (`classic` is sold only on the classic-only packs (the CatchBox watch packs), where it is the only choice); in the second case `odds` lists the choices it sells.
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
@@ -380,7 +380,7 @@ paths:
 
         **Discount codes:** send one of your own codes as `discount_code`, on one catalog pack (`quantity` 1, never `custom`), with `max_price` set to the `customer_price` from Estimate an order. On the Crypto Wallet model the customer pays the discounted price (`price`, `payment.amount`) and the discount comes off your revenue share; on the Non-crypto model your statement is still charged the full price. A code that can't apply is refused, never ignored. [Discount codes](/partner-api/v2/discount-codes).
 
-        **non-crypto programs:** send `customer` (your id for the customer) and no wallet fields (`recipient`, `refund_address`, `partner_user_ref`, `holder`, `payout_chain`, `payout_address`): sending any of them is `400 WALLET_FIELDS_NOT_ACCEPTED`. There is no payment step: the order is charged to your statement when it is accepted and the response is the order at `accepted`, with no `payment`; each pack then opens off your request, `nft_order.updated` marking it `in_vault` (or `refunded`, with the price taken back off your statement, if it can't open). The order has `custody: vault` and `customer`, and `recipient` and `mint_chain` are null. The first order for a new `customer` creates that customer. [Non-crypto model](/partner-api/v2/settlement).
+        **non-crypto programs:** send `customer` (your id for the customer) and no wallet fields (`recipient`, `refund_address`, `partner_user_ref`, `holder`, `payout_chain`, `payout_address`): sending any of them is `400 WALLET_FIELDS_NOT_ACCEPTED`. There is no payment step: the order is charged to your statement when it is accepted, each pack opens at once, and the response waits for them (usually 1-2 seconds): each unit comes back `in_vault` with its `pull`, including the card's `image_url` and `sellback`, with no `payment`, so you need no polling and no card read. A pack that can't open is `refunded`, with the price taken back off your statement. If the packs take longer than 5 seconds, or you send `wait: false`, the response is the order at `accepted` instead, and `nft_order.updated` marks each unit `in_vault` when it opens. The order has `custody: vault` and `customer`, and `recipient` and `mint_chain` are null. The first order for a new `customer` creates that customer. [Non-crypto model](/partner-api/v2/settlement).
       parameters:
         - $ref: '#/components/parameters/OrderIdempotencyKey'
       requestBody:
@@ -495,11 +495,38 @@ paths:
                         - { chain: 'evm:8453', address: 0x5a4d...0001 }
                         - { chain: 'solana:mainnet', address: 9xQe...Vf2p }
                 settled:
-                  summary: Non-crypto model (no payment)
+                  summary: Non-crypto model (no payment; the pack already open)
                   value:
                     order:
                       order_id: acme-ord-7f3a91
                       id: 9c4e1a7b-2d3f-4e5a-8b6c-0d1e2f3a4b5c
+                      status: in_vault
+                      pack_type: bronze
+                      category: pokemon
+                      odds: standard
+                      price: 25
+                      recipient: null
+                      mint_chain: null
+                      paid_at: '2026-11-24T18:02:10.884Z'
+                      custody: vault
+                      customer: user-1842
+                      pull:
+                        card_id: 838a5e7f-dc62-4618-ad4a-cf015de20536
+                        category: pokemon
+                        name: Charizard ex PSA 10
+                        value: 31
+                        pulled_at: '2026-11-24T18:02:11.317Z'
+                        image_url: https://…
+                        sellback: { amount: 31, rate: 1, fresh: true, fresh_until: '2026-11-24T18:07:11.317Z', locked_until: '2026-12-01T18:02:11.317Z' }
+                      token: null
+                      failure_reason: null
+                      created_at: '2026-11-24T18:02:10.884Z'
+                settled_accepted:
+                  summary: Non-crypto model, past the 5-second wait or with wait false
+                  value:
+                    order:
+                      order_id: acme-ord-7f3a92
+                      id: 2b7d4e1a-9c3f-4a5e-8b6c-0d1e2f3a4b5d
                       status: accepted
                       pack_type: bronze
                       category: pokemon
@@ -559,8 +586,9 @@ paths:
             - `BAD_RECIPIENT`: `recipient` is not a wallet address on your mint chain (a mixed-case EVM address needs a valid EIP-55 checksum), or it is the zero address, your program's NFT contract, Permit2 or USDC.
             - `BAD_PACK`: `pack_type` missing, or sent with `custom`.
             - `BAD_CATEGORY`: unknown `category`, or one sent with `custom`.
-            - `BAD_ODDS`: `odds` isn't `standard`, `hot`, `chill` or `fifty_fifty` (Classic odds are not sold to partners), or not one the pack sells to your program (then `odds` lists the choices it sells), or `odds` sent with `custom`.
+            - `BAD_ODDS`: `odds` isn't `standard`, `hot`, `chill`, `fifty_fifty` or `classic`, or not one the pack sells to your program (`classic` is sold only on the classic-only packs (the CatchBox watch packs), where it is the only choice) (then `odds` lists the choices it sells), or `odds` sent with `custom`.
             - `BAD_QUANTITY`: `quantity` isn't a whole number from 1 to 10, or isn't 1 with `custom`.
+            - `BAD_WAIT`: non-crypto program: `wait` isn't `true` or `false`.
             - `BAD_CUSTOM_PACK`: `custom` isn't 5-10 different cards each with positive `odds`. The message names the card.
             - `BAD_MAX_PRICE`: `max_price` isn't a positive number of dollars.
             - `BAD_DISCOUNT_CODE`: `discount_code` isn't 4-32 characters of `A-Z 0-9 -`.
@@ -2296,7 +2324,7 @@ paths:
       description: |-
         **non-crypto programs with rewards on only.** [Customer rewards](/partner-api/v2/rewards).
 
-        The customer's progress on the VIP ladder: lifetime `xp` (1 per $1 of the packs they opened, at their price on your statement; never resets, and reward packs earn none), the highest `tier` reached (never lost), the `next_tier` and `next_milestone`, and how many reward packs wait to open. A customer you have never sold to gets zeros, not a `404`. Create an order answers `accepted` before the pack opens, so read this after the order's `nft_order.updated` reaches `in_vault`.
+        The customer's progress on the VIP ladder: lifetime `xp` (1 per $1 of the packs they opened, at their price on your statement; never resets, and reward packs earn none), the highest `tier` reached (never lost), the `next_tier` and `next_milestone`, and how many reward packs wait to open. A customer you have never sold to gets zeros, not a `404`. The order response carries no progress, so read this once the order is `in_vault`: in the Create an order response, or at the order's `nft_order.updated` when that answered `accepted`.
       parameters:
         - $ref: '#/components/parameters/Customer'
       responses:
@@ -4044,13 +4072,13 @@ components:
       description: 'The category of an item a pack pulled: a pack''s categories plus `singles`, the raw ungraded singles some packs pull.'
     Odds:
       type: string
-      enum: [standard, hot, chill, fifty_fifty]
+      enum: [standard, hot, chill, fifty_fifty, classic]
       description: |-
-        The odds a pack is opened at, as in our app's picker. Standard, Hot and Chill share one value-band ladder and differ only in the chance of each band; 50/50 (`fifty_fifty`) is two bands at exactly even chances, a small loss or a pull worth about twice the price, offered only on the packs that sell it in our app, once it is open to every customer there, and, on a program with its own agreed pricing terms, only when those terms include 50/50. Classic odds are not sold to partners. [Odds](/partner-api/v2/odds).
+        The odds a pack is opened at, as in our app's picker. Standard, Hot and Chill share one value-band ladder and differ only in the chance of each band; 50/50 (`fifty_fifty`) is two bands at exactly even chances, a small loss or a pull worth about twice the price, offered only on the packs that sell it in our app, once it is open to every customer there, and, on a program with its own agreed pricing terms, only when those terms include 50/50. Classic (`classic`) is the pack's own odds, sold only on the classic-only packs (the CatchBox watch packs), where it is the only choice. [Odds](/partner-api/v2/odds).
     OrderOdds:
       type: string
       enum: [standard, hot, chill, fifty_fifty, classic]
-      description: 'The odds an order was placed at: one of the `Odds` values, or `classic` on an order placed before 2026-12-04, when partners could still buy Classic odds.'
+      description: 'The odds an order was placed at: one of the `Odds` values. `classic` on a classic-only pack, or on any pack before 2026-12-04.'
     NameI18n:
       type: object
       description: 'The name in Simplified (`zh-Hans`) and Traditional (`zh-Hant`) Chinese. A locale with no translation yet is left out, and the field itself when there is none: show `name` then. See [Chinese names](/partner-api/v2/localization).'
@@ -4154,7 +4182,7 @@ components:
         default_odds:
           allOf:
             - $ref: '#/components/schemas/Odds'
-          description: 'The odds an order gets when it names none: always `standard`.'
+          description: 'The odds an order gets when it names none: `standard` wherever the pack sells it, else the pack''s one choice (`classic` on a classic-only pack).'
         image_url: { type: [string, 'null'], description: 'Pack art, absolute and resized for display.' }
         banner_url: { type: [string, 'null'], description: 'The pack''s wide banner.' }
         description: { type: [string, 'null'] }
@@ -4304,9 +4332,10 @@ components:
         odds:
           allOf:
             - $ref: '#/components/schemas/Odds'
-          description: 'One the pack sells. Default: `standard`.'
+          description: 'One the pack sells. Default: the pack''s `default_odds` (`standard` wherever it sells, else the pack''s one choice).'
         quantity: { type: integer, minimum: 1, maximum: 10, default: 1, description: '2 or more makes a multi-pack order.' }
         discount_code: { type: string, pattern: '^[A-Za-z0-9-]{4,32}$', description: 'One of your own discount codes, matched case-insensitively. One catalog pack only: `quantity` 1, never with `custom`. With a code, `max_price` is compared to the price after the discount (`customer_price`). Part of the request an `Idempotency-Key` is compared on, when sent.' }
+        wait: { type: boolean, default: true, description: 'Non-crypto programs only. By default the response waits (up to 5 seconds) for the packs to open and returns each unit `in_vault` with its pull. `false` returns the order at `accepted` at once; follow it with `nft_order.updated`. Anything but `true` or `false` is `400 BAD_WAIT`.' }
         recipient: { type: string, description: 'Crypto Wallet model only, and required there: the customer''s self-custody wallet on your mint chain. Never an exchange deposit address: the NFTs are minted to it. A mixed-case EVM address needs a valid EIP-55 checksum. The zero address, your program''s NFT contract, Permit2 and USDC are refused; smart-contract wallets are fine.' }
         refund_address: { type: string, description: 'Crypto Wallet model only. An EVM wallet that can receive USDC on Base, for refunds. Required on a Solana program; defaults to `recipient` on an EVM program. The same addresses are refused as for `recipient`.' }
         partner_user_ref: { type: string, pattern: '^[A-Za-z0-9_.:-]{1,128}$', description: 'Crypto Wallet model: your opaque user id. A malformed one is `BAD_PARTNER_USER_REF`. Never put personal data here. Not compared on an idempotent replay. Refused on a non-crypto program (`WALLET_FIELDS_NOT_ACCEPTED`), where `customer` names the customer.' }
@@ -4358,6 +4387,11 @@ components:
         translations: { $ref: '#/components/schemas/Translations' }
         value: { type: number, description: 'The item''s value when it was pulled; it anchors the sell-back offer.' }
         pulled_at: { type: string, format: date-time }
+        image_url: { type: [string, 'null'], description: 'Non-crypto model, while the customer holds the card: its image, as the vault lists it. Absent once the card was sold back, shipped or pulled again on a newer order.' }
+        sellback:
+          allOf:
+            - $ref: '#/components/schemas/VaultSellback'
+          description: 'Non-crypto model, while the customer holds the card: what a sell-back pays right now, as the vault lists it. Absent once the card was sold back, shipped or pulled again on a newer order.'
     OrderToken:
       type: object
       description: The NFT. On an EVM program it has `contract`; on a Solana program `collection` and `asset` instead.
@@ -4388,7 +4422,7 @@ components:
             - $ref: '#/components/schemas/PackCategory'
             - { type: string, const: custom }
         odds:
-          description: 'Null on a custom pack, whose odds are in `custom`. `classic` only on an order placed before 2026-12-04.'
+          description: 'Null on a custom pack, whose odds are in `custom`. `classic` on a classic-only pack, or on any pack before 2026-12-04.'
           oneOf:
             - $ref: '#/components/schemas/OrderOdds'
             - type: 'null'
@@ -5037,7 +5071,7 @@ components:
         odds:
           allOf:
             - $ref: '#/components/schemas/Odds'
-          description: 'One the pack sells. Default: `standard`.'
+          description: 'One the pack sells. Default: the pack''s `default_odds` (`standard` wherever it sells, else the pack''s one choice).'
         quantity: { type: integer, minimum: 1, maximum: 10, default: 1, description: 'A discount code needs 1.' }
         discount_code: { type: string, pattern: '^[A-Za-z0-9-]{4,32}$', description: 'One of your discount codes, matched case-insensitively.' }
     OrderEstimateResponse:
@@ -5186,16 +5220,17 @@ components:
         order_id: { type: string, description: 'The `order_id` (your `Idempotency-Key`) of the order that pulled it.' }
         pulled_at: { type: string, format: date-time }
         value_at_pull: { type: number, description: 'The card''s value when it was pulled, in dollars. Never changes; `card.market_value` is today''s.' }
-        sellback:
-          type: object
-          description: What a sell-back pays right now.
-          required: [amount, rate, fresh, fresh_until, locked_until]
-          properties:
-            amount: { type: number, description: 'The payout, in dollars.' }
-            rate: { type: number, description: 'The share of the basis paid (1 = 100%).' }
-            fresh: { type: boolean, description: 'True inside the fresh window after the pull, at the higher rate.' }
-            fresh_until: { type: [string, 'null'], format: date-time, description: 'When the fresh window ends (or ended): 5 minutes after `pulled_at` on our standard terms, or your terms'' own window. Null when your terms'' fresh rate has no expiry; then `locked_until` is null too and the amount stays fixed at the value when pulled.' }
-            locked_until: { type: [string, 'null'], format: date-time, description: 'Until then the offer is based on the value when the card was acquired, so a price change doesn''t move it.' }
+        sellback: { $ref: '#/components/schemas/VaultSellback' }
+    VaultSellback:
+      type: object
+      description: What a sell-back pays right now.
+      required: [amount, rate, fresh, fresh_until, locked_until]
+      properties:
+        amount: { type: number, description: 'The payout, in dollars.' }
+        rate: { type: number, description: 'The share of the basis paid (1 = 100%).' }
+        fresh: { type: boolean, description: 'True inside the fresh window after the pull, at the higher rate.' }
+        fresh_until: { type: [string, 'null'], format: date-time, description: 'When the fresh window ends (or ended): 5 minutes after `pulled_at` on our standard terms, or your terms'' own window. Null when your terms'' fresh rate has no expiry; then `locked_until` is null too and the amount stays fixed at the value when pulled.' }
+        locked_until: { type: [string, 'null'], format: date-time, description: 'Until then the offer is based on the value when the card was acquired, so a price change doesn''t move it.' }
     CustomerVault:
       type: object
       required: [customer, cards, next_cursor, truncated]

@@ -5,6 +5,19 @@ description: "What changed in Partner API v2, newest first."
 
 Changes to `v2` are additive: a response can gain fields, an enum can gain values, and a new endpoint can appear, so build your parser to ignore what it doesn't know. Dates are US Pacific time.
 
+<Update label="December 8, 2026" description="Classic odds on the CatchBox watch packs">
+  - The classic-only packs (the CatchBox watch packs, such as `catchbox_lite`) are sold to partners again, at their own Classic odds: [List packs](/partner-api/v2/endpoints/list-packs) shows them with `odds: ["classic"]` and `default_odds: "classic"`, and an order or pool read that names no `odds` gets `classic`.
+  - `classic` is sold only on those packs. On any other pack it is `400 BAD_ODDS`, with `odds` listing the choices that pack sells; every other pack still defaults to `standard`.
+  - The `Odds` enum gains `classic`, and `default_odds` is no longer always `standard`: read it from the catalog.
+</Update>
+
+<Update label="December 8, 2026" description="Non-crypto orders return their cards">
+  - **Non-crypto model:** [Create an order](/partner-api/v2/endpoints/create-order) now waits for the packs to open (usually 1-2 seconds) and answers with each unit `in_vault` and its `pull`, so you no longer need to poll [Get an order](/partner-api/v2/endpoints/get-order) after placing one. If the packs take longer than 5 seconds the response is the order at `accepted`, as before, and `nft_order.updated` follows.
+  - New: on the Non-crypto model, an order's `pull` has the card's `image_url` and `sellback` (`amount`, `rate`, `fresh`, `fresh_until`, `locked_until`) while the customer holds it, as [their vault](/partner-api/v2/endpoints/get-customer-vault) lists them, in the order response, Get an order, List orders and `nft_order.updated`. You no longer need a card read to show a pull.
+  - New: `wait` on Create an order (Non-crypto model). Send `false` to keep the old immediate `accepted` answer. New error code: `BAD_WAIT`.
+  - The `in_vault` event is still sent for an order that Create an order already answered `in_vault`: handle it idempotently.
+</Update>
+
 <Update label="December 8, 2026" description="Chinese translations and rarity tier">
   - New: every card has [`translations`](/partner-api/v2/localization): its `name`, `set` and, for luxury goods, `description` in Simplified (`zh-CN`) and Traditional (`zh-TW`) Chinese, on the pack pool, orders, the vault, card reads and tokens. Anything not yet translated is left out, so fall back to the English field.
   - New: an order's `pull`, and the vault and card reads for it, carry [`rarity_tier`](/partner-api/v2/localization#rarity-tier) (`starter` to `mythic`), the tier our app shows when the pack opens, with its Chinese label in `translations`. Pulls from before today have none.
