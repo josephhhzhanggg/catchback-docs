@@ -5,6 +5,10 @@ description: "What changed in Partner API v2, newest first."
 
 Changes to `v2` are additive: a response can gain fields, an enum can gain values, and a new endpoint can appear, so build your parser to ignore what it doesn't know. Dates are US Pacific time.
 
+<Update label="December 8, 2026" description="No daily limit on customer shipments">
+  - **Non-crypto model:** [Create a customer shipment](/partner-api/v2/endpoints/create-customer-shipment) no longer has a daily limit. The 50 shipments per key per UTC day are gone, and `429 DAILY_SHIPMENT_LIMIT_REACHED` is no longer returned. Your credit limit and the request rate limits still apply.
+</Update>
+
 <Update label="December 8, 2026" description="Exact sell-back payouts and the price-change guides">
   - New: `expected_payout` on [Sell back a customer's card](/partner-api/v2/endpoints/sell-back-customer-card) (Non-crypto model). Send the `sellback.amount` you showed your customer: the sale pays exactly that amount, or, if the offer has moved since, lower or higher, nothing is sold and you get `409 PRICE_CHANGED` with the current `payout_amount` and `payout_rate`. It works like a wallet quote. `min_payout` still works as a floor; send one or the other. New error code: `BAD_EXPECTED_PAYOUT` (not a non-negative number, or sent with `min_payout`).
   - Documented: the sell-back response's `statement_entry_id`, the statement line for the sale. A retry that answers `already_sold` returns the first sale's `payout_amount`, whatever payout it sends: book that number.

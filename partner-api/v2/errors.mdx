@@ -129,7 +129,6 @@ The errors every endpoint can return before it does anything else (`401`, `403`,
 | `BAD_EXPECTED_PAYOUT` | `400` | customer sell-back | `expected_payout` isn't a non-negative number, or was sent together with `min_payout` |
 | `BAD_CARD_IDS` | `400` | customer shipments | `card_ids` isn't 1-10 distinct card ids from the vault |
 | `BAD_RATE` | `400` | customer shipments | `rate` is missing or isn't an object with string `carrier` and `token`. A well-formed rate the carrier doesn't offer is `409 RATE_UNAVAILABLE` |
-| `DAILY_SHIPMENT_LIMIT_REACHED` | `429` | customer shipments | This key made 50 shipments this UTC day; the body has `limit`, `resets_at` and `retry_after_seconds`, and the response has `Retry-After` |
 | `IDEMPOTENCY_IN_PROGRESS` | `409` | customer shipments | A shipment with this `Idempotency-Key` is still being created; retry it shortly |
 | `IDEMPOTENCY_RETRY` | `409` | customer shipments | A shipment with this `Idempotency-Key` just failed; retry with the same key |
 | `BAD_PERIOD` | `400` | settlement | `period` isn't a `YYYY-MM` month |

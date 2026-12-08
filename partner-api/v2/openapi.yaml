@@ -2149,7 +2149,7 @@ paths:
 
         Ships 1-10 of a customer's vault cards in one box at a rate from Estimate a customer shipment. We re-quote the rate; the shipment's total (the postage, any cover's premium and the $5.99-per-card processing fee) goes on your statement, and nothing is paid or signed. Past your credit limit it is refused with `402 CREDIT_LIMIT`. A shipment that doesn't go through is taken off your statement.
 
-        The response is the shipment (`processing`), with its `id`, as the whole body: unlike Create an order (`{ order }`) or Sell back a customer's card (`{ sellback }`), it is not wrapped. It then moves to `shipped` (with `carrier` and `tracking_number`) and `delivered`: follow it with List a customer's shipments or the `nft_shipment.updated` webhook. A replay with the same `Idempotency-Key` answers `200` with the shipment as it stands now and `idempotent_replay: true`, and never charges twice. Each key may create at most 50 shipments a UTC day. [Non-crypto model](/partner-api/v2/settlement).
+        The response is the shipment (`processing`), with its `id`, as the whole body: unlike Create an order (`{ order }`) or Sell back a customer's card (`{ sellback }`), it is not wrapped. It then moves to `shipped` (with `carrier` and `tracking_number`) and `delivered`: follow it with List a customer's shipments or the `nft_shipment.updated` webhook. A replay with the same `Idempotency-Key` answers `200` with the shipment as it stands now and `idempotent_replay: true`, and never charges twice. There is no daily limit on shipments. [Non-crypto model](/partner-api/v2/settlement).
       parameters:
         - $ref: '#/components/parameters/Customer'
         - $ref: '#/components/parameters/CustomerShipmentIdempotencyKey'
@@ -2239,13 +2239,12 @@ paths:
         '429':
           description: |-
             - `RATE_LIMITED`: too many requests from this key; wait `retry_after_seconds`.
-            - `DAILY_SHIPMENT_LIMIT_REACHED`: this key has created 50 shipments this UTC day. The body has `limit`, `resets_at` and `retry_after_seconds`, and the response a `Retry-After` header.
           headers:
             Retry-After: { $ref: '#/components/headers/RetryAfter' }
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
-              example: { error: 'Daily shipment limit reached: 50 per key per UTC day.', code: DAILY_SHIPMENT_LIMIT_REACHED, limit: 50, resets_at: '2026-11-25T00:00:00.000Z', retry_after_seconds: 21600 }
+              example: { error: Too many requests. Slow down., code: RATE_LIMITED, retry_after_seconds: 23 }
         '500':
           description: |-
             - `SHIPMENT_OUTCOME_UNKNOWN`: we couldn't confirm whether the shipment went through; it is with our team (`shipment_id`, `needs_review`). Retrying with the same `Idempotency-Key` is safe and never charges twice. Don't resend under a new key.
@@ -3846,7 +3845,7 @@ components:
           anyOf:
             - $ref: '#/components/schemas/ErrorCode'
             - type: string
-        retry_after_seconds: { type: integer, description: 'Seconds to wait, on `RATE_LIMITED`, `TOO_MANY_UNPAID_ORDERS`, `CUSTOMER_DAILY_LIMIT`, `DAILY_LIMIT` and `DAILY_SHIPMENT_LIMIT_REACHED` (with a `Retry-After` header).' }
+        retry_after_seconds: { type: integer, description: 'Seconds to wait, on `RATE_LIMITED`, `TOO_MANY_UNPAID_ORDERS`, `CUSTOMER_DAILY_LIMIT` and `DAILY_LIMIT` (with a `Retry-After` header).' }
         odds:
           description: 'On `BAD_ODDS` when the pack sells other odds: the choices it sells. On `ODDS_UNAVAILABLE` from Create an order: the choice asked for.'
           oneOf:
@@ -3888,8 +3887,7 @@ components:
         order_total: { type: number, description: 'On `CREDIT_LIMIT`, `CUSTOMER_DAILY_LIMIT` and `DAILY_LIMIT` from Create an order, the order''s total; on `CREDIT_LIMIT` from Open a customer''s reward pack, the pack''s price.' }
         shipment_total: { type: number, description: 'On `CREDIT_LIMIT` from Create a customer shipment, the shipment''s total (postage, any cover and the processing fee).' }
         spent_today: { type: number, description: 'On `CUSTOMER_DAILY_LIMIT` and `DAILY_LIMIT`, what was spent this UTC day.' }
-        limit: { type: number, description: 'On `CUSTOMER_DAILY_LIMIT` and `DAILY_LIMIT`, the daily limit in dollars; on `DAILY_SHIPMENT_LIMIT_REACHED`, the shipments allowed a day; on `TOO_MANY_UNPAID_ORDERS`, the unpaid packs allowed.' }
-        resets_at: { type: string, format: date-time, description: 'On `DAILY_SHIPMENT_LIMIT_REACHED`, the next UTC midnight.' }
+        limit: { type: number, description: 'On `CUSTOMER_DAILY_LIMIT` and `DAILY_LIMIT`, the daily limit in dollars; on `TOO_MANY_UNPAID_ORDERS`, the unpaid packs allowed.' }
         card_ids:
           type: array
           items: { type: string }
@@ -4027,7 +4025,6 @@ components:
         - CARD_NOT_IN_VAULT
         - CARDS_NOT_IN_VAULT
         - CARDS_NOT_SHIPPABLE
-        - DAILY_SHIPMENT_LIMIT_REACHED
         - IDEMPOTENCY_IN_PROGRESS
         - IDEMPOTENCY_RETRY
         - SHIPMENT_OUTCOME_UNKNOWN
