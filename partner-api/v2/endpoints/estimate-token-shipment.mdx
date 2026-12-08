@@ -25,7 +25,7 @@ The same as [Estimate a shipment](/partner-api/v2/endpoints/estimate-shipment), 
 
 <ResponseField name="rates" type="object[]">
   `carrier`, `service`, `token`, `amount` (the carrier rate), `estimated_days`, `processing_fee` (the card processing fee, $5.99) and `total` (what the holder pays: the rate, any cover premium and the processing fee).
-  Pass `total` as `max_cost` to [Create a one-token shipment](/partner-api/v2/endpoints/create-token-shipment).
+  Pass `total` as `max_cost` to [Create a one-token shipment](/partner-api/v2/endpoints/create-token-shipment). There is no separate premium field. With `cover_amount`, a service with no cover option shows its `total` without cover, and creating it with `cover_amount` answers `409 COVER_UNAVAILABLE`.
 </ResponseField>
 
 ## Errors

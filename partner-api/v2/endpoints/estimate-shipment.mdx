@@ -32,7 +32,7 @@ Each rate's `total` includes the card processing fee: see [What shipping costs](
     <ResponseField name="amount" type="number">The carrier rate (the postage), once for the box.</ResponseField>
     <ResponseField name="estimated_days" type="integer | null" />
     <ResponseField name="processing_fee" type="number">The card processing fee: $5.99 for each token in the box.</ResponseField>
-    <ResponseField name="total" type="number">What the holder pays: the rate, any cover premium and the processing fee. Pass it as `max_cost`.</ResponseField>
+    <ResponseField name="total" type="number">What the holder pays: the rate, any cover premium and the processing fee. Pass it as `max_cost`. There is no separate premium field. With `cover_amount`, a service with no cover option shows its `total` without cover, and creating it with `cover_amount` answers `409 COVER_UNAVAILABLE`.</ResponseField>
   </Expandable>
 </ResponseField>
 

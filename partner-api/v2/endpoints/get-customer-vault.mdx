@@ -11,7 +11,7 @@ For [Non-crypto model](/partner-api/v2/settlement) programs only; a Crypto Walle
 The cards your orders pulled into this customer's vault that they still hold, newest order first (a multi-pack order's cards in pack order, as [List orders](/partner-api/v2/endpoints/list-orders) shows them), each with the card as it is right now (its current market value, grade, cert and images) and what a sell-back pays right now. A sold or shipped card leaves the vault. A customer you have never sold to has an empty vault, not a `404` (the customer shipment endpoints do answer `404 CUSTOMER_NOT_FOUND` for one).
 
 <ParamField path="customer" type="string" required>
-  Your own id for the customer, as you sent it as `customer` on [Create an order](/partner-api/v2/endpoints/create-order). 1-128 characters of `A-Z a-z 0-9 _ . : -`, not dots alone.
+  Your own id for the customer, as you sent it as `customer` on [Create an order](/partner-api/v2/endpoints/create-order). 1-128 characters of `A-Z a-z 0-9 _ . : -`, not dots alone, and not starting with `pool:`.
 </ParamField>
 <ParamField query="limit" type="integer" default="100">
   Cards per page, 1-100.
@@ -53,7 +53,7 @@ Keep reading while `next_cursor` isn't `null`: only `next_cursor: null` means yo
 | Status | Code | When |
 |---|---|---|
 | `400` | `NOT_PARTNER_SETTLED` | Your program pays through customer wallets; read [a wallet's tokens](/partner-api/v2/endpoints/list-wallet-tokens) instead |
-| `400` | `BAD_CUSTOMER` | `customer` isn't 1-128 characters of `A-Z a-z 0-9 _ . : -`, or is only dots |
+| `400` | `BAD_CUSTOMER` | `customer` isn't 1-128 characters of `A-Z a-z 0-9 _ . : -`, or is only dots, or starts with `pool:` |
 | `400` | `BAD_LIMIT` | `limit` isn't 1-100 |
 | `400` | `BAD_CURSOR` | `cursor` isn't a `next_cursor` from a previous page |
 

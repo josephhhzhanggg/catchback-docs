@@ -26,7 +26,7 @@ The customer's latest 100 shipments, newest first, each in the shape [Create a c
 | Status | Code | When |
 |---|---|---|
 | `400` | `NOT_PARTNER_SETTLED` | Your program pays through customer wallets; use [List shipments](/partner-api/v2/endpoints/list-shipments) |
-| `400` | `BAD_CUSTOMER` | `customer` isn't 1-128 characters of `A-Z a-z 0-9 _ . : -`, or is only dots |
+| `400` | `BAD_CUSTOMER` | `customer` isn't 1-128 characters of `A-Z a-z 0-9 _ . : -`, or is only dots, or starts with `pool:` |
 | `404` | `CUSTOMER_NOT_FOUND` | No customer with that id has bought from your program |
 
 <RequestExample>

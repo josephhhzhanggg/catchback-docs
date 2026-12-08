@@ -563,7 +563,7 @@ paths:
             - `BAD_PARTNER_USER_REF`: `partner_user_ref` isn't 1-128 characters of `A-Za-z0-9_.:-`.
             - `NOT_PARTNER_SETTLED`: Crypto Wallet program: `customer` was sent. Send `recipient`.
             - `WALLET_FIELDS_NOT_ACCEPTED`: non-crypto program: a wallet field (`recipient`, `refund_address`, `partner_user_ref`, `holder`, `payout_chain`, `payout_address`) was sent; `fields` lists them. Send `customer` only.
-            - `BAD_CUSTOMER`: non-crypto program: `customer` is missing, or not 1-128 characters of `A-Za-z0-9_.:-`, or only dots.
+            - `BAD_CUSTOMER`: non-crypto program: `customer` is missing, or not 1-128 characters of `A-Za-z0-9_.:-`, or only dots, or starts with `pool:`.
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
@@ -596,7 +596,7 @@ paths:
             Nothing is created.
             - `ODDS_UNAVAILABLE`: those odds aren't selling right now; try another choice or later. `odds` echoes the choice.
             - `CUSTOM_CARDS_UNAVAILABLE`: a custom pack's card was pulled or sold since you priced it; `unavailable` lists them.
-            - `PRICE_CHANGED`: a custom pack now costs more than `max_price`; the body has the new `price` and your `max_price`. Show the new price; once it is accepted, order again with the new `max_price` (the same `Idempotency-Key` works, since nothing was created).
+            - `PRICE_CHANGED`: the pack (a catalog pack's price, or a custom pack's live price) now costs more than `max_price`; the body has the new `price` and your `max_price`. Show the new price; once it is accepted, order again with the new `max_price` (the same `Idempotency-Key` works, since nothing was created).
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
@@ -1492,6 +1492,7 @@ paths:
               example:
                 quote:
                   quote_id: 0xa93f...0c2d
+                  token_id: '81264573985362058461377125337283195667'
                   status: awaiting_payment
                   shipping_cost: 15.84
                   holder: 0x8f3c...e21a
@@ -1699,7 +1700,7 @@ paths:
         '400':
           description: |-
             - `NOT_PARTNER_SETTLED`: your program pays through customer wallets; use the wallet, token and shipment operations.
-            - `BAD_CUSTOMER`: `customer` isn't 1-128 characters of `A-Za-z0-9_.:-`, or is only dots.
+            - `BAD_CUSTOMER`: `customer` isn't 1-128 characters of `A-Za-z0-9_.:-`, or is only dots, or starts with `pool:`.
             - `BAD_CURSOR`: `cursor` isn't a `next_cursor` from a previous page.
             - `BAD_LIMIT`: `limit` isn't 1-100.
           content:
@@ -1762,7 +1763,7 @@ paths:
         '400':
           description: |-
             - `NOT_PARTNER_SETTLED`: your program pays through customer wallets; read Get a token instead.
-            - `BAD_CUSTOMER`: `customer` isn't 1-128 characters of `A-Za-z0-9_.:-`, or is only dots.
+            - `BAD_CUSTOMER`: `customer` isn't 1-128 characters of `A-Za-z0-9_.:-`, or is only dots, or starts with `pool:`.
             - `BAD_CARD`: `card_id` isn't a card id.
             - `BAD_CATEGORY`: `category` isn't one of the catalogs.
           content:
@@ -1826,7 +1827,7 @@ paths:
         '400':
           description: |-
             - `NOT_PARTNER_SETTLED`: your program pays through customer wallets; sell back with a quote and a burn.
-            - `BAD_CUSTOMER`: `customer` isn't 1-128 characters of `A-Za-z0-9_.:-`, or is only dots.
+            - `BAD_CUSTOMER`: `customer` isn't 1-128 characters of `A-Za-z0-9_.:-`, or is only dots, or starts with `pool:`.
             - `BAD_CARD`: `card_id` isn't a card id.
             - `BAD_JSON`: the body isn't JSON.
             - `BAD_CATEGORY`: `category` isn't one of the catalogs.
@@ -2174,7 +2175,7 @@ paths:
         '400':
           description: |-
             - `NOT_PARTNER_SETTLED`: your program pays through customer wallets.
-            - `BAD_CUSTOMER`: `customer` isn't 1-128 characters of `A-Za-z0-9_.:-`, or is only dots.
+            - `BAD_CUSTOMER`: `customer` isn't 1-128 characters of `A-Za-z0-9_.:-`, or is only dots, or starts with `pool:`.
             - `BAD_STATUS`: `status` isn't `unopened`, `opened` or `all`.
             - `BAD_LIMIT`: `limit` isn't 1-100.
             - `BAD_CURSOR`: `cursor` isn't a `next_cursor` from a previous page.
@@ -2338,7 +2339,7 @@ paths:
         '400':
           description: |-
             - `NOT_PARTNER_SETTLED`: your program pays through customer wallets.
-            - `BAD_CUSTOMER`: `customer` isn't 1-128 characters of `A-Za-z0-9_.:-`, or is only dots.
+            - `BAD_CUSTOMER`: `customer` isn't 1-128 characters of `A-Za-z0-9_.:-`, or is only dots, or starts with `pool:`.
             - `BAD_JSON`: the body isn't JSON.
             - `BAD_TIER`: `tier` isn't one of `bronze`, `silver`, `gold`, `emerald`, `diamond`, `sapphire`, `ruby`, `obsidian`.
           content:
@@ -2588,7 +2589,7 @@ paths:
                 entries:
                   - { id: 4f6a2b1c-3d5e-4f70-8a9b-0c1d2e3f4a5b, kind: shipping, amount: 13.49, created_at: '2026-11-24T18:20:02.301Z', customer: user-1842, order_id: null, shipment_id: 80ba23e1-58ae-45d1-ba15-f88fdea1fb52 }
                   - { id: 2e8c4d6f-1a3b-4c5d-9e7f-8a9b0c1d2e3f, kind: sellback, amount: -31, created_at: '2026-11-24T18:11:40.902Z', customer: user-1842, order_id: null, card_id: 838a5e7f-dc62-4618-ad4a-cf015de20536, sellback_id: 5b1e2c3d-4f5a-4b6c-8d7e-9f0a1b2c3d4e }
-                  - { id: 7a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d, kind: order, amount: 25, created_at: '2026-11-24T18:02:10.884Z', customer: user-1842, order_id: 9c4e1a7b-2d3f-4e5a-8b6c-0d1e2f3a4b5c }
+                  - { id: 7a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d, kind: order, amount: 25, created_at: '2026-11-24T18:02:10.884Z', customer: user-1842, order_id: 9c4e1a7b-2d3f-4e5a-8b6c-0d1e2f3a4b5c, pack_type: bronze, idempotency_key: order-7f3a91 }
                 next_cursor: null
         '400':
           description: |-
@@ -3244,7 +3245,7 @@ components:
       name: customer
       in: path
       required: true
-      description: Your own id for the customer, as you sent it as `customer` on Create an order. 1-128 characters of `A-Za-z0-9_.:-`, not dots alone; never personal data. Case-sensitive.
+      description: Your own id for the customer, as you sent it as `customer` on Create an order. 1-128 characters of `A-Za-z0-9_.:-`, not dots alone, and not starting with `pool:`; never personal data. Case-sensitive.
       schema: { $ref: '#/components/schemas/CustomerId' }
       example: user-1842
     PackCategory:
@@ -3489,7 +3490,7 @@ components:
     CustomerBadRequest:
       description: |-
         - `NOT_PARTNER_SETTLED`: your program pays through customer wallets; use the wallet, token and shipment operations.
-        - `BAD_CUSTOMER`: `customer` isn't 1-128 characters of `A-Za-z0-9_.:-`, or is only dots.
+        - `BAD_CUSTOMER`: `customer` isn't 1-128 characters of `A-Za-z0-9_.:-`, or is only dots, or starts with `pool:`.
       content:
         application/json:
           schema: { $ref: '#/components/schemas/Error' }
@@ -3513,7 +3514,7 @@ components:
         - `NOT_PARTNER_SETTLED`: your program pays through customer wallets; ship with the token shipment operations.
         - `BAD_JSON`: the body isn't JSON.
         - `WALLET_FIELDS_NOT_ACCEPTED`: a Crypto Wallet field (`recipient`, `refund_address`, `partner_user_ref`, `holder`, `payout_chain` or `payout_address`) was sent; `fields` lists them.
-        - `BAD_CUSTOMER`: `customer` isn't 1-128 characters of `A-Za-z0-9_.:-`, or is only dots.
+        - `BAD_CUSTOMER`: `customer` isn't 1-128 characters of `A-Za-z0-9_.:-`, or is only dots, or starts with `pool:`.
         - `BAD_CARD_IDS`: `card_ids` isn't a list of 1-10 distinct card ids from the vault.
         - `BAD_ADDRESS`: the address is invalid (control or invisible characters, or a US `state` that isn't a state or territory, included); `fields` maps each bad field to a message.
         - `BAD_COVER`: `cover_amount` isn't a positive dollar amount with at most two decimals.
@@ -3669,8 +3670,8 @@ components:
             properties:
               card_source: { $ref: '#/components/schemas/CustomPackCardSource' }
               id: { type: string }
-        price: { type: number, description: 'On `PRICE_CHANGED` from Create an order with `custom`, the custom pack''s price now.' }
-        max_price: { type: number, description: 'On `PRICE_CHANGED` from Create an order with `custom`, the `max_price` you sent.' }
+        price: { type: number, description: 'On `PRICE_CHANGED` from Create an order, the pack''s price now (a catalog pack''s price, or a custom pack''s live price).' }
+        max_price: { type: number, description: 'On `PRICE_CHANGED` from Create an order, the `max_price` you sent.' }
         payout_amount: { type: number, description: 'On `PRICE_CHANGED` from Sell back a customer''s card, the current offer.' }
         payout_rate: { type: [number, 'null'], description: 'On `PRICE_CHANGED` from Sell back a customer''s card, the current rate.' }
         max_cost: { type: number, description: 'On `PRICE_CHANGED` from Create a customer shipment, the `max_cost` you sent.' }
@@ -4063,7 +4064,7 @@ components:
           allOf:
             - $ref: '#/components/schemas/CustomPackSelection'
           description: 'A custom pack, instead of `pack_type`: the cards and odds you priced with Price a custom pack. Send no `category` or `odds`, and `quantity` only as 1.'
-        max_price: { type: number, exclusiveMinimum: 0, description: 'With `custom`: the most the customer agreed to pay, in dollars (the price you showed). A higher price now is `409 PRICE_CHANGED`, and nothing is created, so the same `Idempotency-Key` can be retried with a new `max_price`. Optional, but always send it: without it the order is charged the price at the time of the order, with no cap. Part of the request an `Idempotency-Key` is compared on: send the same value on every retry.' }
+        max_price: { type: number, exclusiveMinimum: 0, description: 'The most the customer agreed to pay for one pack, in dollars: a catalog pack''s price, or a custom pack''s live price. A higher price is `409 PRICE_CHANGED` (`price`, `max_price`), and nothing is created, so the same `Idempotency-Key` can be retried with a new `max_price`. Optional, but always send it: without it the order is charged the price at the time of the order, with no cap. Part of the request an `Idempotency-Key` is compared on: send the same value on every retry.' }
         category:
           type: string
           enum: [pokemon, onepiece, sports, riftbound, watches, goods]
@@ -4521,7 +4522,7 @@ components:
         amount: { type: number, description: 'The carrier rate (the postage).' }
         estimated_days: { type: [integer, 'null'] }
         processing_fee: { type: number, description: 'The card processing fee: $5.99 for each token in the shipment.' }
-        total: { type: number, description: 'What the holder pays: the rate, any cover premium and the processing fee. Pass it as `max_cost`.' }
+        total: { type: number, description: 'What the holder pays: the rate, any cover premium and the processing fee. Pass it as `max_cost`. There is no separate premium field. With `cover_amount`, a service with no cover option shows its `total` without cover, and creating it with `cover_amount` answers `409 COVER_UNAVAILABLE`.' }
     ShippingRates:
       type: object
       required: [rates]
@@ -4828,8 +4829,8 @@ components:
           items: { $ref: '#/components/schemas/RevenueMonth' }
     CustomerId:
       type: string
-      pattern: '^(?!\.+$)[A-Za-z0-9_.:-]{1,128}$'
-      description: Your own id for a customer on a non-crypto program, 1-128 characters of `A-Za-z0-9_.:-`, not dots alone. Use something stable that is not personal data (your internal user id, never an email address or phone number). Ids are yours alone. Leading and trailing spaces are trimmed, and ids are case-sensitive (`User-1` and `user-1` are two customers).
+      pattern: '^(?!\.+$)(?!pool:)[A-Za-z0-9_.:-]{1,128}$'
+      description: Your own id for a customer on a non-crypto program, 1-128 characters of `A-Za-z0-9_.:-`, not dots alone, and not starting with `pool:`. Use something stable that is not personal data (your internal user id, never an email address or phone number). Ids are yours alone. Leading and trailing spaces are trimmed, and ids are case-sensitive (`User-1` and `user-1` are two customers).
       examples: [user-1842]
     VaultCard:
       type: object
@@ -5003,7 +5004,8 @@ components:
         order_id: { type: [string, 'null'], description: 'On `order`, `reward_order` and `order_refund`: our order `id` (not the Order''s `order_id`, which is your Idempotency-Key). A multi-pack order has one entry per pack, each with that unit''s `id`.' }
         card_id: { type: string, description: 'On `sellback`: the card sold.' }
         sellback_id: { type: string, description: 'On `sellback`: the sale''s `transaction_id`.' }
-        pack_type: { type: string, description: 'On `reward_order`: the reward pack opened.' }
+        pack_type: { type: string, description: 'On `order`, `reward_order` and `order_refund`: the pack (on `reward_order`, the reward pack opened).' }
+        idempotency_key: { type: string, description: 'On `order`, `reward_order` and `order_refund`: your own order id, the Idempotency-Key you sent (the Order''s `order_id`).' }
         shipment_id: { type: string, description: 'On `shipping` and `shipping_refund`: the customer shipment''s `id`.' }
         reason: { type: [string, 'null'], description: 'On `order_refund` and `shipping_refund`: why.' }
         period: { type: [string, 'null'], description: 'On `revenue_share`: the month it is for.' }

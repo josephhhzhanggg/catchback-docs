@@ -52,7 +52,7 @@ Each rate's `total` includes the card processing fee: see [What shipping costs](
 | `400` | `NOT_PARTNER_SETTLED` | Your program pays through customer wallets; use [Estimate a shipment](/partner-api/v2/endpoints/estimate-shipment) |
 | `400` | `BAD_JSON` | The body isn't JSON |
 | `400` | `WALLET_FIELDS_NOT_ACCEPTED` | A Crypto Wallet field (`recipient`, `refund_address`, `partner_user_ref`, `holder`, `payout_chain` or `payout_address`) was sent; `fields` lists them |
-| `400` | `BAD_CUSTOMER` | `customer` isn't 1-128 characters of `A-Z a-z 0-9 _ . : -`, or is only dots |
+| `400` | `BAD_CUSTOMER` | `customer` isn't 1-128 characters of `A-Z a-z 0-9 _ . : -`, or is only dots, or starts with `pool:` |
 | `400` | `BAD_CARD_IDS` | `card_ids` isn't a list of 1-10 distinct card ids from the vault |
 | `400` | `BAD_ADDRESS` | The address is invalid; `fields` maps each bad field to a message |
 | `400` | `BAD_COVER` | `cover_amount` isn't a positive dollar amount with at most two decimals |

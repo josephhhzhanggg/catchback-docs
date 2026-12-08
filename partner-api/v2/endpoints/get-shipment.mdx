@@ -32,7 +32,7 @@ This response never includes the `payment` object: replay the create POST to get
     <ResponseField name="quote_id" type="string">One-token shipments only (with `burn` at the top level).</ResponseField>
     <ResponseField name="token_id" type="string">One-token shipments only: the token this shipment ships (decimal).</ResponseField>
     <ResponseField name="burn" type="object | null">
-      What the holder burns with, while the token is `ready`. **EVM:** `{ "quote": { ...the Quote tuple, "kind": 2, "amount": "0" }, "signature": "0x..." }`: call `burnWithQuote` exactly as for a [sell-back](/partner-api/v2/sell-back#evm-burn-with-the-signed-quote). **Solana:** `{ "transaction": "<base64>", "vault": "...", "last_valid_block_height": ... }`: each GET builds a fresh transaction, so fetch it right before signing.
+      What the holder burns with, while the token is `ready`. **EVM:** `{ "chain": "evm:8453", "contract": "0x...", "quote": { ...the Quote tuple, "kind": 2, "amount": "0" }, "signature": "0x..." }`: `chain` and `contract` say where to send it. Call `burnWithQuote` on `burn.contract` exactly as for a [sell-back](/partner-api/v2/sell-back#evm-burn-with-the-signed-quote). **Solana:** `{ "transaction": "<base64>", "vault": "...", "last_valid_block_height": ... }`: each GET builds a fresh transaction, so fetch it right before signing.
     </ResponseField>
     <ResponseField name="fulfilment" type="object | null">
       Null until every burn is seen. Then `status` (`pending`, `processing`, `shipped`, `delivered`, `cancelled` or `needs_review`), `carrier`, `service`, `tracking_number`, `tracking_url` (the carrier's own tracking page), `shipped_at`, `expected_delivery` (a `YYYY-MM-DD` date), `delivered_at` and `created_at`.
@@ -95,7 +95,7 @@ curl https://sandbox.catchbackcards.com/api/partner/v2/shipments/7e2a91c4-5b0d-4
     "paid_at": "2026-11-16T18:41:02.000Z",
     "payment_refund_due": false,
     "tokens": [
-      { "token_id": "81264573985362058461377125337283195667", "quote_id": "0xa93f...0c2d", "status": "ready", "burned_at": null, "burn_tx": null, "burn": { "quote": { "tokenId": "...", "kind": 2, "...": "..." }, "signature": "0x..." } }
+      { "token_id": "81264573985362058461377125337283195667", "quote_id": "0xa93f...0c2d", "status": "ready", "burned_at": null, "burn_tx": null, "burn": { "chain": "evm:8453", "contract": "0x...", "quote": { "tokenId": "...", "kind": 2, "...": "..." }, "signature": "0x..." } }
     ],
     "fulfilment": null
   }
