@@ -21,13 +21,14 @@ Your revenue share, month by month: one month with `period`, or the last 12 mont
 <ResponseField name="months" type="object[]">
   <Expandable title="month">
     <ResponseField name="period" type="string">`YYYY-MM`.</ResponseField>
-    <ResponseField name="orders" type="integer">Packs paid that month.</ResponseField>
+    <ResponseField name="orders" type="integer">Packs paid that month. Reward packs you open for customers are in `reward_orders` instead.</ResponseField>
     <ResponseField name="gmv" type="number">Their list price: a pack sold with your [discount code](/partner-api/v2/discount-codes) counts at its full price.</ResponseField>
     <ResponseField name="share_pct" type="number">Your share rate.</ResponseField>
     <ResponseField name="share_amount" type="number">What it earned on `gmv`.</ResponseField>
     <ResponseField name="refunds" type="object">Refunds that month: `count`, their price (`gmv`), and the share they take back (`share_amount`).</ResponseField>
     <ResponseField name="discounts" type="object">Crypto Wallet model: packs sold with your discount codes that month, net of refunded ones (`count`), and the total discount (`amount`), which you pay out of your share. Always 0 on the Non-crypto model, where your statement already charged the full price.</ResponseField>
-    <ResponseField name="net_gmv" type="number">After refunds.</ResponseField>
+    <ResponseField name="reward_orders" type="object">Non-crypto model with [customer rewards](/partner-api/v2/rewards): reward packs opened that month (`count`), their price (`gmv`), and those refunded (`refunds`: `count`, `gmv`). They are on your statement as `reward_order` and earn no share, so they are not in `orders` or `gmv`. Always 0 otherwise.</ResponseField>
+    <ResponseField name="net_gmv" type="number">After refunds. On the Non-crypto model `net_gmv` × `share_pct` is `net_share`, within a few cents (each order's share is rounded to the cent).</ResponseField>
     <ResponseField name="net_share" type="number">The month's share after refunds and discounts.</ResponseField>
     <ResponseField name="carried_in" type="number">What you still owed from earlier months (0, or negative): discounts that were more than an earlier month's share.</ResponseField>
     <ResponseField name="payable" type="number">`net_share + carried_in`. Positive: what we pay you for the month. Negative: what you owe; nothing is paid, and it becomes the next month's `carried_in`.</ResponseField>
@@ -64,6 +65,7 @@ curl "https://sandbox.catchbackcards.com/api/partner/v2/revenue?period=2026-11" 
       "share_amount": 547.5,
       "refunds": { "count": 3, "gmv": 125, "share_amount": 3.75 },
       "discounts": { "count": 20, "amount": 35 },
+      "reward_orders": { "count": 0, "gmv": 0, "refunds": { "count": 0, "gmv": 0 } },
       "net_gmv": 18125,
       "net_share": 508.75,
       "carried_in": 0,

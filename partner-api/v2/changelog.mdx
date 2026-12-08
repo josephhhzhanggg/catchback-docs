@@ -5,6 +5,13 @@ description: "What changed in Partner API v2, newest first."
 
 Changes to `v2` are additive: a response can gain fields, an enum can gain values, and a new endpoint can appear, so build your parser to ignore what it doesn't know. Dates are US Pacific time.
 
+<Update label="December 8, 2026" description="Reward packs in revenue, reward opens, order webhooks">
+  - **Non-crypto model, [revenue](/partner-api/v2/endpoints/get-revenue):** reward packs you open for customers are no longer counted in `orders` and `gmv`. They earn no share, and counting them made `net_gmv × share_pct` look larger than `net_share`. Each month has a new `reward_orders` object with their `count`, `gmv` and `refunds`. Your share is unchanged.
+  - **[Opening a reward pack](/partner-api/v2/endpoints/open-customer-reward-pack):** when the pack can't open from today's stock you get `503 REWARD_PACK_UNAVAILABLE` with nothing charged, instead of an order that is charged and then refunded. If an accepted reward order still can't open, its `failure_reason` now says the pack is unopened again and can be opened later.
+  - **Fix, `nft_order.updated`:** a Non-crypto order no longer sends an event at `accepted`, as documented. One could arrive after the order's `in_vault` event.
+  - **Fix, [statement](/partner-api/v2/endpoints/get-settlement):** every unit of a multi-pack order now carries your `Idempotency-Key` as `idempotency_key`. Units after the first carried an internal key.
+</Update>
+
 <Update label="December 8, 2026" description="No daily limit on customer shipments">
   - **Non-crypto model:** [Create a customer shipment](/partner-api/v2/endpoints/create-customer-shipment) no longer has a daily limit. The 50 shipments per key per UTC day are gone, and `429 DAILY_SHIPMENT_LIMIT_REACHED` is no longer returned. Your credit limit and the request rate limits still apply.
 </Update>
