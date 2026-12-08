@@ -5,6 +5,12 @@ description: "What changed in Partner API v2, newest first."
 
 Changes to `v2` are additive: a response can gain fields, an enum can gain values, and a new endpoint can appear, so build your parser to ignore what it doesn't know. Dates are US Pacific time.
 
+<Update label="December 8, 2026" description="Chinese translations and rarity tier">
+  - New: every card has [`translations`](/partner-api/v2/localization): its `name`, `set` and, for luxury goods, `description` in Simplified (`zh-CN`) and Traditional (`zh-TW`) Chinese, on the pack pool, orders, the vault, card reads and tokens. Anything not yet translated is left out, so fall back to the English field.
+  - New: an order's `pull`, and the vault and card reads for it, carry [`rarity_tier`](/partner-api/v2/localization#rarity-tier) (`starter` to `mythic`), the tier our app shows when the pack opens, with its Chinese label in `translations`. Pulls from before today have none.
+  - Documented: `name_i18n` (`zh-Hans`, `zh-Hant`), on every card and pack name since December 7, is unchanged.
+</Update>
+
 <Update label="December 7, 2026" description="Discount codes">
   - New: [discount codes](/partner-api/v2/discount-codes). Make your own codes in your manager's API section (**Discount codes**) or with the API, and your customers use them on your one-pack catalog orders. You pay for every discount: on the Crypto Wallet model your customer pays the discounted price and the discount comes off that month's revenue share; on the Non-crypto model your statement is still charged the full price. A code never applies to a custom pack or to more than one pack, and no code may take more than your program's `max_discount_pct` off a pack.
   - New endpoints: [`POST /orders/estimate`](/partner-api/v2/endpoints/estimate-order) (what an order would cost, with or without a code; uses nothing), [`GET /discount-codes`](/partner-api/v2/endpoints/list-discount-codes), [`POST /discount-codes`](/partner-api/v2/endpoints/create-discount-code) and [`PATCH /discount-codes/{id}`](/partner-api/v2/endpoints/update-discount-code). MCP tools: `estimate_order`, `list_discount_codes`, `create_discount_code` and `update_discount_code`.
