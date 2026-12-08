@@ -1,0 +1,58 @@
+---
+title: "Chinese names"
+description: "Simplified and Traditional Chinese for every card, with English as the fallback, plus each pull's rarity tier."
+---
+
+Every card you get from the Partner API carries its text in Simplified Chinese (`zh-CN`) and Traditional Chinese (`zh-TW`) next to the English fields, so you can sync the pack pool once and serve every language from your own copy. English stays the fallback: anything we haven't translated yet is left out, never filled with English.
+
+## The `translations` object
+
+Every card has `translations`: in the [pack pool](/partner-api/v2/endpoints/get-pack-pool), a customer's [vault](/partner-api/v2/endpoints/get-customer-vault) and card reads, an order's `pull`, and token reads. Each locale holds whichever of these the card has:
+
+| Field | What it is |
+|---|---|
+| `name` | The card's name |
+| `set` | The set name. A set with no official Chinese name keeps its English name |
+| `description` | Luxury goods only: the item description |
+| `rarity_tier` | On a pull only: the label for its [rarity tier](#rarity-tier) |
+
+```json
+{
+  "id": "3f2c…",
+  "category": "pokemon",
+  "name": "Charizard ex",
+  "set": "Obsidian Flames",
+  "rarity_tier": "epic",
+  "translations": {
+    "zh-CN": { "name": "喷火龙 ex", "rarity_tier": "史诗" },
+    "zh-TW": { "name": "噴火龍 ex", "rarity_tier": "史詩" }
+  }
+}
+```
+
+- `zh-TW` uses the names Taiwan uses, which are often different from the Simplified ones, not a character conversion (One Piece's Luffy is 路飞 in `zh-CN` and 魯夫 in `zh-TW`).
+- A field or a whole locale with no translation yet is left out, and `translations` itself when there is none. Show the English field then.
+- New items, sets and packs gain their translations within about an hour. Re-sync the pool to pick them up.
+- `name_i18n` (`{ "zh-Hans", "zh-Hant" }`, the name only) is still on every card and pack, unchanged. `zh-CN` holds the same text as `zh-Hans`, and `zh-TW` the same as `zh-Hant`. A pack's Chinese name is in its `name_i18n`.
+
+### How names are translated
+
+Official names come from official sources: every Pokémon's Chinese name as printed, League of Legends champions for Riftbound, and the official Chinese names of watch and designer brands and their models. Everything else is composed around those terms. A sports player with no established Chinese name keeps the English name rather than a made-up transliteration. Translations can be corrected by hand, and a correction is never overwritten.
+
+## Rarity tier
+
+`rarity_tier` is a pull's tier within the pack it came from, the same one our app shows when the pack is opened: `starter`, `uncommon`, `rare`, `epic`, `legendary` or `mythic`. It comes from the [value band](/partner-api/v2/odds) the pull landed in; a chase item is always the top tier.
+
+| `rarity_tier` | `zh-CN` | `zh-TW` |
+|---|---|---|
+| `starter` | 入门 | 入門 |
+| `uncommon` | 非凡 | 非凡 |
+| `rare` | 稀有 | 稀有 |
+| `epic` | 史诗 | 史詩 |
+| `legendary` | 传奇 | 傳奇 |
+| `mythic` | 神话 | 神話 |
+
+- It is on an order's `pull` ([Get an order](/partner-api/v2/endpoints/get-order) and the `nft_order.updated` webhook) and on the vault and card reads for that pull.
+- It is never on pool items: the same card can be `rare` in one pack and `uncommon` in a pricier one.
+- Pulls made before December 8, 2026 have none.
+- `rarity` is a different field: the card's printed rarity ("Rare Holo"), usually null.

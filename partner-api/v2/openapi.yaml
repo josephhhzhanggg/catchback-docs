@@ -4051,6 +4051,34 @@ components:
       type: string
       enum: [standard, hot, chill, fifty_fifty, classic]
       description: 'The odds an order was placed at: one of the `Odds` values, or `classic` on an order placed before 2026-12-04, when partners could still buy Classic odds.'
+    NameI18n:
+      type: object
+      description: 'The name in Simplified (`zh-Hans`) and Traditional (`zh-Hant`) Chinese. A locale with no translation yet is left out, and the field itself when there is none: show `name` then. See [Chinese names](/partner-api/v2/localization).'
+      properties:
+        zh-Hans: { type: string }
+        zh-Hant: { type: string }
+      example: { zh-Hans: 喷火龙 ex, zh-Hant: 噴火龍 ex }
+    RarityTier:
+      type: string
+      enum: [starter, uncommon, rare, epic, legendary, mythic]
+      description: 'A pull''s tier within the pack it came from, the one our app''s reveal shows. Only on an order''s `pull` and on the vault and card reads for that pull, never on pool items: the same card can be `rare` in one pack and `uncommon` in a pricier one. Absent on pulls from before December 8, 2026. See [Chinese names](/partner-api/v2/localization#rarity-tier).'
+    Translation:
+      type: object
+      description: One locale's text. Each field is present only when translated.
+      properties:
+        name: { type: string }
+        set: { type: string }
+        description: { type: string, description: 'Luxury goods only.' }
+        rarity_tier: { type: string, description: 'The label for `rarity_tier`.' }
+    Translations:
+      type: object
+      description: 'The card''s text in Simplified Chinese (`zh-CN`) and Traditional Chinese (`zh-TW`, Taiwan names). A field or locale with no translation is left out, never filled with English: fall back to the English field. See [Chinese names](/partner-api/v2/localization).'
+      properties:
+        zh-CN: { $ref: '#/components/schemas/Translation' }
+        zh-TW: { $ref: '#/components/schemas/Translation' }
+      example:
+        zh-CN: { name: 喷火龙 ex, rarity_tier: 史诗 }
+        zh-TW: { name: 噴火龍 ex, rarity_tier: 史詩 }
     Item:
       type: object
       description: An item's catalog fields. Which fields an item has depends on its category; every one can be absent or null.
@@ -4060,11 +4088,14 @@ components:
         id: { type: string }
         category: { $ref: '#/components/schemas/ItemCategory' }
         name: { type: [string, 'null'] }
+        name_i18n: { $ref: '#/components/schemas/NameI18n' }
+        translations: { $ref: '#/components/schemas/Translations' }
+        rarity_tier: { $ref: '#/components/schemas/RarityTier' }
         set: { type: [string, 'null'] }
         year: { type: [string, integer, 'null'] }
         number: { type: [string, 'null'] }
         variant: { type: [string, 'null'] }
-        rarity: { type: [string, 'null'], description: 'Print rarity, e.g. "Rare Holo".' }
+        rarity: { type: [string, 'null'], description: 'Print rarity, e.g. "Rare Holo". Usually null. Not the pull''s tier: that is `rarity_tier`.' }
         card_type: { type: [string, 'null'] }
         language: { type: [string, 'null'] }
         slab_label: { type: [string, 'null'] }
@@ -4322,6 +4353,9 @@ components:
         card_id: { type: string }
         category: { $ref: '#/components/schemas/ItemCategory' }
         name: { type: [string, 'null'] }
+        name_i18n: { $ref: '#/components/schemas/NameI18n' }
+        rarity_tier: { $ref: '#/components/schemas/RarityTier' }
+        translations: { $ref: '#/components/schemas/Translations' }
         value: { type: number, description: 'The item''s value when it was pulled; it anchors the sell-back offer.' }
         pulled_at: { type: string, format: date-time }
     OrderToken:

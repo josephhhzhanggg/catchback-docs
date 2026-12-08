@@ -85,6 +85,7 @@
             "pages": [
               "partner-api/v2/orders",
               "partner-api/v2/verify-a-pull",
+              "partner-api/v2/localization",
               "partner-api/v2/odds",
               "partner-api/v2/custom-packs",
               "partner-api/v2/discount-codes",
