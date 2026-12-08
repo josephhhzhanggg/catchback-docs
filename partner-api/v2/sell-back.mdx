@@ -230,4 +230,4 @@ const sig = await connection.sendRawTransaction(signed.serialize());
 | `held` | Under review by our team (`held: true`); see [Limits and compliance](/partner-api/v2/limits-and-compliance#held-payouts) |
 | `failed` | A send failed; it is retried automatically |
 
-We count a burn after a few block confirmations (EVM) or finalization (Solana), then pay within minutes. The amount paid is always exactly `amount_usd`. Every payout status change is also sent as a `sellback.updated` webhook.
+We count a burn after a few block confirmations (EVM) or finalization (Solana), then pay within minutes. The amount paid is always exactly `amount_usd`. Every payout status change is also sent as a `sellback.updated` webhook, at the moment it happens: `pending` as soon as we see the burn, then `sent` (or `held`, `failed`) as the payout moves.

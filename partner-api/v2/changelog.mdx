@@ -5,6 +5,12 @@ description: "What changed in Partner API v2, newest first."
 
 Changes to `v2` are additive: a response can gain fields, an enum can gain values, and a new endpoint can appear, so build your parser to ignore what it doesn't know. Dates are US Pacific time.
 
+<Update label="December 8, 2026" description="Webhooks sent as things happen">
+  - **Non-crypto model:** `nft_order.updated` (`in_vault`) is sent seconds after an order's packs open, and `sellback.updated` seconds after a [sell-back](/partner-api/v2/settlement) is credited, instead of on the next two-minute pickup. You can rely on these webhooks to update your customer's vault and balance instead of polling.
+  - **Crypto Wallet model:** `sellback.updated` is sent the moment we see the burn (`pending`) and as the payout moves (`sent`, `held`, `failed`), instead of up to two minutes later.
+  - Nothing else changes: the events, their payloads and ids, signing and retries are the same. Events can still arrive more than once, so keep deduping on `id`. See [how soon each event arrives](/partner-api/v2/webhooks#delivery-and-retries).
+</Update>
+
 <Update label="December 8, 2026" description="Classic odds on the CatchBox watch packs">
   - The classic-only packs (the CatchBox watch packs, such as `catchbox_lite`) are sold to partners again, at their own Classic odds: [List packs](/partner-api/v2/endpoints/list-packs) shows them with `odds: ["classic"]` and `default_odds: "classic"`, and an order or pool read that names no `odds` gets `classic`.
   - `classic` is sold only on those packs. On any other pack it is `400 BAD_ODDS`, with `odds` listing the choices that pack sells; every other pack still defaults to `standard`.

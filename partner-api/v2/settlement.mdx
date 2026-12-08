@@ -186,7 +186,7 @@ The events are the same as the Crypto Wallet model's, with `customer` instead of
 - `nft_shipment.updated` when a shipment is created (`processing`) and as it moves.
 - `reward.granted` when a customer earns a reward pack (with [customer rewards](/partner-api/v2/rewards) on).
 
-They're picked up every two minutes or so. In the sandbox, `POST /sandbox/tick` sends them at once.
+An order's `in_vault` event and a credited sell-back's event are sent seconds after the open or the sell-back, so you can rely on the webhook instead of polling; the others are picked up within a few minutes ([how soon each event arrives](/partner-api/v2/webhooks#delivery-and-retries)). In the sandbox, `POST /sandbox/tick` sends anything waiting at once.
 
 ## Customer rewards
 
