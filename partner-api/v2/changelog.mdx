@@ -5,6 +5,15 @@ description: "What changed in Partner API v2, newest first."
 
 Changes to `v2` are additive: a response can gain fields, an enum can gain values, and a new endpoint can appear, so build your parser to ignore what it doesn't know. Dates are US Pacific time.
 
+<Update label="December 8, 2026" description="Exact sell-back payouts and the price-change guides">
+  - New: `expected_payout` on [Sell back a customer's card](/partner-api/v2/endpoints/sell-back-customer-card) (Non-crypto model). Send the `sellback.amount` you showed your customer: the sale pays exactly that amount, or, if the offer has moved since, lower or higher, nothing is sold and you get `409 PRICE_CHANGED` with the current `payout_amount` and `payout_rate`. It works like a wallet quote. `min_payout` still works as a floor; send one or the other. New error code: `BAD_EXPECTED_PAYOUT` (not a non-negative number, or sent with `min_payout`).
+  - Documented: the sell-back response's `statement_entry_id`, the statement line for the sale. A retry that answers `already_sold` returns the first sale's `payout_amount`, whatever payout it sends: book that number.
+  - New page: [Prices that change](/partner-api/v2/prices). What can change a pack's price and a card's sell-back offer, how often, how `max_price`, a quote and `expected_payout` keep the amount equal to what your customer saw, and which ids and amounts to reconcile on.
+  - Documented: the Non-crypto [`sellback.updated` payload](/partner-api/v2/webhooks#non-crypto-sell-back-event), field by field. A webhook has no list of events to pick: registering one sends you every event type, this one included.
+  - Documented: [where each translated field appears](/partner-api/v2/localization#where-each-field-appears). An order's `pull` carries the name and rarity tier in `translations`, not the set; reward packs carry `pack_name_i18n`.
+  - Documented: on the Non-crypto model, one [vault read](/partner-api/v2/orders#multi-pack-orders) refreshes every card of a multi-pack order, each with your `order_id`, its image and its sell-back offer.
+</Update>
+
 <Update label="December 8, 2026" description="Webhooks sent as things happen">
   - **Non-crypto model:** `nft_order.updated` (`in_vault`) is sent seconds after an order's packs open, and `sellback.updated` seconds after a [sell-back](/partner-api/v2/settlement) is credited, instead of on the next two-minute pickup. You can rely on these webhooks to update your customer's vault and balance instead of polling.
   - **Crypto Wallet model:** `sellback.updated` is sent the moment we see the burn (`pending`) and as the payout moves (`sent`, `held`, `failed`), instead of up to two minutes later.

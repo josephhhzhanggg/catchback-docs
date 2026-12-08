@@ -35,6 +35,19 @@ Every card has `translations`: in the [pack pool](/partner-api/v2/endpoints/get-
 - New items, sets and packs gain their translations within about an hour. Re-sync the pool to pick them up.
 - `name_i18n` (`{ "zh-Hans", "zh-Hant" }`, the name only) is still on every card and pack, unchanged. `zh-CN` holds the same text as `zh-Hans`, and `zh-TW` the same as `zh-Hant`. A pack's Chinese name is in its `name_i18n`.
 
+### Where each field appears
+
+Not every response has every field: an order's `pull` and a wallet's token list name the card without its set or description.
+
+| Response | `translations` holds | Also |
+|---|---|---|
+| [Pack pool](/partner-api/v2/endpoints/get-pack-pool) items, and a token read ([Get a token](/partner-api/v2/endpoints/get-token)) | `name`, `set`, `description` | The item's `name_i18n` |
+| An order's `pull` ([Create an order](/partner-api/v2/endpoints/create-order), [Get an order](/partner-api/v2/endpoints/get-order), [List orders](/partner-api/v2/endpoints/list-orders), `nft_order.updated`) | `name`, `rarity_tier` | The pull's `name_i18n` and `rarity_tier` |
+| A customer's [vault](/partner-api/v2/endpoints/get-customer-vault) and [card](/partner-api/v2/endpoints/get-customer-card) | `name`, `set`, `description`, `rarity_tier` | The card's `name_i18n` and `rarity_tier` |
+| A wallet's tokens ([List wallet tokens](/partner-api/v2/endpoints/list-wallet-tokens)) | `name` | The card's `name_i18n` |
+| [Packs](/partner-api/v2/endpoints/list-packs) and the pack pool's pack | No `translations` | The pack's `name_i18n` |
+| A customer's [reward packs](/partner-api/v2/endpoints/list-customer-reward-packs) and [rewards](/partner-api/v2/endpoints/get-customer-rewards) | No `translations` | `pack_name_i18n`, the Chinese of `pack_name` |
+
 ### How names are translated
 
 Official names come from official sources: every Pokémon's Chinese name as printed, League of Legends champions for Riftbound, and the official Chinese names of watch and designer brands and their models. Everything else is composed around those terms. A sports player with no established Chinese name keeps the English name rather than a made-up transliteration. Translations can be corrected by hand, and a correction is never overwritten.

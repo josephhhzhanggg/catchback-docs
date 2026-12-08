@@ -20,7 +20,7 @@ The cards your orders pulled into this customer's vault that they still hold, ne
   The `next_cursor` of the previous page. Opaque: pass it back unchanged. Omit for the first page.
 </ParamField>
 
-Values are read on every call and can change at any time: graded cards with a daily sweep, other items whenever they are repriced. Read the vault when your customer opens it, don't cache a value for display longer than a few minutes, and to refresh one card use [Get a customer's card](/partner-api/v2/endpoints/get-customer-card). Before a sell-back, read again and send `sellback.amount` as `min_payout`. See [Keeping values fresh](/partner-api/v2/settlement#keeping-values-fresh).
+Values are read on every call and can change at any time: graded cards with a daily sweep, other items whenever they are repriced. Read the vault when your customer opens it, don't cache a value for display longer than a few minutes, and to refresh one card use [Get a customer's card](/partner-api/v2/endpoints/get-customer-card). Before a sell-back, read again and send `sellback.amount` as `expected_payout`, so the sale pays exactly that amount or nothing. See [Keeping values fresh](/partner-api/v2/settlement#keeping-values-fresh).
 
 Keep reading while `next_cursor` isn't `null`: only `next_cursor: null` means you have the whole vault. A page can hold fewer cards than `limit`, even none, with a `next_cursor`, when the customer has sold back or shipped many cards in a row: follow it anyway. A card sold or shipped between two reads drops out of the later page; a card pulled after your first read appears on the first page of your next full read, not on a later page of this one.
 

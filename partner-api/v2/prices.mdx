@@ -1,0 +1,88 @@
+---
+title: "Prices that change"
+description: "What can change a pack's price or a card's sell-back offer, how often, how max_price, a quote and expected_payout keep the amount equal to what your customer saw, and which number to book."
+---
+
+Pack prices and sell-back offers move over time, but never between the number you show your customer and the money that moves.
+This page says what moves them, how often, and which number to record.
+
+## Pack prices
+
+**The real price is the order's.**
+`order.price` (and, on a multi-pack order, `order.unit_price` for one pack) is exactly what is charged: the Crypto Wallet `payment.amount`, or the statement entry on the Non-crypto model.
+It is fixed when the order is created and never moves after that.
+No CatchBack promo code, add-on or sale applies to a partner order, so nothing is taken off or added at checkout.
+The one exception is your own [discount code](/partner-api/v2/discount-codes): on the Crypto Wallet model it lowers what the customer pays (`order.price` is then the discounted price), and on the Non-crypto model your statement is still charged the full price.
+Show `order.customer_price` (on the Crypto Wallet model, the same as `order.price` and `payment.amount`) on your confirmation screen.
+
+**What can change a pack's price, and how often:**
+
+| What | Packs | How often |
+|---|---|---|
+| A price edit | Specialty, creator and goods packs | Edited by our team (or, for consigned goods, by the consigning partner), with no schedule. Tier packs (`bronze`, `silver`, `gold` ...) have fixed prices that change only with a release |
+| Card values | [Custom packs](/partner-api/v2/custom-packs) | Card values are updated once a day, so a custom pack's price can move daily. Price it with [`POST /custom-packs/price`](/partner-api/v2/endpoints/price-custom-pack), which is never cached |
+| A pack-wide sale | Specialty packs | Never charged to a partner order: a pack on sale is left out of [the catalog](/partner-api/v2/endpoints/list-packs), and an order for it is refused with `404 PACK_NOT_OFFERED` until the sale ends |
+
+The catalog can be up to a minute old, so a price you read can already have changed.
+
+**How `max_price` protects you.**
+Send the price you showed your customer as `max_price` on every [order](/partner-api/v2/endpoints/create-order): with a discount code, the price after the discount (`customer_price` from [Estimate an order](/partner-api/v2/endpoints/estimate-order)).
+
+- A price above it is refused with `409 PRICE_CHANGED`. The body has the current `price`, and nothing is charged. Read the catalog again and show your customer the new price.
+- A lower price is never refused: the order is taken at the lower price, and `order.price` says so.
+- Without `max_price`, the order is taken at the current price, whatever you showed.
+
+**After the order.**
+The pack opens at the price it was ordered at, or not at all:
+
+- If the pack's price goes up before it opens, it is not opened at the new price. The order is refunded in full, with `failure_reason: "PRICE_CHANGED"`.
+- If the pack goes on sale before it opens, the order is refunded in full, with `failure_reason: "PACK_ON_SALE"`.
+- On the Crypto Wallet model a refunded order goes `refund_due` then `refunded` ([order statuses](/partner-api/v2/orders#order-statuses-crypto-wallet-model)). On the Non-crypto model it is taken off your statement.
+
+## Sell-back prices
+
+**When the offer moves.**
+A card's offer goes through three phases: fresh, locked and market ([What a sell-back pays](/partner-api/v2/sell-back#what-a-sell-back-pays)).
+In the fresh and locked phases the amount is fixed to the value at pull, so nothing the market does changes it.
+[Your program's terms](/partner-api/v2/integration-models#your-programs-terms) can set their own fresh window, even one that never ends; `fresh_until` (`null` when it has no end) and `locked_until`, on a token or a vault card, say which phase a card is in.
+Only the market phase follows the card's current market value:
+
+- **Graded cards** (Pokémon, One Piece, sports, Riftbound) are repriced by one automatic sweep a day, at about 17:00 UTC. Cards worth $500 or more are read every day, cheaper ones every other day. A rise applies at once; a large drop can be held for our review and applies when it is reviewed, which can be at another time of day.
+- **Watches, raw singles and goods** are priced by hand by our team, and partner-consigned goods by their partner, at any time.
+
+`market_value_last_updated` on a card says when its value was last set.
+
+**Crypto Wallet model: the quote is the price.**
+[`POST /tokens/{tokenId}/quote`](/partner-api/v2/endpoints/create-sellback-quote) fixes the exact amount, and the burn pays exactly that amount or nothing.
+The contract only redeems our signature over that amount, before `expires_at`, and a quote at the fresh rate expires when the fresh window does.
+A price change after the quote never changes what that quote pays, and a burn after `expires_at` reverts on chain (on Solana the token is sent back), so the holder asks for a new quote.
+So show your customer the quote's `amount_usd`, not an amount you worked out earlier, and book that same number: it is `amount_usd` on the quote, `payout.amount_usd` once the burn is seen, and the `sellback.updated` webhook carries the same quote.
+
+**Non-crypto model: the sale is the price.**
+There is no quote: [`POST /customers/{customer}/cards/{card_id}/sellback`](/partner-api/v2/endpoints/sell-back-customer-card) sells at the offer at that moment.
+To keep it equal to what your customer saw:
+
+1. Right before the customer confirms, read the card ([`GET /customers/{customer}/cards/{card_id}`](/partner-api/v2/endpoints/get-customer-card)) and show its `sellback.amount`.
+2. Send that amount as `expected_payout`. The sale then pays exactly that amount, as a wallet quote does. If the offer has moved since, up or down, nothing is sold and you get `409 PRICE_CHANGED` with the `payout_amount` it would pay now; show your customer the new amount and ask again.
+3. Book the `payout_amount` in the response (with `expected_payout` it is always the amount you sent).
+
+`min_payout` is the looser option: it refuses only a lower offer, and if the offer rose in between, the sale pays the higher amount.
+Send one or the other, not both (`400 BAD_EXPECTED_PAYOUT`).
+
+### Reconciling a Non-crypto sell-back
+
+Every record of a sale names the same amount and the same ids:
+
+| Where | Amount | Ids |
+|---|---|---|
+| Sell-back response (`sold` or `already_sold`) | `payout_amount` | `transaction_id`, `statement_entry_id` |
+| [`sellback.updated` webhook](/partner-api/v2/webhooks#non-crypto-sell-back-event) | `amount` | `id` (the `transaction_id`), `statement_entry_id` |
+| [`GET /settlement`](/partner-api/v2/endpoints/get-settlement) entry (`kind: "sellback"`) | `-amount` (it takes from what you owe) | `id` (the `statement_entry_id`), `sellback_id` (the `transaction_id`) |
+
+A retry after a lost response returns the first sale with the same `transaction_id`, `payout_amount` and `statement_entry_id`, whatever `expected_payout` it sends, so key your ledger on `transaction_id`.
+`on_statement: false` (with `statement_entry_id: null`) means the sale went through but its statement line is still being written; it is added within minutes and the webhook follows.
+
+### Why there is no price stream
+
+There is no stream or WebSocket for prices, and you don't need one: an offer is fixed for the first 7 days, after that it moves at most about once a day plus the odd manual change, and the quote (Crypto Wallet model) or `expected_payout` (Non-crypto model) fixes the amount at the moment of the sale.
+Re-read a card when you show its offer, as [Keeping values fresh](/partner-api/v2/settlement#keeping-values-fresh) describes, and reconcile on the amounts in the table above.

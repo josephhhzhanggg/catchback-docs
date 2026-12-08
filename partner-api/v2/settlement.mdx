@@ -120,20 +120,23 @@ Watches, raw singles and luxury goods are repriced by our team, and partner-cons
 `market_value_last_updated` is when the value was last set; it can be `null` for an item priced by hand.
 
 So re-read when you show a value, and don't cache one for display longer than a few minutes.
-Right before a sell-back, read the card (or the vault) again and send its `sellback.amount` as `min_payout`: if the offer has dropped since, the sale is refused with `409 PRICE_CHANGED` instead of paying a different amount.
+Right before a sell-back, read the card (or the vault) again and send its `sellback.amount` as `expected_payout`: if the offer has moved since, up or down, the sale is refused with `409 PRICE_CHANGED` instead of paying a different amount.
+How often offers move, and which number to book, is in [Sell-back prices](/partner-api/v2/prices#sell-back-prices).
 
 ## Sell back: `POST /customers/{customer}/cards/{card_id}/sellback`
 
 ```bash
 curl -X POST "$CATCHBACK_BASE_URL/api/partner/v2/customers/user-1842/cards/838a5e7f-…/sellback" \
-  -H "Authorization: Bearer $CATCHBACK_KEY" -H "Content-Type: application/json" -d '{"min_payout": 30}'
+  -H "Authorization: Bearer $CATCHBACK_KEY" -H "Content-Type: application/json" -d '{"expected_payout": 31}'
 ```
 
-Sells the card at its current offer and credits the payout to your statement; nothing is paid out to the customer, so you credit them your way. `min_payout` (optional) refuses an offer below it (`409 PRICE_CHANGED`). A card sells once: a retry, even one sent at the same moment as the first, returns the first sale with `status: "already_sold"`, so no `Idempotency-Key` is needed. A card id that is a UUID matches in any case. A card your program didn't pull into this vault is `404 CARD_NOT_IN_VAULT`. The sale's own refusals keep their code (`CARD_IN_BATTLE`, `CARD_LISTED_ON_MARKETPLACE`, `SHOP_PURCHASE_NOT_SELLABLE`, `GOODS_NOT_SELLABLE`, `NO_PURCHASE_RECORD`); any other, such as a card that was shipped or is on its way out, is `SELLBACK_REFUSED` (usually `400`), and the message says why.
+Sells the card at its current offer and credits the payout to your statement; nothing is paid out to the customer, so you credit them your way. Send the `sellback.amount` you showed your customer as `expected_payout` (optional): the sale then pays exactly that, and an offer that has moved since, lower or higher, is refused with `409 PRICE_CHANGED` (the body has the current `payout_amount` and `payout_rate`) and nothing is sold. `min_payout` (optional) is the looser option: it refuses only an offer below it, and a higher offer sells at the higher amount. Send one or the other, not both (`400 BAD_EXPECTED_PAYOUT`); with neither, the card sells at the offer at that moment. A card sells once: a retry, even one sent at the same moment as the first, returns the first sale with `status: "already_sold"` and its `payout_amount`, whatever payout it sends, so no `Idempotency-Key` is needed. Book the `payout_amount` in the response. A card id that is a UUID matches in any case. A card your program didn't pull into this vault is `404 CARD_NOT_IN_VAULT`. The sale's own refusals keep their code (`CARD_IN_BATTLE`, `CARD_LISTED_ON_MARKETPLACE`, `SHOP_PURCHASE_NOT_SELLABLE`, `GOODS_NOT_SELLABLE`, `NO_PURCHASE_RECORD`); any other, such as a card that was shipped or is on its way out, is `SELLBACK_REFUSED` (usually `400`), and the message says why.
 
 ```json
-{ "sellback": { "status": "sold", "transaction_id": "…", "payout_amount": 31, "payout_rate": 1, "on_statement": true } }
+{ "sellback": { "status": "sold", "card_id": "838a5e7f-…", "transaction_id": "…", "payout_amount": 31, "payout_rate": 1, "on_statement": true, "statement_entry_id": "…" } }
 ```
+
+`transaction_id` is the sale (the statement entry's `sellback_id`) and `statement_entry_id` its statement line; `on_statement: false`, with `statement_entry_id: null`, means the statement line is still being written and is added within minutes. See [reconciling a sell-back](/partner-api/v2/prices#reconciling-a-non-crypto-sell-back).
 
 ## Ship: estimate, then create
 

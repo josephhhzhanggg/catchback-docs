@@ -8,6 +8,7 @@ Scope: `nft:orders`
 
 Registers this key's webhook (**201**, with the signing secret, shown once), or changes its URL (**200**, `"secret": null`: the secret stays the same). Events, signatures and retries: [Webhooks](/partner-api/v2/webhooks).
 
+- **Every event, no list to pick.** The body takes only `url`: the webhook receives every event type of your model, `sellback.updated` included. See [Events](/partner-api/v2/webhooks#events).
 - **One webhook per key.** To get a new secret, [delete](/partner-api/v2/endpoints/delete-webhook) the webhook and register again.
 - A key that has been rotated can't register or re-enable a webhook (`409 KEY_ROTATED`). A rotation moves the webhook to the new key by itself.
 
