@@ -1492,7 +1492,6 @@ paths:
               example:
                 quote:
                   quote_id: 0xa93f...0c2d
-                  token_id: '81264573985362058461377125337283195667'
                   status: awaiting_payment
                   shipping_cost: 15.84
                   holder: 0x8f3c...e21a
@@ -3514,7 +3513,7 @@ components:
         - `NOT_PARTNER_SETTLED`: your program pays through customer wallets; ship with the token shipment operations.
         - `BAD_JSON`: the body isn't JSON.
         - `WALLET_FIELDS_NOT_ACCEPTED`: a Crypto Wallet field (`recipient`, `refund_address`, `partner_user_ref`, `holder`, `payout_chain` or `payout_address`) was sent; `fields` lists them.
-        - `BAD_CUSTOMER`: `customer` isn't 1-128 characters of `A-Za-z0-9_.:-`, or is only dots, or starts with `pool:`.
+        - `BAD_CUSTOMER`: `customer` isn't 1-128 characters of `A-Za-z0-9_.:-`, or is only dots.
         - `BAD_CARD_IDS`: `card_ids` isn't a list of 1-10 distinct card ids from the vault.
         - `BAD_ADDRESS`: the address is invalid (control or invisible characters, or a US `state` that isn't a state or territory, included); `fields` maps each bad field to a message.
         - `BAD_COVER`: `cover_amount` isn't a positive dollar amount with at most two decimals.
@@ -4522,7 +4521,7 @@ components:
         amount: { type: number, description: 'The carrier rate (the postage).' }
         estimated_days: { type: [integer, 'null'] }
         processing_fee: { type: number, description: 'The card processing fee: $5.99 for each token in the shipment.' }
-        total: { type: number, description: 'What the holder pays: the rate, any cover premium and the processing fee. Pass it as `max_cost`. There is no separate premium field. With `cover_amount`, a service with no cover option shows its `total` without cover, and creating it with `cover_amount` answers `409 COVER_UNAVAILABLE`.' }
+        total: { type: number, description: 'What the holder pays: the rate, any cover premium and the processing fee. Pass it as `max_cost`.' }
     ShippingRates:
       type: object
       required: [rates]

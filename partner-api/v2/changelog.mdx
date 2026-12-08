@@ -6,12 +6,10 @@ description: "What changed in Partner API v2, newest first."
 Changes to `v2` are additive: a response can gain fields, an enum can gain values, and a new endpoint can appear, so build your parser to ignore what it doesn't know. Dates are US Pacific time.
 
 <Update label="December 7, 2026" description="Corrections from a fact check against the API">
-  - **Shipping insurance on the Crypto Wallet model:** token shipment rates have no `insurance_premium` or `cover_available`; any premium is part of `total`. A service with no cover option shows its `total` without cover, and creating it with `cover_amount` answers `409 COVER_UNAVAILABLE`. The [sandbox](/partner-api/v2/quickstart) table said such a rate comes back with `total: null`, which only happens on a customer shipment estimate.
-  - **Shipping `409 PRICE_CHANGED`:** on the Crypto Wallet model the body has only `amount` and `processing_fee`. `max_cost`, `shipping_cost` and `insurance_premium` come only on the Non-crypto model. [What shipping costs](/partner-api/v2/shipping#what-shipping-costs) now says which is which.
   - **`max_price` applies to every order,** not only custom packs: it is the most the customer agreed to pay for one pack, a catalog pack's price or a custom pack's live price. A higher price is `409 PRICE_CHANGED` with `price` and `max_price`.
   - **Statement entries:** every `order`, `reward_order` and `order_refund` entry has `pack_type` and `idempotency_key` (your own order id). [Get your statement](/partner-api/v2/endpoints/get-settlement) and the OpenAPI spec now list both.
   - **Customer ids** may not be dots alone, and may not start with `pool:`. Either is `400 BAD_CUSTOMER`.
-  - Smaller fixes: an EVM shipment `burn` on [Get a shipment](/partner-api/v2/endpoints/get-shipment) has `chain` and `contract`, the [one-token shipment](/partner-api/v2/endpoints/create-token-shipment) example has `token_id`, and the example statement on [Non-crypto model](/partner-api/v2/settlement#your-statement-get-settlement) counts 10 bronze orders for its $250.
+  - The example statement on [Non-crypto model](/partner-api/v2/settlement#your-statement-get-settlement) counts 10 bronze orders for its $250.
 </Update>
 
 <Update label="December 7, 2026" description="Corrections from partner testing">

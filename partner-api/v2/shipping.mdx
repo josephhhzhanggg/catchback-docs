@@ -15,11 +15,9 @@ Every shipment, on both integration models, is made of up to three parts:
 |---|---|---|
 | Postage | The carrier's price for the box. Paid once per box, however many items are in it. | `amount` |
 | Card processing fee | **$5.99 for each item** in the box. | `processing_fee` |
-| Insurance (optional) | Only when you send `cover_amount`. | Non-crypto model: `insurance_premium` (with `cover_available`). Crypto Wallet model: no separate field, the premium is part of `total` |
+| Insurance (optional) | Only when you send `cover_amount`. | `insurance_premium` |
 
-The estimate adds them up for you as **`total`**: that is the shipment's price. Show it to your customer, and send it as `max_cost` when you create the shipment. On the Crypto Wallet model, a service with no cover option shows its `total` without cover, and creating it with `cover_amount` answers `409 COVER_UNAVAILABLE`.
-
-If the price goes up before you create the shipment, nothing is charged: you get `409 PRICE_CHANGED` with the new `amount`, so you can show the new price and try again. On the Crypto Wallet model the body adds only `processing_fee`; on the Non-crypto model it adds your `max_cost` and the parts: `shipping_cost`, `processing_fee`, and `insurance_premium` when there is cover.
+The estimate adds them up for you as **`total`**: that is the shipment's price. Show it to your customer, and send it as `max_cost` when you create the shipment. If the price goes up before then, nothing is charged: you get `409 PRICE_CHANGED` with the new `amount` and its parts (`shipping_cost`, `processing_fee`, and `insurance_premium` when there is cover), so you can show the new price and try again.
 
 For example, with $9.85 postage and no insurance:
 
