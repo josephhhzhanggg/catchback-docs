@@ -10,7 +10,7 @@ For [Non-crypto model](/partner-api/v2/settlement) programs only; a Crypto Walle
 
 Ships 1-10 of a customer's vault cards in one box at a rate from [Estimate a customer shipment](/partner-api/v2/endpoints/estimate-customer-shipment). We re-quote the rate; the shipment's cost (the postage, the card processing fee and any cover premium) goes on your statement, and nothing is paid or signed. A shipment that doesn't go through is taken off your statement.
 
-The response is the shipment (`processing`) with its `id`, as the whole body. It then moves to `shipped` (with `carrier` and `tracking_number`) and `delivered`: follow it with [List a customer's shipments](/partner-api/v2/endpoints/list-customer-shipments) or the [`nft_shipment.updated`](/partner-api/v2/webhooks#events) webhook. Each key may create up to 50 shipments a UTC day.
+The response is the shipment (`processing`) with its `id`, as the whole body. It then moves to `shipped` (with `carrier` and `tracking_number`) and `delivered`: follow it with [List a customer's shipments](/partner-api/v2/endpoints/list-customer-shipments) or the [`nft_shipment.updated`](/partner-api/v2/webhooks#events) webhook. There is no daily limit on shipments.
 
 <Warning>
   Always send an `Idempotency-Key`, and reuse it when retrying. A retry with the same key never charges twice. See [Idempotency](/partner-api/v2/idempotency).
@@ -91,7 +91,6 @@ Nothing is created or charged on any refusal below, except `SHIPMENT_OUTCOME_UNK
 | `409` | `IDEMPOTENCY_IN_PROGRESS` | A shipment with this key is still being created (`shipment_id`, `started_at`; `needs_review` when it is with our team); wait, then retry with the same key |
 | `409` | `IDEMPOTENCY_RETRY` | An earlier attempt with this key just failed and charged nothing; retry with the same key |
 | `422` | `IDEMPOTENCY_KEY_REUSED` | The key was already used in your program for a different shipment, including one for another customer |
-| `429` | `DAILY_SHIPMENT_LIMIT_REACHED` | This key has created 50 shipments this UTC day; the body has `limit`, `resets_at` and `retry_after_seconds`, and the response a `Retry-After` header |
 | `500` | `SHIPMENT_OUTCOME_UNKNOWN` | We couldn't confirm whether it went through; it is with our team (`shipment_id`, `needs_review`). Retrying with the same key is safe and never charges twice; don't resend under a new key |
 | `502` | | We couldn't confirm the carrier rate; retry |
 | `503` | `SHIPMENT_NOT_CREATED` | It didn't go through, and its cost is being taken off your statement |
