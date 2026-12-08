@@ -1,0 +1,51 @@
+---
+title: "Update a discount code"
+api: "PATCH /api/partner/v2/discount-codes/{id}"
+description: "End a discount code now, or change its end and limits."
+---
+
+Scope: `nft:orders`
+
+End a [discount code](/partner-api/v2/discount-codes) now, or change when it ends and its limits. A code's discount and scope (`code`, `percent_off`, `amount_off`, `max_discount`, `pack_types`, `categories`, `starts_at`) never change once made: end it and create a new one.
+
+A limit may be lowered below the uses so far: the code is then used up. Orders already placed keep their discount.
+
+<ParamField path="id" type="string" required>
+  The code's `id` from [List discount codes](/partner-api/v2/endpoints/list-discount-codes).
+</ParamField>
+<ParamField body="end" type="boolean">
+  `true` ends the code now. A code that hasn't started ends without ever opening.
+</ParamField>
+<ParamField body="ends_at" type="string | null">
+  A new end, ISO 8601, after `starts_at`. `null`: never ends.
+</ParamField>
+<ParamField body="max_uses" type="integer | null">
+  `null` removes the limit.
+</ParamField>
+<ParamField body="per_customer_uses" type="integer | null">
+  `null` removes the limit.
+</ParamField>
+<ParamField body="budget" type="number | null">
+  `null` removes the limit.
+</ParamField>
+
+## Response
+
+`{ "discount_code": { ... } }`: the code as [List discount codes](/partner-api/v2/endpoints/list-discount-codes) returns it.
+
+## Errors
+
+| Status | Code | When |
+|---|---|---|
+| `400` | `BAD_JSON` | The body isn't JSON |
+| `400` | `BAD_DISCOUNT_CODE` | A field that can't change was sent, nothing to change was sent, or a value is malformed. The message says which |
+| `404` | `DISCOUNT_CODE_NOT_FOUND` | No such code in your program |
+
+<RequestExample>
+```bash cURL
+curl -X PATCH https://sandbox.catchbackcards.com/api/partner/v2/discount-codes/6a1f2b3c-4d5e-4f60-8a71-9b0c1d2e3f40 \
+  -H "Authorization: Bearer $CATCHBACK_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{ "end": true }'
+```
+</RequestExample>

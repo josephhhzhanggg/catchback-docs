@@ -6,7 +6,7 @@ description: "Your revenue share, month by month: one month, or the last 12."
 
 Scope: `nft:orders`
 
-Your revenue share, month by month: one month with `period`, or the last 12 months (newest first) without it. A sale counts in the month it was paid; a refund in the month it was refunded. Amounts in USD.
+Your revenue share, month by month: one month with `period`, or the last 12 months (newest first) without it. A sale (and its discount) counts in the month it was paid; a refund in the month it was refunded. Amounts in USD.
 
 **The standard share is 3% of every pack opening.** Premier partners earn more. `share_pct` is the rate that applies to you.
 
@@ -22,14 +22,17 @@ Your revenue share, month by month: one month with `period`, or the last 12 mont
   <Expandable title="month">
     <ResponseField name="period" type="string">`YYYY-MM`.</ResponseField>
     <ResponseField name="orders" type="integer">Packs paid that month.</ResponseField>
-    <ResponseField name="gmv" type="number">Their price.</ResponseField>
+    <ResponseField name="gmv" type="number">Their list price: a pack sold with your [discount code](/partner-api/v2/discount-codes) counts at its full price.</ResponseField>
     <ResponseField name="share_pct" type="number">Your share rate.</ResponseField>
     <ResponseField name="share_amount" type="number">What it earned on `gmv`.</ResponseField>
     <ResponseField name="refunds" type="object">Refunds that month: `count`, their price (`gmv`), and the share they take back (`share_amount`).</ResponseField>
+    <ResponseField name="discounts" type="object">Crypto Wallet model: packs sold with your discount codes that month, net of refunded ones (`count`), and the total discount (`amount`), which you pay out of your share. Always 0 on the Non-crypto model, where your statement already charged the full price.</ResponseField>
     <ResponseField name="net_gmv" type="number">After refunds.</ResponseField>
-    <ResponseField name="net_share" type="number">After refunds: what you are owed for the month.</ResponseField>
+    <ResponseField name="net_share" type="number">The month's share after refunds and discounts.</ResponseField>
+    <ResponseField name="carried_in" type="number">What you still owed from earlier months (0, or negative): discounts that were more than an earlier month's share.</ResponseField>
+    <ResponseField name="payable" type="number">`net_share + carried_in`. Positive: what we pay you for the month. Negative: what you owe; nothing is paid, and it becomes the next month's `carried_in`.</ResponseField>
     <ResponseField name="payout" type="object">
-      `status`: `open` (the month is still running), `due` (closed, owed and not paid yet), `paid` (with `amount`, `reference` and `paid_at`) or `none` (nothing owed).
+      `status`: `open` (the month is still running), `due` (closed, `payable` positive and not paid yet), `paid` (with `amount`, `reference` and `paid_at`), `owed` (closed, and your discounts outweighed your share: you owe `-payable`, carried into the next month) or `none` (nothing either way).
     </ResponseField>
   </Expandable>
 </ResponseField>
@@ -60,8 +63,11 @@ curl "https://sandbox.catchbackcards.com/api/partner/v2/revenue?period=2026-11" 
       "share_pct": 3,
       "share_amount": 547.5,
       "refunds": { "count": 3, "gmv": 125, "share_amount": 3.75 },
+      "discounts": { "count": 20, "amount": 35 },
       "net_gmv": 18125,
-      "net_share": 543.75,
+      "net_share": 508.75,
+      "carried_in": 0,
+      "payable": 508.75,
       "payout": { "status": "open", "amount": null, "reference": null, "paid_at": null }
     }
   ]

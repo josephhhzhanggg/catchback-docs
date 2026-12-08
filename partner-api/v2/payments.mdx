@@ -31,7 +31,7 @@ Each order (and each [shipment](/partner-api/v2/shipping)) has its own **Unifold
 | `intent_id` | The Payment Intent's id |
 | `client_secret` | Opens Unifold's checkout for this intent in your app, with Unifold's web or React Native SDK |
 | `publishable_key` | The Unifold publishable key to initialise that SDK with. It is public and safe in an app |
-| `amount` | The amount due, in USD (a multi-pack order's total) |
+| `amount` | The amount due, in USD (a multi-pack order's total). With your [discount code](/partner-api/v2/discount-codes) it is the discounted price, `customer_price`; you pay the discount out of your revenue share |
 | `deposit_addresses` | Addresses the customer can send to directly: `evm:8453` (Base) and `solana:mainnet` |
 
 Your checkout either opens Unifold's checkout with `client_secret` and `publishable_key`, or shows the customer `deposit_addresses` and `amount`.

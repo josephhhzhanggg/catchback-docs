@@ -1,0 +1,55 @@
+---
+title: "Discount codes"
+description: "Your own promotions: codes you make, used on your own one-pack orders, at your own cost."
+---
+
+Run your own promotions with discount codes. You make the codes, your customers use them on your orders, and you pay for every discount. It works on both [integration models](/partner-api/v2/integration-models).
+
+A code works only on your own API orders, never in the CatchBack app, and CatchBack promo codes never work on your orders.
+
+## The flow
+
+1. **Make a code** on the **Discount codes** page of your manager's API section (owners), or with [Create a discount code](/partner-api/v2/endpoints/create-discount-code).
+2. **Price the order:** [Estimate an order](/partner-api/v2/endpoints/estimate-order) with the pack and the code. Show your customer `customer_price`.
+3. **Order it:** [Create an order](/partner-api/v2/endpoints/create-order) with the same `discount_code`, and `max_price` set to the `customer_price` you showed.
+
+A code that can't apply is refused with its own `DISCOUNT_CODE_*` error, never ignored: an order is never charged the full price after you showed a lower one. A refused order creates nothing, so you can retry with the same `Idempotency-Key`.
+
+## What you pay
+
+| | Crypto Wallet model | Non-crypto model |
+|---|---|---|
+| Your customer pays | `customer_price` (`list_price - discount`): the order's `price` and `payment.amount` | Whatever you charge them; `customer_price` is the price to show |
+| CatchBack is paid | `customer_price` by your customer, and the discount by you, taken off your revenue share | The full `list_price`, on your statement (the order's `price`). Your credit limit and daily limits count the full price |
+| Your revenue share | On the full `list_price`, minus that month's discounts | On the full `list_price` |
+| A refund | Your customer gets back what they paid, and the discount comes back to your share | The full price comes back off your statement |
+
+**Crypto Wallet model: what you owe.** There is no prepayment: each month's discounts come off that month's revenue share ([Get your revenue statement](/partner-api/v2/endpoints/get-revenue)). A month whose discounts are more than your share pays you nothing, and the rest is what you owe: it is that month's negative `payable` (payout status `owed`), carries into the next month as `carried_in`, and comes off that month's share before anything is paid. Your manager's Revenue page shows it as "You owe".
+
+**Non-crypto model.** The discount never touches your statement: you charge your customer the lower price and your statement is charged the full price, so what you owe us is the same with or without a code. If your program has [customer rewards](/partner-api/v2/rewards) on, XP counts the full price too.
+
+A discounted pack is the same pack: the same odds, the same items, and a sell-back that pays exactly what it would after a full-price order (the item's value, never the discounted price).
+
+## The rules
+
+- **One catalog pack per order.** `quantity` must be 1, and a code never applies to a [custom pack](/partner-api/v2/custom-packs) (`400 DISCOUNT_CODE_NOT_ELIGIBLE`, `reason` `quantity` or `custom_pack`).
+- **The discount.** A percent (`percent_off`, rounded to the cent) or a fixed amount (`amount_off`) off one pack, optionally capped by `max_discount`.
+- **Your program's cap.** No code may take more than `max_discount_pct` percent of a pack's list price off it ([List discount codes](/partner-api/v2/endpoints/list-discount-codes) shows it; ask your contact to change it). A `percent_off` above it can't be created (`400 DISCOUNT_OVER_MAX`). An `amount_off` code that would take more than the cap off a cheaper pack is refused on that order (`reason: "over_max_discount"`), never trimmed.
+- **Scope and limits.** A code may be limited to `pack_types` and `categories`, a window (`starts_at`, `ends_at`), total uses (`max_uses`), uses per customer (`per_customer_uses`: per wallet on the Crypto Wallet model, per `customer` on the Non-crypto model) and a total `budget` of discount.
+- **Counted once.** A use is counted with the order, exactly once. An order that expires unpaid, fails or is refunded gives its use and its budget back to the code.
+- **Fixed once made.** A code's discount and scope never change: [end it](/partner-api/v2/endpoints/update-discount-code) and make a new one. Its end and limits can change.
+- **Codes are matched case-insensitively**: `winter7` and `WINTER7` are the same code.
+
+## On the order
+
+Every order (create, [Get an order](/partner-api/v2/endpoints/get-order), lists and the `nft_order.updated` webhook) carries:
+
+| Field | Meaning |
+|---|---|
+| `price` | What CatchBack is paid for the pack: the customer's payment on the Crypto Wallet model, your statement entry (the full price) on the Non-crypto model |
+| `list_price` | The pack's catalog price |
+| `discount` | What your code took off; `0` without one |
+| `customer_price` | `list_price - discount`: what your customer pays |
+| `discount_code` | The code, or `null` |
+
+`discount_code` is part of the request an `Idempotency-Key` is compared on, only when you send one ([Idempotency](/partner-api/v2/idempotency)).

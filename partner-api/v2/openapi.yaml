@@ -56,6 +56,8 @@ tags:
     description: Your customer picks 5-10 cards and sets each card's odds; price the pack, then order it with Create an order.
   - name: Orders
     description: Buy 1-10 packs for one wallet, follow the order to the mint, and prove the pull.
+  - name: Discount codes
+    description: Your own discount codes, valid on your own one-pack catalog orders and always at your cost. Price an order with one using Estimate an order.
   - name: Tokens
     description: A wallet's tokens and one token's item, holder and sell-back schedule.
   - name: Sell-back
@@ -376,6 +378,8 @@ paths:
 
         **Custom packs:** send `custom` (the cards and odds you priced with Price a custom pack) and `max_price` instead of `pack_type`, with no `category`, `odds` or `quantity` other than 1 (each card is one physical item, so a custom pack is ordered one at a time). The pack is priced again; a price above `max_price` is `409 PRICE_CHANGED` and a card that is gone `409 CUSTOM_CARDS_UNAVAILABLE`. The order has `pack_type` and `category` `custom`, `odds` null and a `custom` block. When it opens it is checked again: a card that is gone, or cards now worth more than was paid, refund it, as a pack whose odds stopped selling is.
 
+        **Discount codes:** send one of your own codes as `discount_code`, on one catalog pack (`quantity` 1, never `custom`), with `max_price` set to the `customer_price` from Estimate an order. On the Crypto Wallet model the customer pays the discounted price (`price`, `payment.amount`) and the discount comes off your revenue share; on the Non-crypto model your statement is still charged the full price. A code that can't apply is refused, never ignored. [Discount codes](/partner-api/v2/discount-codes).
+
         **non-crypto programs:** send `customer` (your id for the customer) and no wallet fields (`recipient`, `refund_address`, `partner_user_ref`, `holder`, `payout_chain`, `payout_address`): sending any of them is `400 WALLET_FIELDS_NOT_ACCEPTED`. There is no payment step: the order is charged to your statement when it is accepted and the response is the order at `accepted`, with no `payment`; each pack then opens off your request, `nft_order.updated` marking it `in_vault` (or `refunded`, with the price taken back off your statement, if it can't open). The order has `custody: vault` and `customer`, and `recipient` and `mint_chain` are null. The first order for a new `customer` creates that customer. [Non-crypto model](/partner-api/v2/settlement).
       parameters:
         - $ref: '#/components/parameters/OrderIdempotencyKey'
@@ -559,6 +563,8 @@ paths:
             - `BAD_QUANTITY`: `quantity` isn't a whole number from 1 to 10, or isn't 1 with `custom`.
             - `BAD_CUSTOM_PACK`: `custom` isn't 5-10 different cards each with positive `odds`. The message names the card.
             - `BAD_MAX_PRICE`: `max_price` isn't a positive number of dollars.
+            - `BAD_DISCOUNT_CODE`: `discount_code` isn't 4-32 characters of `A-Z 0-9 -`.
+            - `DISCOUNT_CODE_NOT_ELIGIBLE`: the code can't apply to this order; `reason` is `quantity`, `custom_pack`, `pack`, `category` or `over_max_discount` (with `max_discount_pct`).
             - `BAD_REFUND_ADDRESS`: no usable EVM `refund_address` (required when you mint on Solana), or one of the addresses refused for `recipient`.
             - `BAD_PARTNER_USER_REF`: `partner_user_ref` isn't 1-128 characters of `A-Za-z0-9_.:-`.
             - `NOT_PARTNER_SETTLED`: Crypto Wallet program: `customer` was sent. Send `recipient`.
@@ -586,7 +592,7 @@ paths:
               schema: { $ref: '#/components/schemas/Error' }
               example: { error: This wallet cannot buy here., code: WALLET_REFUSED }
         '404':
-          description: '`PACK_NOT_OFFERED`: that pack isn''t sold through your program.'
+          description: '`PACK_NOT_OFFERED`: that pack isn''t sold through your program. `DISCOUNT_CODE_NOT_FOUND`: no such discount code in your program.'
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
@@ -594,9 +600,12 @@ paths:
         '409':
           description: |-
             Nothing is created.
+            - `DISCOUNT_CODE_NOT_ACTIVE`: the code hasn't started or has ended; the body has `starts_at` and `ends_at`.
+            - `DISCOUNT_CODE_EXHAUSTED`: the code has no uses or budget left.
+            - `DISCOUNT_CODE_CUSTOMER_LIMIT`: this customer (or wallet) has used the code as many times as it allows.
             - `ODDS_UNAVAILABLE`: those odds aren't selling right now; try another choice or later. `odds` echoes the choice.
             - `CUSTOM_CARDS_UNAVAILABLE`: a custom pack's card was pulled or sold since you priced it; `unavailable` lists them.
-            - `PRICE_CHANGED`: the pack (a catalog pack's price, or a custom pack's live price) now costs more than `max_price`; the body has the new `price` and your `max_price`. Show the new price; once it is accepted, order again with the new `max_price` (the same `Idempotency-Key` works, since nothing was created).
+            - `PRICE_CHANGED`: the pack (a catalog pack's price after any discount code, or a custom pack's live price) now costs more than `max_price`; the body has the new `price` and your `max_price`. Show the new price; once it is accepted, order again with the new `max_price` (the same `Idempotency-Key` works, since nothing was created).
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
@@ -696,6 +705,67 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
               example: { error: limit must be 1-100, code: BAD_LIMIT }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+        '500': { $ref: '#/components/responses/ServerError' }
+        '503': { $ref: '#/components/responses/AuthUnavailable' }
+  /api/partner/v2/orders/estimate:
+    post:
+      tags: [Orders]
+      operationId: estimateOrder
+      summary: Estimate an order
+      description: |-
+        **Rate limit:** 30 a minute, shared with Price a custom pack and the shipment estimates.
+
+        What an order for a catalog pack would cost, with or without one of your discount codes, through the same checks Create an order runs. It creates nothing and uses nothing: a code's last use can still go to another order first, and the per-customer limit is checked only on the order. Show `customer_price`, then create the order with the same `discount_code` and `max_price` set to `customer_price`. On the Non-crypto model your statement is charged the full `list_price` whatever `customer_price` is. Custom packs are priced with Price a custom pack. [Discount codes](/partner-api/v2/discount-codes).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/OrderEstimateRequest' }
+            example: { pack_type: bronze, category: pokemon, odds: standard, quantity: 1, discount_code: WINTER7 }
+      responses:
+        '200':
+          description: The estimate.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/OrderEstimateResponse' }
+              example:
+                estimate:
+                  pack_type: bronze
+                  category: pokemon
+                  odds: standard
+                  quantity: 1
+                  list_price: 25
+                  discount: 1.75
+                  customer_price: 23.25
+                  total: 23.25
+                  discount_code: { code: WINTER7, ends_at: '2026-12-31T23:59:59.000Z' }
+        '400':
+          description: |-
+            - `BAD_JSON`, `BAD_PACK` (`pack_type` missing, or `custom` sent), `BAD_CATEGORY`, `BAD_ODDS`, `BAD_QUANTITY`: as for Create an order.
+            - `BAD_DISCOUNT_CODE`: `discount_code` isn't 4-32 characters of `A-Z 0-9 -`.
+            - `DISCOUNT_CODE_NOT_ELIGIBLE`: the code can't apply; `reason` is `quantity`, `pack`, `category` or `over_max_discount` (with `max_discount_pct`).
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+              example: { error: 'A discount code is for one pack: send quantity 1.', code: DISCOUNT_CODE_NOT_ELIGIBLE, reason: quantity }
+        '404':
+          description: '`DISCOUNT_CODE_NOT_FOUND`: no such code in your program. `PACK_NOT_OFFERED`: that pack isn''t sold through your program.'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+              example: { error: No such discount code in this program., code: DISCOUNT_CODE_NOT_FOUND }
+        '409':
+          description: |-
+            - `DISCOUNT_CODE_NOT_ACTIVE`: the code hasn't started or has ended; the body has `starts_at` and `ends_at`.
+            - `DISCOUNT_CODE_EXHAUSTED`: the code has no uses or budget left.
+            - `ODDS_UNAVAILABLE`: those odds aren't selling right now.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+              example: { error: This discount code has no uses left., code: DISCOUNT_CODE_EXHAUSTED }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '429': { $ref: '#/components/responses/RateLimited' }
@@ -817,6 +887,124 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
               example: { error: Could not load this pull right now; try again., code: VERIFY_UNAVAILABLE }
+  /api/partner/v2/discount-codes:
+    get:
+      tags: [Discount codes]
+      operationId: listDiscountCodes
+      summary: List discount codes
+      description: |-
+        Your program's discount codes, newest first, with their uses and what they have taken off, and `max_discount_pct`: the most any code may take off one pack, as a percent of its list price. [Discount codes](/partner-api/v2/discount-codes).
+      responses:
+        '200':
+          description: Your codes.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DiscountCodeList' }
+              example:
+                max_discount_pct: 7
+                codes:
+                  - id: 6a1f2b3c-4d5e-4f60-8a71-9b0c1d2e3f40
+                    code: WINTER7
+                    status: active
+                    percent_off: 7
+                    amount_off: null
+                    max_discount: null
+                    pack_types: null
+                    categories: [pokemon]
+                    starts_at: '2026-12-07T18:00:00.000Z'
+                    ends_at: '2026-12-31T23:59:59.000Z'
+                    max_uses: 500
+                    per_customer_uses: 1
+                    budget: 1000
+                    uses: 42
+                    discounted: 73.5
+                    created_via: api
+                    created_at: '2026-12-07T18:00:00.000Z'
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+        '500': { $ref: '#/components/responses/ServerError' }
+        '503': { $ref: '#/components/responses/AuthUnavailable' }
+    post:
+      tags: [Discount codes]
+      operationId: createDiscountCode
+      summary: Create a discount code
+      description: |-
+        A new discount code for your own orders: one catalog pack per order, never a custom pack. You pay for every discount: on the Crypto Wallet model your customer pays the discounted price and the discount comes off that month's revenue share (a month whose discounts are more than the share pays nothing and carries what you owe into the next month); on the Non-crypto model your statement is still charged the full price. [Discount codes](/partner-api/v2/discount-codes).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreateDiscountCodeRequest' }
+            example: { code: WINTER7, percent_off: 7, categories: [pokemon], ends_at: '2026-12-31T23:59:59Z', max_uses: 500, per_customer_uses: 1, budget: 1000 }
+      responses:
+        '201':
+          description: The new code.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DiscountCodeResponse' }
+        '400':
+          description: |-
+            - `BAD_JSON`: the body isn't JSON.
+            - `BAD_DISCOUNT_CODE`: a malformed `code`, both or neither of `percent_off` and `amount_off`, a limit that isn't a positive number, a time that isn't ISO 8601, or `ends_at` not after `starts_at` and now. The message says which.
+            - `DISCOUNT_OVER_MAX`: `percent_off` is above your program's cap; the body has `max_discount_pct`.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+              example: { error: percent_off may be at most 7., code: DISCOUNT_OVER_MAX, max_discount_pct: 7 }
+        '409':
+          description: '`DISCOUNT_CODE_TAKEN`: your program already has a code with that name.'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+              example: { error: This program already has a code with that name., code: DISCOUNT_CODE_TAKEN }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+        '500': { $ref: '#/components/responses/ServerError' }
+        '503': { $ref: '#/components/responses/AuthUnavailable' }
+  /api/partner/v2/discount-codes/{id}:
+    patch:
+      tags: [Discount codes]
+      operationId: updateDiscountCode
+      summary: Update a discount code
+      description: |-
+        `{ "end": true }` ends the code now (a code that hasn't started ends without ever opening). Or change `ends_at`, `max_uses`, `per_customer_uses` or `budget` (`null` removes a limit or the end). A code's discount and scope never change once made: end it and create a new one. A limit may be lowered below the uses so far: the code is then used up. Orders already placed keep their discount.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: The code's `id` from List discount codes.
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/UpdateDiscountCodeRequest' }
+            example: { end: true }
+      responses:
+        '200':
+          description: The code as it is now.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DiscountCodeResponse' }
+        '400':
+          description: '`BAD_JSON`, or `BAD_DISCOUNT_CODE`: a field that can''t change was sent, nothing to change was sent, or a value is malformed. The message says which.'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+              example: { error: 'percent_off can''t change on an existing code; end it and create a new one', code: BAD_DISCOUNT_CODE }
+        '404':
+          description: '`DISCOUNT_CODE_NOT_FOUND`: no such code in your program.'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+              example: { error: No such discount code in this program., code: DISCOUNT_CODE_NOT_FOUND }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+        '500': { $ref: '#/components/responses/ServerError' }
+        '503': { $ref: '#/components/responses/AuthUnavailable' }
   /api/partner/v2/wallets/{address}/tokens:
     get:
       tags: [Tokens]
@@ -2506,7 +2694,7 @@ paths:
       operationId: getRevenue
       summary: Get your revenue statement
       description: |-
-        Your revenue share, month by month: one month with `period`, or the last 12 months (newest first) without it. A sale counts in the month it was paid; a refund in the month it was refunded. Amounts in USD. The standard share is 3% of every pack opening. Premier partners earn more. `share_pct` is the rate that applies to you.
+        Your revenue share, month by month: one month with `period`, or the last 12 months (newest first) without it. On the Crypto Wallet model your discount codes come off the share, and a month they outweigh carries what you owe into the next (`carried_in`, `payable`). A sale counts in the month it was paid; a refund in the month it was refunded. Amounts in USD. The standard share is 3% of every pack opening. Premier partners earn more. `share_pct` is the rate that applies to you.
       parameters:
         - name: period
           in: query
@@ -2529,8 +2717,11 @@ paths:
                     share_pct: 3
                     share_amount: 547.5
                     refunds: { count: 3, gmv: 125, share_amount: 3.75 }
+                    discounts: { count: 20, amount: 35 }
                     net_gmv: 18125
-                    net_share: 543.75
+                    net_share: 508.75
+                    carried_in: 0
+                    payable: 508.75
                     payout: { status: open, amount: null, reference: null, paid_at: null }
         '400':
           description: '`BAD_PERIOD`: `period` isn''t `YYYY-MM`.'
@@ -3613,7 +3804,10 @@ components:
             - type: array
               items: { $ref: '#/components/schemas/Odds' }
             - $ref: '#/components/schemas/Odds'
-        reason: { type: [string, 'null'], description: 'On `ODDS_UNAVAILABLE` from Create an order: `Out of stock`, `Odds maintenance in progress` or `Not available right now`.' }
+        reason: { type: [string, 'null'], description: 'On `ODDS_UNAVAILABLE` from Create an order: `Out of stock`, `Odds maintenance in progress` or `Not available right now`. On `DISCOUNT_CODE_NOT_ELIGIBLE`: `quantity`, `custom_pack`, `pack`, `category` or `over_max_discount`.' }
+        max_discount_pct: { type: number, description: 'On `DISCOUNT_OVER_MAX`, and on `DISCOUNT_CODE_NOT_ELIGIBLE` with `reason: over_max_discount`: your program''s cap.' }
+        starts_at: { type: [string, 'null'], format: date-time, description: 'On `DISCOUNT_CODE_NOT_ACTIVE`.' }
+        ends_at: { type: [string, 'null'], format: date-time, description: 'On `DISCOUNT_CODE_NOT_ACTIVE`.' }
         status: { type: string, description: 'On `NOT_PULLED`, the order''s status; on `ALREADY_PAID`, the payment''s; on `BAD_TRANSITION`, the shipment''s.' }
         unpaid_packs: { type: integer, description: 'On `TOO_MANY_UNPAID_ORDERS`, the wallet''s unpaid packs.' }
         argument: { type: string, description: 'On `MISSING_ARGUMENT`, `UNKNOWN_ARGUMENT` and `BAD_ARGUMENT` from the MCP server, the argument.' }
@@ -3826,6 +4020,14 @@ components:
         - REWARD_PACK_ALREADY_OPENED
         - REWARD_PACK_UNAVAILABLE
         - BAD_TIER
+        - BAD_DISCOUNT_CODE
+        - DISCOUNT_CODE_NOT_FOUND
+        - DISCOUNT_CODE_NOT_ELIGIBLE
+        - DISCOUNT_CODE_NOT_ACTIVE
+        - DISCOUNT_CODE_EXHAUSTED
+        - DISCOUNT_CODE_CUSTOMER_LIMIT
+        - DISCOUNT_OVER_MAX
+        - DISCOUNT_CODE_TAKEN
     ChainKey:
       type: string
       description: 'A chain as `<family>:<id>`: `evm:8453` is Base, `evm:<chainId>` any other EVM chain (e.g. `evm:10`, OP Mainnet), `solana:mainnet` Solana. The sandbox uses a public testnet.'
@@ -4063,7 +4265,7 @@ components:
           allOf:
             - $ref: '#/components/schemas/CustomPackSelection'
           description: 'A custom pack, instead of `pack_type`: the cards and odds you priced with Price a custom pack. Send no `category` or `odds`, and `quantity` only as 1.'
-        max_price: { type: number, exclusiveMinimum: 0, description: 'The most the customer agreed to pay for one pack, in dollars: a catalog pack''s price, or a custom pack''s live price. A higher price is `409 PRICE_CHANGED` (`price`, `max_price`), and nothing is created, so the same `Idempotency-Key` can be retried with a new `max_price`. Optional, but always send it: without it the order is charged the price at the time of the order, with no cap. Part of the request an `Idempotency-Key` is compared on: send the same value on every retry.' }
+        max_price: { type: number, exclusiveMinimum: 0, description: 'The most the customer agreed to pay for one pack, in dollars: a catalog pack''s price (after any discount code), or a custom pack''s live price. A higher price is `409 PRICE_CHANGED` (`price`, `max_price`), and nothing is created, so the same `Idempotency-Key` can be retried with a new `max_price`. Optional, but always send it: without it the order is charged the price at the time of the order, with no cap. Part of the request an `Idempotency-Key` is compared on: send the same value on every retry.' }
         category:
           type: string
           enum: [pokemon, onepiece, sports, riftbound, watches, goods]
@@ -4073,6 +4275,7 @@ components:
             - $ref: '#/components/schemas/Odds'
           description: 'One the pack sells. Default: `standard`.'
         quantity: { type: integer, minimum: 1, maximum: 10, default: 1, description: '2 or more makes a multi-pack order.' }
+        discount_code: { type: string, pattern: '^[A-Za-z0-9-]{4,32}$', description: 'One of your own discount codes, matched case-insensitively. One catalog pack only: `quantity` 1, never with `custom`. With a code, `max_price` is compared to the price after the discount (`customer_price`). Part of the request an `Idempotency-Key` is compared on, when sent.' }
         recipient: { type: string, description: 'Crypto Wallet model only, and required there: the customer''s self-custody wallet on your mint chain. Never an exchange deposit address: the NFTs are minted to it. A mixed-case EVM address needs a valid EIP-55 checksum. The zero address, your program''s NFT contract, Permit2 and USDC are refused; smart-contract wallets are fine.' }
         refund_address: { type: string, description: 'Crypto Wallet model only. An EVM wallet that can receive USDC on Base, for refunds. Required on a Solana program; defaults to `recipient` on an EVM program. The same addresses are refused as for `recipient`.' }
         partner_user_ref: { type: string, pattern: '^[A-Za-z0-9_.:-]{1,128}$', description: 'Crypto Wallet model: your opaque user id. A malformed one is `BAD_PARTNER_USER_REF`. Never put personal data here. Not compared on an idempotent replay. Refused on a non-crypto program (`WALLET_FIELDS_NOT_ACCEPTED`), where `customer` names the customer.' }
@@ -4159,7 +4362,11 @@ components:
           allOf:
             - $ref: '#/components/schemas/CustomPackOrderBlock'
           description: Only on a custom pack.
-        price: { type: number }
+        price: { type: number, description: 'What CatchBack is paid for the pack: the customer''s payment on the Crypto Wallet model (after any discount code), your statement entry (the full price) on the Non-crypto model.' }
+        list_price: { type: number, description: 'The pack''s catalog price.' }
+        discount: { type: number, description: 'What your discount code took off; `0` without one.' }
+        customer_price: { type: number, description: '`list_price - discount`: what your customer pays.' }
+        discount_code: { type: [string, 'null'], description: 'Your discount code, or null.' }
         recipient: { type: [string, 'null'], description: 'Null on a non-crypto program.' }
         mint_chain:
           description: Null on a non-crypto program.
@@ -4787,13 +4994,105 @@ components:
             id: { type: string, format: uuid }
             expires_at: { type: [string, 'null'], format: date-time, description: 'When the calling key stops working.' }
         idempotent_replay: { type: boolean, const: true }
+    OrderEstimateRequest:
+      type: object
+      required: [pack_type]
+      properties:
+        pack_type: { type: string, description: 'A `pack_type` from List packs.' }
+        category: { type: string, enum: [pokemon, onepiece, sports, riftbound, watches, goods], description: 'Default: `pokemon`.' }
+        odds:
+          allOf:
+            - $ref: '#/components/schemas/Odds'
+          description: 'One the pack sells. Default: `standard`.'
+        quantity: { type: integer, minimum: 1, maximum: 10, default: 1, description: 'A discount code needs 1.' }
+        discount_code: { type: string, pattern: '^[A-Za-z0-9-]{4,32}$', description: 'One of your discount codes, matched case-insensitively.' }
+    OrderEstimateResponse:
+      type: object
+      required: [estimate]
+      properties:
+        estimate:
+          type: object
+          required: [pack_type, category, odds, quantity, list_price, discount, customer_price, total, discount_code]
+          properties:
+            pack_type: { type: string }
+            category: { $ref: '#/components/schemas/PackCategory' }
+            odds: { $ref: '#/components/schemas/Odds' }
+            quantity: { type: integer }
+            list_price: { type: number, description: 'The pack''s catalog price.' }
+            discount: { type: number, description: 'What the code takes off one pack; `0` without one.' }
+            customer_price: { type: number, description: '`list_price - discount`: what your customer pays for one pack. Send it as `max_price`.' }
+            total: { type: number, description: '`customer_price` x `quantity`.' }
+            discount_code:
+              oneOf:
+                - type: object
+                  required: [code, ends_at]
+                  properties:
+                    code: { type: string }
+                    ends_at: { type: [string, 'null'], format: date-time }
+                - type: 'null'
+    DiscountCode:
+      type: object
+      required: [id, code, status, percent_off, amount_off, max_discount, pack_types, categories, starts_at, ends_at, max_uses, per_customer_uses, budget, uses, discounted, created_via, created_at]
+      properties:
+        id: { type: string, format: uuid }
+        code: { type: string }
+        status: { type: string, enum: [active, scheduled, used_up, ended], description: '`scheduled`: not started yet. `used_up`: no uses or budget left.' }
+        percent_off: { type: [number, 'null'] }
+        amount_off: { type: [number, 'null'] }
+        max_discount: { type: [number, 'null'], description: 'The most the code takes off one pack, in dollars.' }
+        pack_types: { type: [array, 'null'], items: { type: string }, description: 'Null: every pack.' }
+        categories: { type: [array, 'null'], items: { type: string }, description: 'Null: every category.' }
+        starts_at: { type: string, format: date-time }
+        ends_at: { type: [string, 'null'], format: date-time }
+        max_uses: { type: [integer, 'null'] }
+        per_customer_uses: { type: [integer, 'null'], description: 'Per wallet on the Crypto Wallet model, per `customer` on the Non-crypto model.' }
+        budget: { type: [number, 'null'], description: 'The most the code may take off in total, in dollars.' }
+        uses: { type: integer, description: 'Orders holding a use. An order that expired unpaid, failed or was refunded gave its use back.' }
+        discounted: { type: number, description: 'What those orders took off, in dollars.' }
+        created_via: { type: string, enum: [api, portal, admin] }
+        created_at: { type: string, format: date-time }
+    DiscountCodeList:
+      type: object
+      required: [max_discount_pct, codes]
+      properties:
+        max_discount_pct: { type: number, description: 'The most any code may take off one pack, as a percent of its list price.' }
+        codes: { type: array, description: Newest first., items: { $ref: '#/components/schemas/DiscountCode' } }
+    DiscountCodeResponse:
+      type: object
+      required: [discount_code]
+      properties:
+        discount_code: { $ref: '#/components/schemas/DiscountCode' }
+    CreateDiscountCodeRequest:
+      type: object
+      required: [code]
+      description: 'Send exactly one of `percent_off` and `amount_off`.'
+      properties:
+        code: { type: string, pattern: '^[A-Za-z0-9-]{4,32}$', description: 'Stored in upper case, matched case-insensitively, unique in your program.' }
+        percent_off: { type: number, exclusiveMinimum: 0, maximum: 50, description: 'Percent off one pack, rounded to the cent. At most your program''s `max_discount_pct`.' }
+        amount_off: { type: number, exclusiveMinimum: 0, description: 'Dollars off one pack. An order where it would take more than `max_discount_pct` of the pack''s list price off is refused, never trimmed.' }
+        max_discount: { type: number, exclusiveMinimum: 0 }
+        pack_types: { type: array, items: { type: string }, maxItems: 100 }
+        categories: { type: array, items: { type: string }, maxItems: 100 }
+        starts_at: { type: string, format: date-time, description: 'Now when left out.' }
+        ends_at: { type: string, format: date-time, description: 'After `starts_at` and in the future. Never ends when left out.' }
+        max_uses: { type: integer, minimum: 1 }
+        per_customer_uses: { type: integer, minimum: 1 }
+        budget: { type: number, exclusiveMinimum: 0 }
+    UpdateDiscountCodeRequest:
+      type: object
+      properties:
+        end: { type: boolean, description: '`true` ends the code now.' }
+        ends_at: { type: [string, 'null'], format: date-time }
+        max_uses: { type: [integer, 'null'], minimum: 1 }
+        per_customer_uses: { type: [integer, 'null'], minimum: 1 }
+        budget: { type: [number, 'null'], exclusiveMinimum: 0 }
     RevenueMonth:
       type: object
-      required: [period, orders, gmv, share_pct, share_amount, refunds, net_gmv, net_share, payout]
+      required: [period, orders, gmv, share_pct, share_amount, refunds, discounts, net_gmv, net_share, carried_in, payable, payout]
       properties:
         period: { type: string, description: '`YYYY-MM`.' }
         orders: { type: integer, description: 'Packs paid that month.' }
-        gmv: { type: number, description: 'Their price.' }
+        gmv: { type: number, description: 'Their list price: a pack sold with your discount code counts at its full price.' }
         share_pct: { type: number, description: 'Your share rate, in percent.' }
         share_amount: { type: number, description: 'What it earned on `gmv`.' }
         refunds:
@@ -4803,16 +5102,25 @@ components:
             count: { type: integer }
             gmv: { type: number }
             share_amount: { type: number, description: 'The share the refunds take back.' }
+        discounts:
+          type: object
+          required: [count, amount]
+          description: 'Crypto Wallet model: packs sold with your discount codes that month, net of refunded ones, and the total discount, which you pay out of your share. Always 0 on the Non-crypto model, where your statement already charged the full price.'
+          properties:
+            count: { type: integer }
+            amount: { type: number }
         net_gmv: { type: number }
-        net_share: { type: number, description: 'What you are owed for the month.' }
+        net_share: { type: number, description: 'The month''s share after refunds and discounts.' }
+        carried_in: { type: number, description: 'What you still owed from earlier months (0, or negative): discounts that were more than an earlier month''s share.' }
+        payable: { type: number, description: '`net_share + carried_in`. Positive: what we pay you for the month. Negative: what you owe; nothing is paid, and it becomes the next month''s `carried_in`.' }
         payout:
           type: object
           required: [status, amount, reference, paid_at]
           properties:
             status:
               type: string
-              enum: [open, due, paid, none]
-              description: '`open`: the month is still running. `due`: closed, owed and not paid yet. `paid`. `none`: nothing owed.'
+              enum: [open, due, paid, owed, none]
+              description: '`open`: the month is still running. `due`: closed, `payable` positive and not paid yet. `paid`. `owed`: closed, and your discounts outweighed your share: you owe `-payable`, carried into the next month. `none`: nothing either way.'
             amount: { type: [number, 'null'] }
             reference: { type: [string, 'null'] }
             paid_at: { type: [string, 'null'], format: date-time }

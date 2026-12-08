@@ -1,0 +1,99 @@
+---
+title: "Create a discount code"
+api: "POST /api/partner/v2/discount-codes"
+description: "A new discount code for your own one-pack catalog orders. You pay for every discount."
+---
+
+Scope: `nft:orders`
+
+A new [discount code](/partner-api/v2/discount-codes) for your own orders: one catalog pack per order, never a custom pack. You pay for every discount ([What you pay](/partner-api/v2/discount-codes#what-you-pay)). The same codes are on the **Discount codes** page of your manager's API section.
+
+<ParamField body="code" type="string" required>
+  4-32 characters of `A-Z 0-9 -`. Stored in upper case and matched case-insensitively. Unique in your program.
+</ParamField>
+<ParamField body="percent_off" type="number">
+  Percent off one pack, rounded to the cent. At most your program's `max_discount_pct`. Send this or `amount_off`, not both.
+</ParamField>
+<ParamField body="amount_off" type="number">
+  Dollars off one pack. On an order it may not take more than `max_discount_pct` of that pack's list price off it: such an order is refused, never trimmed.
+</ParamField>
+<ParamField body="max_discount" type="number">
+  The most the code takes off one pack, in dollars.
+</ParamField>
+<ParamField body="pack_types" type="string[]">
+  Only these packs. All packs when left out.
+</ParamField>
+<ParamField body="categories" type="string[]">
+  Only these categories. All when left out.
+</ParamField>
+<ParamField body="starts_at" type="string">
+  ISO 8601. Now when left out.
+</ParamField>
+<ParamField body="ends_at" type="string">
+  ISO 8601, after `starts_at` and in the future. Never ends when left out.
+</ParamField>
+<ParamField body="max_uses" type="integer">
+  Total uses.
+</ParamField>
+<ParamField body="per_customer_uses" type="integer">
+  Uses per customer: per wallet on the Crypto Wallet model, per `customer` on the Non-crypto model.
+</ParamField>
+<ParamField body="budget" type="number">
+  The most the code may take off in total, in dollars.
+</ParamField>
+
+## Response
+
+**201** `{ "discount_code": { ... } }`: the code as [List discount codes](/partner-api/v2/endpoints/list-discount-codes) returns it.
+
+## Errors
+
+| Status | Code | When |
+|---|---|---|
+| `400` | `BAD_JSON` | The body isn't JSON |
+| `400` | `BAD_DISCOUNT_CODE` | A malformed `code`, both or neither of `percent_off` and `amount_off`, a limit that isn't a positive number, a time that isn't ISO 8601, or `ends_at` not after `starts_at` and now. The message says which |
+| `400` | `DISCOUNT_OVER_MAX` | `percent_off` is above your program's cap; the body has `max_discount_pct` |
+| `409` | `DISCOUNT_CODE_TAKEN` | Your program already has a code with that name |
+
+<RequestExample>
+```bash cURL
+curl -X POST https://sandbox.catchbackcards.com/api/partner/v2/discount-codes \
+  -H "Authorization: Bearer $CATCHBACK_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "code": "WINTER7",
+    "percent_off": 7,
+    "categories": ["pokemon"],
+    "ends_at": "2026-12-31T23:59:59Z",
+    "max_uses": 500,
+    "per_customer_uses": 1,
+    "budget": 1000
+  }'
+```
+</RequestExample>
+
+<ResponseExample>
+```json 201
+{
+  "discount_code": {
+    "id": "6a1f2b3c-4d5e-4f60-8a71-9b0c1d2e3f40",
+    "code": "WINTER7",
+    "status": "active",
+    "percent_off": 7,
+    "amount_off": null,
+    "max_discount": null,
+    "pack_types": null,
+    "categories": ["pokemon"],
+    "starts_at": "2026-12-07T18:00:00.000Z",
+    "ends_at": "2026-12-31T23:59:59.000Z",
+    "max_uses": 500,
+    "per_customer_uses": 1,
+    "budget": 1000,
+    "uses": 0,
+    "discounted": 0,
+    "created_via": "api",
+    "created_at": "2026-12-07T18:00:00.000Z"
+  }
+}
+```
+</ResponseExample>

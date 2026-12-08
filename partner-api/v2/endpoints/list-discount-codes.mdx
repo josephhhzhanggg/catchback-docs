@@ -1,0 +1,70 @@
+---
+title: "List discount codes"
+api: "GET /api/partner/v2/discount-codes"
+description: "Your discount codes, with their uses, and the most a code may take off one pack."
+---
+
+Scope: `nft:orders`
+
+Your program's [discount codes](/partner-api/v2/discount-codes), newest first, with their uses and what they have taken off, and your program's cap.
+
+## Response
+
+<ResponseField name="max_discount_pct" type="number">The most any code may take off one pack, as a percent of its list price. Ask your contact to change it.</ResponseField>
+<ResponseField name="codes" type="object[]">
+  <Expandable title="code">
+    <ResponseField name="id" type="string">Our id, for [Update a discount code](/partner-api/v2/endpoints/update-discount-code).</ResponseField>
+    <ResponseField name="code" type="string" />
+    <ResponseField name="status" type="string">`active`, `scheduled` (not started yet), `used_up` (no uses or budget left) or `ended`.</ResponseField>
+    <ResponseField name="percent_off" type="number | null" />
+    <ResponseField name="amount_off" type="number | null" />
+    <ResponseField name="max_discount" type="number | null" />
+    <ResponseField name="pack_types" type="string[] | null">Null: every pack.</ResponseField>
+    <ResponseField name="categories" type="string[] | null">Null: every category.</ResponseField>
+    <ResponseField name="starts_at" type="string" />
+    <ResponseField name="ends_at" type="string | null" />
+    <ResponseField name="max_uses" type="integer | null" />
+    <ResponseField name="per_customer_uses" type="integer | null" />
+    <ResponseField name="budget" type="number | null" />
+    <ResponseField name="uses" type="integer">Orders holding a use. An order that expired unpaid, failed or was refunded gave its use back.</ResponseField>
+    <ResponseField name="discounted" type="number">What those orders took off, in dollars.</ResponseField>
+    <ResponseField name="created_via" type="string">`api`, `portal` or `admin`.</ResponseField>
+    <ResponseField name="created_at" type="string" />
+  </Expandable>
+</ResponseField>
+
+<RequestExample>
+```bash cURL
+curl https://sandbox.catchbackcards.com/api/partner/v2/discount-codes \
+  -H "Authorization: Bearer $CATCHBACK_KEY"
+```
+</RequestExample>
+
+<ResponseExample>
+```json 200
+{
+  "max_discount_pct": 7,
+  "codes": [
+    {
+      "id": "6a1f2b3c-4d5e-4f60-8a71-9b0c1d2e3f40",
+      "code": "WINTER7",
+      "status": "active",
+      "percent_off": 7,
+      "amount_off": null,
+      "max_discount": null,
+      "pack_types": null,
+      "categories": ["pokemon"],
+      "starts_at": "2026-12-07T18:00:00.000Z",
+      "ends_at": "2026-12-31T23:59:59.000Z",
+      "max_uses": 500,
+      "per_customer_uses": 1,
+      "budget": 1000,
+      "uses": 42,
+      "discounted": 73.5,
+      "created_via": "api",
+      "created_at": "2026-12-07T18:00:00.000Z"
+    }
+  ]
+}
+```
+</ResponseExample>

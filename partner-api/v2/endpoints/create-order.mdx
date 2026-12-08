@@ -20,6 +20,10 @@ The examples order `bronze`. Use a pack that is selling: pick one with `availabl
   **Custom packs** ([Custom packs](/partner-api/v2/custom-packs)): send `custom` and `max_price` instead of `pack_type`, with no `category` or `odds`, and `quantity` only as 1. The pack is priced again: above `max_price` it is `409 PRICE_CHANGED`, and a card that is gone `409 CUSTOM_CARDS_UNAVAILABLE`. The order has `pack_type` and `category` `custom`, `odds: null` and a `custom` block.
 </Note>
 
+<Note>
+  **Discount codes** ([Discount codes](/partner-api/v2/discount-codes)): send one of your own codes as `discount_code`, on one catalog pack (`quantity` 1, never `custom`), with `max_price` set to the `customer_price` from [Estimate an order](/partner-api/v2/endpoints/estimate-order). On the Crypto Wallet model the customer pays the discounted price; on the Non-crypto model your statement is still charged the full price. A code that can't apply is refused, never ignored.
+</Note>
+
 <Warning>
   Always send an `Idempotency-Key`, and reuse it when retrying the same order. See [Idempotency](/partner-api/v2/idempotency).
 </Warning>
@@ -34,7 +38,10 @@ The examples order `bronze`. Use a pack that is selling: pick one with `availabl
   A [custom pack](/partner-api/v2/custom-packs), instead of `pack_type`: `{ "cards": [{ "card_source", "id", "odds" }] }`, the 5-10 cards and odds you priced with [Price a custom pack](/partner-api/v2/endpoints/price-custom-pack).
 </ParamField>
 <ParamField body="max_price" type="number">
-  The most the customer agreed to pay for one pack, in dollars: a catalog pack's price, or a custom pack's live price. A higher price is `409 PRICE_CHANGED` (`price`, `max_price`), and nothing is created, so you can retry with the same `Idempotency-Key` and the new `max_price`. Optional, but always send it: an order without it is charged the price at the time of the order, with no cap. Part of the request an `Idempotency-Key` is compared on: send the same `max_price` on every retry.
+  The most the customer agreed to pay for one pack, in dollars: a catalog pack's price (after any discount code), or a custom pack's live price. A higher price is `409 PRICE_CHANGED` (`price`, `max_price`), and nothing is created, so you can retry with the same `Idempotency-Key` and the new `max_price`. Optional, but always send it: an order without it is charged the price at the time of the order, with no cap. Part of the request an `Idempotency-Key` is compared on: send the same `max_price` on every retry.
+</ParamField>
+<ParamField body="discount_code" type="string">
+  One of your own [discount codes](/partner-api/v2/discount-codes), matched case-insensitively. One catalog pack only: `quantity` 1, never with `custom`. With a code, `max_price` is compared to the price after the discount (`customer_price`). Part of the request an `Idempotency-Key` is compared on, when sent.
 </ParamField>
 <ParamField body="category" type="string" default="pokemon">
   As for [List packs](/partner-api/v2/endpoints/list-packs).
@@ -72,7 +79,11 @@ The examples order `bronze`. Use a pack that is selling: pick one with `availabl
     <ResponseField name="category" type="string">`custom` on a custom pack.</ResponseField>
     <ResponseField name="odds" type="string | null">The odds the pack is opened at. Null on a custom pack.</ResponseField>
     <ResponseField name="custom" type="object">Only on a custom pack: `cards`, each with `card_source`, `id` and `odds` as the draw uses them.</ResponseField>
-    <ResponseField name="price" type="number">The amount due, in dollars.</ResponseField>
+    <ResponseField name="price" type="number">What CatchBack is paid for the pack, in dollars: the customer's payment on the Crypto Wallet model (after any discount code), your statement entry (the full price) on the Non-crypto model.</ResponseField>
+    <ResponseField name="list_price" type="number">The pack's catalog price.</ResponseField>
+    <ResponseField name="discount" type="number">What your discount code took off; `0` without one.</ResponseField>
+    <ResponseField name="customer_price" type="number">`list_price - discount`: what your customer pays.</ResponseField>
+    <ResponseField name="discount_code" type="string | null">Your code, or `null`.</ResponseField>
     <ResponseField name="recipient" type="string | null">Null on a non-crypto program.</ResponseField>
     <ResponseField name="mint_chain" type="string | null">Null on a non-crypto program.</ResponseField>
     <ResponseField name="paid_at" type="string | null" />
@@ -104,6 +115,8 @@ If the chosen odds stop selling before the payment settles, the pack isn't opene
 | `400` | `BAD_QUANTITY` | `quantity` isn't a whole number from 1 to 10, or isn't 1 with `custom` |
 | `400` | `BAD_CUSTOM_PACK` | `custom` isn't 5-10 different cards each with positive `odds`; the message names the card |
 | `400` | `BAD_MAX_PRICE` | `max_price` isn't a positive number of dollars |
+| `400` | `BAD_DISCOUNT_CODE` | `discount_code` isn't 4-32 characters of `A-Z 0-9 -` |
+| `400` | `DISCOUNT_CODE_NOT_ELIGIBLE` | The code can't apply to this order; `reason` is `quantity`, `custom_pack`, `pack`, `category` or `over_max_discount` (with `max_discount_pct`). Nothing is created |
 | `400` | `BAD_REFUND_ADDRESS` | No usable EVM `refund_address` (required when you mint on Solana), or it is one of the addresses refused for `recipient` |
 | `400` | `BAD_PARTNER_USER_REF` | `partner_user_ref` isn't 1-128 characters of `A-Z a-z 0-9 _ . : -` |
 | `400` | `NOT_PARTNER_SETTLED` | Crypto Wallet model: `customer` was sent. Send `recipient` |
@@ -114,9 +127,13 @@ If the chosen odds stop selling before the payment settles, the pack isn't opene
 | `403` | `WALLET_BLOCKED` | This wallet may not buy from CatchBack |
 | `403` | `CUSTOMER_BLOCKED` | Non-crypto model: we can't sell to this customer. Don't retry |
 | `404` | `PACK_NOT_OFFERED` | That pack isn't sold through your program |
+| `404` | `DISCOUNT_CODE_NOT_FOUND` | No such discount code in your program |
+| `409` | `DISCOUNT_CODE_NOT_ACTIVE` | The code hasn't started or has ended; the body has `starts_at` and `ends_at` |
+| `409` | `DISCOUNT_CODE_EXHAUSTED` | The code has no uses or budget left |
+| `409` | `DISCOUNT_CODE_CUSTOMER_LIMIT` | This customer (or wallet) has used the code as many times as it allows |
 | `409` | `ODDS_UNAVAILABLE` | Those odds aren't selling right now (this is also how a sold-out pack answers); `odds` echoes the choice and `reason` says why: `Out of stock`, `Odds maintenance in progress` or `Not available right now`. Nothing is created |
 | `409` | `CUSTOM_CARDS_UNAVAILABLE` | A custom pack's card was pulled or sold since you priced it; `unavailable` lists them. Nothing is created |
-| `409` | `PRICE_CHANGED` | The pack (a catalog pack's price, or a custom pack's live price) now costs more than `max_price`; the body has the new `price` and your `max_price`. Nothing is created, so the same `Idempotency-Key` can be retried with a new `max_price` |
+| `409` | `PRICE_CHANGED` | The pack (a catalog pack's price after any discount code, or a custom pack's live price) now costs more than `max_price`; the body has the new `price` and your `max_price`. Nothing is created, so the same `Idempotency-Key` can be retried with a new `max_price` |
 | `422` | `IDEMPOTENCY_KEY_REUSED` | The key was already used for a different order |
 | `429` | `TOO_MANY_UNPAID_ORDERS` | Crypto Wallet model: this wallet has too many unpaid packs in your program. The body has `unpaid_packs`, `limit` and `retry_after_seconds`. Have it pay one, or wait |
 | `429` | `CUSTOMER_DAILY_LIMIT` | Non-crypto model: this customer has spent their limit for the UTC day. The body has `spent_today`, `limit`, `order_total` and `retry_after_seconds` |
