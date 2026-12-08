@@ -93,6 +93,8 @@ paths:
       description: |-
         The packs you can sell in one category, with price, the odds choices each sells, art and the chase item on offer. A pack that isn't on sale right now stays listed with `available: false` and a `reason`. Whether a particular odds choice is selling right now is on [Get a pack's pool](#operation/getPackPool).
 
+        Tier packs are listed for every program. A specialty pack is listed only once CatchBack has enabled it for your program, and only inside its sales window; it then carries `available_from` and `available_until`. Orders, estimates and pool reads for a specialty pack that isn't enabled for you, or is outside its window, are refused with `404 PACK_NOT_OFFERED`.
+
         Both catalog reads (List packs and Get a pack's odds and pool) can be up to a minute old: we cache them for a minute, so repeat reads are fast however often you call them (the first read after a quiet spell or a deploy can take several seconds). Stock is checked again when you create the order, so a pack that sold out in that minute is refused there: `409 ODDS_UNAVAILABLE` (with `odds` and its `reason`).
       parameters:
         - $ref: '#/components/parameters/PackCategory'
@@ -146,6 +148,18 @@ paths:
                     banner_url: null
                     description: null
                     chase: null
+                  - pack_type: singles_5
+                    name: Hobby Pack
+                    price: 5
+                    available: true
+                    odds: [standard, hot, chill]
+                    default_odds: standard
+                    image_url: https://...
+                    banner_url: null
+                    description: null
+                    chase: null
+                    available_from: '2026-12-14T00:00:00.000Z'
+                    available_until: null
         '400':
           description: '`BAD_CATEGORY`: unknown `category`.'
           content:
@@ -224,7 +238,7 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404':
-          description: '`PACK_NOT_OFFERED`: that pack isn''t sold through your program.'
+          description: '`PACK_NOT_OFFERED`: that pack isn''t sold through your program, including a specialty pack that isn''t enabled for your program or is outside its sales window.'
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
@@ -620,7 +634,7 @@ paths:
               schema: { $ref: '#/components/schemas/Error' }
               example: { error: This wallet cannot buy here., code: WALLET_REFUSED }
         '404':
-          description: '`PACK_NOT_OFFERED`: that pack isn''t sold through your program. `DISCOUNT_CODE_NOT_FOUND`: no such discount code in your program.'
+          description: '`PACK_NOT_OFFERED`: that pack isn''t sold through your program, including a specialty pack that isn''t enabled for your program or is outside its sales window. `DISCOUNT_CODE_NOT_FOUND`: no such discount code in your program.'
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
@@ -780,7 +794,7 @@ paths:
               schema: { $ref: '#/components/schemas/Error' }
               example: { error: 'A discount code is for one pack: send quantity 1.', code: DISCOUNT_CODE_NOT_ELIGIBLE, reason: quantity }
         '404':
-          description: '`DISCOUNT_CODE_NOT_FOUND`: no such code in your program. `PACK_NOT_OFFERED`: that pack isn''t sold through your program.'
+          description: '`DISCOUNT_CODE_NOT_FOUND`: no such code in your program. `PACK_NOT_OFFERED`: that pack isn''t sold through your program, including a specialty pack that isn''t enabled for your program or is outside its sales window.'
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
@@ -4373,6 +4387,14 @@ components:
           oneOf:
             - $ref: '#/components/schemas/Chase'
             - type: 'null'
+        available_from:
+          type: [string, 'null']
+          format: date-time
+          description: 'Specialty packs only: when your program''s sales window for the pack started, or null when it has no start. A specialty pack is listed only once its window has started. Absent on tier and custom packs.'
+        available_until:
+          type: [string, 'null']
+          format: date-time
+          description: 'Specialty packs only: when your program''s sales window for the pack ends, or null when it has no end. From then on orders, estimates and pool reads for it are refused with `404 PACK_NOT_OFFERED`. Absent on tier and custom packs.'
     OddsChoice:
       type: object
       required: [odds, label, available]

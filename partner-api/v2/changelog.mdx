@@ -5,6 +5,13 @@ description: "What changed in Partner API v2, newest first."
 
 Changes to `v2` are additive: a response can gain fields, an enum can gain values, and a new endpoint can appear, so build your parser to ignore what it doesn't know. Dates are US Pacific time.
 
+<Update label="December 9, 2026" description="Specialty packs are enabled per program">
+  - **Specialty packs are now enabled per program.** Tier packs (`bronze`, `silver`, `gold` ...) and custom packs are sold to every program as before. A specialty pack (a seasonal or themed pack, such as `singles_5`) is sold to your program only once CatchBack has enabled it for you, as agreed with you in writing, and it can have a sales window. To add one, contact your CatchBack account manager. See [Specialty packs](/partner-api/v2/orders#specialty-packs).
+  - New: `available_from` and `available_until` on a specialty pack in [List packs](/partner-api/v2/endpoints/list-packs) (and the keyless public packs feed): your program's sales window for it, null when open on that side. Tier and custom packs don't carry them. A specialty pack is listed only while it is enabled for you and inside its window.
+  - [Create an order](/partner-api/v2/endpoints/create-order), [Estimate an order](/partner-api/v2/endpoints/estimate-order) and [Get a pack's odds and pool](/partner-api/v2/endpoints/get-pack-pool) refuse a specialty pack that isn't enabled for you, or is outside its window, with `404 PACK_NOT_OFFERED`. Nothing is created or charged. The window is checked when the order is created: an order created inside it still opens after it ends.
+  - A specialty pack you used to see in the catalog is no longer listed until it is enabled for your program.
+</Update>
+
 <Update label="December 9, 2026" description="Weekly settlement">
   - **Non-crypto model:** a program can now settle weekly instead of monthly. CatchBack sets the cadence on your program; ask your contact to change it. A week is an ISO week, Monday 00:00 UTC to the next Monday 00:00 UTC, reconciled on Tuesday. See [Monthly or weekly settlement](/partner-api/v2/settlement#monthly-or-weekly-settlement).
   - On weekly settlement your revenue share is credited once per closed week, as a `revenue_share` entry with `period` `YYYY-Www`, dated the week's last instant. Each sale is credited exactly once, even when a week spans two months or your cadence changes.
