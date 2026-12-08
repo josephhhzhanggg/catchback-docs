@@ -47,6 +47,8 @@ An order is refused, and nothing is charged, when:
 | `400` | `BAD_CUSTOMER` | `customer` is missing or not 1-128 of the allowed characters. |
 | `400` | `WALLET_FIELDS_NOT_ACCEPTED` | A wallet field was sent. Send `customer` only. |
 
+**Discount codes.** An order may carry one of your own [discount codes](/partner-api/v2/discount-codes), on one catalog pack. You charge your customer the discounted `customer_price`; your statement is still charged the full `list_price` (the order's `price`), and your credit limit, daily limits and revenue share all count the full price. The discount is yours: it never reduces what you owe us.
+
 The daily limits count every order accepted that UTC day. A pack that was accepted but couldn't open still counts, even though its price comes back off your statement as an `order_refund`.
 
 ## Their vault: `GET /customers/{customer}/vault`

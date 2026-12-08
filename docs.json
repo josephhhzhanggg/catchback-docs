@@ -87,6 +87,7 @@
               "partner-api/v2/verify-a-pull",
               "partner-api/v2/odds",
               "partner-api/v2/custom-packs",
+              "partner-api/v2/discount-codes",
               "partner-api/v2/webhooks",
               "partner-api/v2/idempotency",
               "partner-api/v2/errors",
@@ -116,10 +117,19 @@
               "partner-api/v2/endpoints/get-pack-pool",
               "partner-api/v2/endpoints/list-custom-pack-cards",
               "partner-api/v2/endpoints/price-custom-pack",
+              "partner-api/v2/endpoints/estimate-order",
               "partner-api/v2/endpoints/create-order",
               "partner-api/v2/endpoints/list-orders",
               "partner-api/v2/endpoints/get-order",
               "partner-api/v2/endpoints/get-order-verification"
+            ]
+          },
+          {
+            "group": "Discount codes",
+            "pages": [
+              "partner-api/v2/endpoints/list-discount-codes",
+              "partner-api/v2/endpoints/create-discount-code",
+              "partner-api/v2/endpoints/update-discount-code"
             ]
           },
           {
@@ -213,10 +223,19 @@
           {
             "group": "Orders",
             "pages": [
+              "POST /api/partner/v2/orders/estimate",
               "POST /api/partner/v2/orders",
               "GET /api/partner/v2/orders",
               "GET /api/partner/v2/orders/{id}",
               "GET /api/partner/v2/orders/{id}/verification"
+            ]
+          },
+          {
+            "group": "Discount codes",
+            "pages": [
+              "GET /api/partner/v2/discount-codes",
+              "POST /api/partner/v2/discount-codes",
+              "PATCH /api/partner/v2/discount-codes/{id}"
             ]
           },
           {

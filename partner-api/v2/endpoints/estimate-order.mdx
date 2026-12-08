@@ -1,0 +1,91 @@
+---
+title: "Estimate an order"
+api: "POST /api/partner/v2/orders/estimate"
+description: "What a catalog order would cost, with or without your discount code. Creates and uses nothing."
+---
+
+Scope: `nft:orders` · Rate limit: 30 a minute, shared with Price a custom pack and the shipment estimates
+
+What an order for a catalog pack would cost, with or without one of your [discount codes](/partner-api/v2/discount-codes), through the same checks [Create an order](/partner-api/v2/endpoints/create-order) runs. It creates nothing and uses nothing: a code's last use can still go to another order before yours, and the per-customer limit is checked only on the order.
+
+Show `customer_price`, then create the order with the same `discount_code` and `max_price` set to `customer_price`.
+
+<ParamField body="pack_type" type="string" required>
+  A `pack_type` from [List packs](/partner-api/v2/endpoints/list-packs). Custom packs are priced with [Price a custom pack](/partner-api/v2/endpoints/price-custom-pack).
+</ParamField>
+<ParamField body="category" type="string" default="pokemon">
+  As for [List packs](/partner-api/v2/endpoints/list-packs).
+</ParamField>
+<ParamField body="odds" type="string">
+  `standard`, `hot`, `chill` or `fifty_fifty`: one the pack sells. Default: `standard`.
+</ParamField>
+<ParamField body="quantity" type="integer" default="1">
+  1-10 packs. A discount code needs 1.
+</ParamField>
+<ParamField body="discount_code" type="string">
+  One of your discount codes. Matched case-insensitively.
+</ParamField>
+
+## Response
+
+<ResponseField name="estimate" type="object">
+  <Expandable title="estimate">
+    <ResponseField name="pack_type" type="string" />
+    <ResponseField name="category" type="string" />
+    <ResponseField name="odds" type="string">As resolved: the default when you sent none.</ResponseField>
+    <ResponseField name="quantity" type="integer" />
+    <ResponseField name="list_price" type="number">The pack's catalog price, in dollars.</ResponseField>
+    <ResponseField name="discount" type="number">What the code takes off one pack; `0` without one.</ResponseField>
+    <ResponseField name="customer_price" type="number">`list_price - discount`: what your customer pays for one pack. Send it as `max_price`.</ResponseField>
+    <ResponseField name="total" type="number">`customer_price` × `quantity`.</ResponseField>
+    <ResponseField name="discount_code" type="object | null">The code (`code`, `ends_at`), or `null`.</ResponseField>
+  </Expandable>
+</ResponseField>
+
+On the Non-crypto model your statement is charged the full `list_price` whatever `customer_price` is: see [What you pay](/partner-api/v2/discount-codes#what-you-pay).
+
+## Errors
+
+The same refusals the order would get, among them:
+
+| Status | Code | When |
+|---|---|---|
+| `400` | `BAD_JSON` | The body isn't JSON |
+| `400` | `BAD_PACK` | `pack_type` missing, or `custom` sent |
+| `400` | `BAD_CATEGORY` | Unknown `category` |
+| `400` | `BAD_ODDS` | `odds` isn't one the pack sells |
+| `400` | `BAD_QUANTITY` | `quantity` isn't a whole number from 1 to 10 |
+| `400` | `BAD_DISCOUNT_CODE` | `discount_code` isn't 4-32 characters of `A-Z 0-9 -` |
+| `400` | `DISCOUNT_CODE_NOT_ELIGIBLE` | The code can't apply; `reason` is `quantity`, `pack`, `category` or `over_max_discount` (with `max_discount_pct`) |
+| `404` | `DISCOUNT_CODE_NOT_FOUND` | No such code in your program |
+| `404` | `PACK_NOT_OFFERED` | That pack isn't sold through your program |
+| `409` | `DISCOUNT_CODE_NOT_ACTIVE` | The code hasn't started or has ended; the body has `starts_at` and `ends_at` |
+| `409` | `DISCOUNT_CODE_EXHAUSTED` | The code has no uses or budget left |
+| `409` | `ODDS_UNAVAILABLE` | Those odds aren't selling right now |
+
+<RequestExample>
+```bash cURL
+curl -X POST https://sandbox.catchbackcards.com/api/partner/v2/orders/estimate \
+  -H "Authorization: Bearer $CATCHBACK_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{ "pack_type": "bronze", "category": "pokemon", "odds": "standard", "quantity": 1, "discount_code": "WINTER7" }'
+```
+</RequestExample>
+
+<ResponseExample>
+```json 200
+{
+  "estimate": {
+    "pack_type": "bronze",
+    "category": "pokemon",
+    "odds": "standard",
+    "quantity": 1,
+    "list_price": 25,
+    "discount": 1.75,
+    "customer_price": 23.25,
+    "total": 23.25,
+    "discount_code": { "code": "WINTER7", "ends_at": "2026-12-31T23:59:59.000Z" }
+  }
+}
+```
+</ResponseExample>

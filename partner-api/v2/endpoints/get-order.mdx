@@ -22,7 +22,11 @@ Returns `{ "order": { ... } }`. After a lost response, this is how you find out 
     <ResponseField name="pack_type" type="string" />
     <ResponseField name="category" type="string" />
     <ResponseField name="odds" type="string | null">The odds the pack is opened at: `standard`, `hot`, `chill` or `fifty_fifty`, or `classic` on an order placed before Classic was withdrawn on December 4, 2026. Null on a [custom pack](/partner-api/v2/custom-packs), which has a `custom` block instead.</ResponseField>
-    <ResponseField name="price" type="number">In dollars. On a multi-pack order, the total; `unit_price` is one pack.</ResponseField>
+    <ResponseField name="price" type="number">What CatchBack is paid, in dollars: the customer's payment on the Crypto Wallet model (after any discount code), your statement entry (the full price) on the Non-crypto model. On a multi-pack order, the total; `unit_price` is one pack.</ResponseField>
+    <ResponseField name="list_price" type="number">The pack's catalog price.</ResponseField>
+    <ResponseField name="discount" type="number">What your [discount code](/partner-api/v2/discount-codes) took off; `0` without one.</ResponseField>
+    <ResponseField name="customer_price" type="number">`list_price - discount`: what your customer pays.</ResponseField>
+    <ResponseField name="discount_code" type="string | null">Your code, or `null`.</ResponseField>
     <ResponseField name="recipient" type="string | null">Null on a [Non-crypto model](/partner-api/v2/settlement) program.</ResponseField>
     <ResponseField name="mint_chain" type="string | null">Null on a non-crypto program.</ResponseField>
     <ResponseField name="paid_at" type="string | null" />
