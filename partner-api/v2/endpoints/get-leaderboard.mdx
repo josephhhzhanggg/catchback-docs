@@ -1,0 +1,87 @@
+---
+title: "Get your leaderboard"
+api: "GET /api/partner/v2/leaderboard"
+description: "Non-crypto model with rewards on: your own customers ranked by the XP they earned in one UTC month."
+---
+
+Scope: `nft:orders`
+
+For [Non-crypto model](/partner-api/v2/settlement) programs with [customer rewards](/partner-api/v2/rewards) turned on; a Crypto Wallet program gets `400 NOT_PARTNER_SETTLED`, and a program with rewards off gets `403 REWARDS_NOT_ENABLED`.
+
+Your customers, best first, by the XP their orders earned in one calendar month (UTC), boosted XP included. Only your own customers appear; CatchBack's players and other partners' customers never do. Tier lifts and reward packs add no XP. Equal XP: whoever reached it first ranks higher, so every rank is distinct. A customer who is self-excluded or banned isn't ranked.
+
+A month reads `open` until 10 minutes after it ends, then `closed`. The 10 minutes let a pack opened at 23:59:59 count. A closed month never changes, so pay prizes from it once it reads `closed`. Prizes are yours to run; nothing is paid through the API.
+
+<ParamField query="period" type="string">
+  A month, `YYYY-MM` (UTC), from `2026-12` to the current month. Default: the current month.
+</ParamField>
+<ParamField query="limit" type="integer" default="25">
+  How many of the top to return, 1-100.
+</ParamField>
+<ParamField query="customer" type="string">
+  One of your customers, by your own id, to also return that customer's own place, whether or not they are in the top. Same format as `customer` on [Create an order](/partner-api/v2/endpoints/create-order).
+</ParamField>
+
+## Response
+
+<ResponseField name="leaderboard" type="object">
+  <Expandable title="leaderboard">
+    <ResponseField name="period" type="string">The month, `YYYY-MM`.</ResponseField>
+    <ResponseField name="starts_at" type="string">The month's start (UTC), inclusive.</ResponseField>
+    <ResponseField name="ends_at" type="string">The next month's start, exclusive.</ResponseField>
+    <ResponseField name="status" type="string">`open` until 10 minutes after `ends_at`, then `closed`. A closed month never changes.</ResponseField>
+    <ResponseField name="total_customers" type="integer">How many of your customers earned XP that month and are ranked.</ResponseField>
+    <ResponseField name="xp_boost" type="object | null">Your program's XP boost, as in [Get a customer's rewards](/partner-api/v2/endpoints/get-customer-rewards): `multiplier`, `starts_at`, `ends_at` and `active`. Null when there is none or it has ended.</ResponseField>
+    <ResponseField name="entries" type="object[]">
+      The top `limit` customers, best first.
+      <Expandable title="entry">
+        <ResponseField name="rank" type="integer">1 for the top.</ResponseField>
+        <ResponseField name="customer" type="string">Your own id for the customer.</ResponseField>
+        <ResponseField name="xp" type="number">XP earned that month, boosted XP included.</ResponseField>
+        <ResponseField name="tier" type="object | null">The customer's lifetime tier: `id`, `name` and `xp` (the tier's floor). Null below Bronze.</ResponseField>
+      </Expandable>
+    </ResponseField>
+    <ResponseField name="customer" type="object">
+      Only when you sent `customer`: that customer's place, as an entry. A customer who earned no XP that month gets `rank: null`, `xp: 0` and `tier: null`.
+    </ResponseField>
+  </Expandable>
+</ResponseField>
+
+The top of an open month can be up to 15 seconds behind. A customer's own place (`customer`) is read live.
+
+## Errors
+
+| Status | Code | When |
+|---|---|---|
+| `400` | `NOT_PARTNER_SETTLED` | Your program pays through customer wallets |
+| `400` | `BAD_PERIOD` | `period` isn't `YYYY-MM`, or is before `2026-12` or after the current month |
+| `400` | `BAD_LIMIT` | `limit` isn't 1-100 |
+| `400` | `BAD_CUSTOMER` | `customer` isn't 1-128 characters of `A-Z a-z 0-9 _ . : -` |
+| `403` | `REWARDS_NOT_ENABLED` | Rewards aren't turned on for your program. Ask your CatchBack contact |
+
+<RequestExample>
+```bash cURL
+curl "https://sandbox.catchbackcards.com/api/partner/v2/leaderboard?period=2026-12&limit=25&customer=user-1842" \
+  -H "Authorization: Bearer $CATCHBACK_KEY"
+```
+</RequestExample>
+
+<ResponseExample>
+```json 200
+{
+  "leaderboard": {
+    "period": "2026-12",
+    "starts_at": "2026-12-01T00:00:00.000Z",
+    "ends_at": "2027-01-01T00:00:00.000Z",
+    "status": "open",
+    "total_customers": 412,
+    "xp_boost": { "multiplier": 1.5, "starts_at": "2026-12-14T00:00:00.000Z", "ends_at": null, "active": true },
+    "entries": [
+      { "rank": 1, "customer": "user-0007", "xp": 27675, "tier": { "id": "gold", "name": "Gold", "xp": 20000 } },
+      { "rank": 2, "customer": "user-1842", "xp": 13950, "tier": { "id": "silver", "name": "Silver", "xp": 5000 } }
+    ],
+    "customer": { "rank": 2, "customer": "user-1842", "xp": 13950, "tier": { "id": "silver", "name": "Silver", "xp": 5000 } }
+  }
+}
+```
+</ResponseExample>

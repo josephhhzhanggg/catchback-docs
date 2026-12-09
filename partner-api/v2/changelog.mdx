@@ -5,6 +5,11 @@ description: "What changed in Partner API v2, newest first."
 
 Changes to `v2` are additive: a response can gain fields, an enum can gain values, and a new endpoint can appear, so build your parser to ignore what it doesn't know. Dates are US Pacific time.
 
+<Update label="December 9, 2026" description="XP boost and a monthly leaderboard">
+  - **Non-crypto model, [customer rewards](/partner-api/v2/rewards):** CatchBack can run an XP boost for your program, such as 1.5 XP per $1 for your launch. An order earns the boosted XP when it reaches `in_vault` inside the boost's window; XP already earned is never recalculated. New field `xp_boost` (`multiplier`, `starts_at`, `ends_at`, `active`) on [Get a customer's rewards](/partner-api/v2/endpoints/get-customer-rewards), null when there is none.
+  - New: [Get your leaderboard](/partner-api/v2/endpoints/get-leaderboard), `GET /leaderboard`. Your own customers ranked by the XP they earned in one UTC month, with one customer's own place on request. A month is final (`closed`) 10 minutes after it ends. MCP tool: `get_leaderboard`.
+</Update>
+
 <Update label="December 9, 2026" description="Shipment time format, documented">
   - Documented: on the Non-crypto model, a customer shipment's `created_at`, `status_updated_at`, `shipped_at` and `delivered_at` are written with a `+00:00` offset (`2026-12-09T18:43:42.613+00:00`), in [Create a customer shipment](/partner-api/v2/endpoints/create-customer-shipment), [List a customer's shipments](/partner-api/v2/endpoints/list-customer-shipments) and the `shipment.updated` webhook. Nothing changed in the API; the examples showed `Z`. Parse them as dates rather than comparing them as text.
 </Update>
