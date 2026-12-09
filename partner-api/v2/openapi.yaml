@@ -71,11 +71,11 @@ tags:
   - name: Keys
     description: Read, rotate and revoke your API key.
   - name: Revenue
-    description: Your monthly revenue-share statement.
+    description: Your revenue-share statement, by month (and by ISO week on weekly settlement).
   - name: Customers
     description: 'Non-crypto programs only: a customer''s vault, sell-backs and shipments, by your own id for the customer.'
   - name: Settlement
-    description: 'Non-crypto programs only: what you owe, your limits and your monthly statement.'
+    description: 'Non-crypto programs only: what you owe, your limits and your statement, by month or ISO week.'
   - name: Sandbox
     description: Sandbox-only helpers. Every one answers `404` in production.
   - name: Metadata
@@ -2726,11 +2726,13 @@ paths:
       summary: Get your revenue statement
       description: |-
         Your revenue share, month by month: one month with `period`, or the last 12 months (newest first) without it. On the Crypto Wallet model your discount codes come off the share, and a month they outweigh carries what you owe into the next (`carried_in`, `payable`). A sale counts in the month it was paid; a refund in the month it was refunded. Amounts in USD. The standard share is 3% of every pack opening. Premier partners earn more. `share_pct` is the rate that applies to you.
+
+        A Non-crypto program on weekly settlement (`cadence: weekly`) also gets `weeks`: its ISO weeks (Monday 00:00 UTC to the next Monday 00:00 UTC), newest first, the last 12 without `period`, the weeks that start in the month with `period=YYYY-MM`, or one week with `period=YYYY-Www` (`months` then holds the month its Monday falls in). A week is `paid` once its share is credited to your statement. [Monthly or weekly settlement](/partner-api/v2/settlement#monthly-or-weekly-settlement).
       parameters:
         - name: period
           in: query
-          description: One month, `YYYY-MM`.
-          schema: { type: string, pattern: '^\d{4}-(0[1-9]|1[0-2])$' }
+          description: One month, `YYYY-MM`. On weekly settlement also one ISO week, `YYYY-Www`.
+          schema: { type: string, pattern: '^\d{4}-((0[1-9]|1[0-2])|W(0[1-9]|[1-4]\d|5[0-3]))$' }
           example: 2026-11
       responses:
         '200':
@@ -2741,6 +2743,7 @@ paths:
               example:
                 program: your-program
                 currency: USD
+                cadence: monthly
                 months:
                   - period: 2026-11
                     orders: 412
@@ -2756,7 +2759,7 @@ paths:
                     payable: 508.75
                     payout: { status: open, amount: null, reference: null, paid_at: null }
         '400':
-          description: '`BAD_PERIOD`: `period` isn''t `YYYY-MM`.'
+          description: '`BAD_PERIOD`: `period` isn''t `YYYY-MM`, or is a `YYYY-Www` week on a program that settles monthly (or isn''t a real ISO week).'
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
@@ -2774,12 +2777,14 @@ paths:
       description: |-
         **non-crypto programs only.** [Non-crypto model](/partner-api/v2/settlement).
 
-        What you owe now against your credit limit, your daily limits, and one UTC month of your statement (`period`, the current month by default): what was owed at its start and end, a total per kind, and its entries, newest first, each naming the customer by your own id. A positive `amount` adds to what you owe; a negative one takes from it. Page the entries with `limit` and `cursor`. Your revenue share is netted on the statement.
+        What you owe now against your credit limit, your daily limits, your settlement `cadence`, and one period of your statement, a UTC month or an ISO week (`period`, by default the current period of your cadence): what was owed at its start and end, a total per kind, and its entries, newest first, each naming the customer by your own id. A positive `amount` adds to what you owe; a negative one takes from it. Page the entries with `limit` and `cursor`. Your revenue share is netted on the statement.
+
+        On weekly settlement a closed week or month has `period.reconciliation`: what you owed at the close and any payout CatchBack owes you for it, with its due date. [Monthly or weekly settlement](/partner-api/v2/settlement#monthly-or-weekly-settlement).
       parameters:
         - name: period
           in: query
-          description: 'One month, `YYYY-MM` (UTC). Default: the current month.'
-          schema: { type: string, pattern: '^\d{4}-(0[1-9]|1[0-2])$' }
+          description: 'One UTC month, `YYYY-MM`, or one ISO week, `YYYY-Www` (Monday 00:00 UTC to the next Monday 00:00 UTC). Either works on either cadence. Default: the current month on monthly settlement, the current week on weekly settlement.'
+          schema: { type: string, pattern: '^\d{4}-((0[1-9]|1[0-2])|W(0[1-9]|[1-4]\d|5[0-3]))$' }
           example: 2026-11
         - name: limit
           in: query
@@ -2798,6 +2803,7 @@ paths:
                 available: 9751.37
                 customer_daily_limit: 500
                 daily_limit: null
+                cadence: monthly
                 period:
                   month: 2026-11
                   from: '2026-11-01T00:00:00.000Z'
@@ -2808,6 +2814,7 @@ paths:
                     order: { amount: 250, entries: 10 }
                     sellback: { amount: -31, entries: 1 }
                     shipping: { amount: 29.63, entries: 2 }
+                  reconciliation: null
                 entries:
                   - { id: 4f6a2b1c-3d5e-4f70-8a9b-0c1d2e3f4a5b, kind: shipping, amount: 13.49, created_at: '2026-11-24T18:20:02.301Z', customer: user-1842, order_id: null, shipment_id: 80ba23e1-58ae-45d1-ba15-f88fdea1fb52 }
                   - { id: 2e8c4d6f-1a3b-4c5d-9e7f-8a9b0c1d2e3f, kind: sellback, amount: -31, created_at: '2026-11-24T18:11:40.902Z', customer: user-1842, order_id: null, card_id: 838a5e7f-dc62-4618-ad4a-cf015de20536, sellback_id: 5b1e2c3d-4f5a-4b6c-8d7e-9f0a1b2c3d4e }
@@ -2816,13 +2823,13 @@ paths:
         '400':
           description: |-
             - `NOT_PARTNER_SETTLED`: your program pays through customer wallets and has no statement; see Get your revenue statement.
-            - `BAD_PERIOD`: `period` isn't a `YYYY-MM` month.
+            - `BAD_PERIOD`: `period` isn't a `YYYY-MM` month or a `YYYY-Www` ISO week.
             - `BAD_LIMIT`: `limit` isn't 1-100.
             - `BAD_CURSOR`: `cursor` isn't a `next_cursor` this endpoint returned.
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
-              example: { error: period must be a month as YYYY-MM, code: BAD_PERIOD }
+              example: { error: period must be a month as YYYY-MM or an ISO week as YYYY-Www, code: BAD_PERIOD }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '429': { $ref: '#/components/responses/RateLimited' }
@@ -5381,16 +5388,65 @@ components:
             amount: { type: [number, 'null'] }
             reference: { type: [string, 'null'] }
             paid_at: { type: [string, 'null'], format: date-time }
+    RevenueWeek:
+      type: object
+      required: [period, from, to, orders, gmv, share_pct, share_amount, refunds, reward_orders, net_gmv, net_share, payout]
+      description: One ISO week of a weekly-settlement program's share. Like a month, without `discounts`, `carried_in` and `payable`.
+      properties:
+        period: { type: string, description: '`YYYY-Www`.' }
+        from: { type: string, format: date-time, description: 'Monday 00:00 UTC, inclusive.' }
+        to: { type: string, format: date-time, description: 'The next Monday 00:00 UTC, exclusive.' }
+        orders: { type: integer, description: 'Packs paid that week. Reward packs are in `reward_orders` instead.' }
+        gmv: { type: number, description: 'Their list price.' }
+        share_pct: { type: number, description: 'Your share rate, in percent.' }
+        share_amount: { type: number, description: 'What it earned on `gmv`.' }
+        refunds:
+          type: object
+          required: [count, gmv, share_amount]
+          properties:
+            count: { type: integer }
+            gmv: { type: number }
+            share_amount: { type: number }
+        reward_orders:
+          type: object
+          required: [count, gmv, refunds]
+          properties:
+            count: { type: integer }
+            gmv: { type: number }
+            refunds:
+              type: object
+              required: [count, gmv]
+              properties:
+                count: { type: integer }
+                gmv: { type: number }
+        net_gmv: { type: number, description: 'After refunds.' }
+        net_share: { type: number, description: 'The week''s share after refunds.' }
+        payout:
+          type: object
+          required: [status, amount, reference, paid_at]
+          properties:
+            status:
+              type: string
+              enum: [open, due, paid, owed, none]
+              description: '`open`: the week is still running. `paid`: its share is credited to your statement. `due` / `owed`: closed with a positive / negative share not yet credited (the minutes after the week ends). `none`: nothing either way.'
+            amount: { type: [number, 'null'], description: 'On `paid`: the amount credited.' }
+            reference: { type: [string, 'null'], description: 'On `paid`: the `revenue_share` entry, as `statement:<entry id>`.' }
+            paid_at: { type: [string, 'null'], format: date-time, description: 'On `paid`: the entry''s date, the week''s last instant.' }
     RevenueStatement:
       type: object
-      required: [program, currency, months]
+      required: [program, currency, cadence, months]
       properties:
         program: { type: string }
         currency: { type: string, const: USD }
+        cadence: { type: string, enum: [monthly, weekly], description: '`weekly` for a Non-crypto program on weekly settlement.' }
         months:
           type: array
           description: Newest first.
           items: { $ref: '#/components/schemas/RevenueMonth' }
+        weeks:
+          type: array
+          description: 'Weekly settlement only; absent otherwise. Newest first: the last 12 without `period`, the weeks that start in the `period` month, or the one `period` week.'
+          items: { $ref: '#/components/schemas/RevenueWeek' }
     CustomerId:
       type: string
       pattern: '^(?!\.+$)(?!pool:)[A-Za-z0-9_.:-]{1,128}$'
@@ -5575,29 +5631,45 @@ components:
         idempotency_key: { type: string, description: 'On `order`, `reward_order` and `order_refund`: your own order id, the Idempotency-Key you sent (the Order''s `order_id`).' }
         shipment_id: { type: string, description: 'On `shipping` and `shipping_refund`: the customer shipment''s `id`.' }
         reason: { type: [string, 'null'], description: 'On `order_refund` and `shipping_refund`: why.' }
-        period: { type: [string, 'null'], description: 'On `revenue_share`: the month it is for.' }
-        note: { type: [string, 'null'], description: 'On `payment` and `adjustment`.' }
+        period: { type: [string, 'null'], description: 'On `revenue_share`: the month (`YYYY-MM`) or week (`YYYY-Www`) it is for.' }
+        note: { type: [string, 'null'], description: 'On `payment` and `adjustment`. A `payment` is positive when CatchBack paid you, negative when you paid us.' }
     SettlementStatement:
       type: object
-      required: [owed, credit_limit, available, customer_daily_limit, daily_limit, period, entries, next_cursor]
+      required: [owed, credit_limit, available, customer_daily_limit, daily_limit, cadence, period, entries, next_cursor]
       properties:
         owed: { type: number, description: 'What you owe now, in dollars.' }
         credit_limit: { type: number, description: 'The most you may owe. Set by CatchBack.' }
         available: { type: number, description: '`credit_limit` less `owed`, never below 0.' }
         customer_daily_limit: { type: number, description: 'The most one customer may spend on orders a UTC day.' }
         daily_limit: { type: [number, 'null'], description: 'The most your program may spend on orders a UTC day; null for none.' }
+        cadence: { type: string, enum: [monthly, weekly], description: 'How your program settles. Set by CatchBack; `monthly` by default.' }
         period:
           type: object
-          required: [month, from, to, opening_balance, closing_balance, totals]
+          required: [from, to, opening_balance, closing_balance, totals, reconciliation]
           properties:
-            month: { type: string, description: '`YYYY-MM`.' }
-            from: { type: string, format: date-time, description: 'The month''s start (UTC), inclusive.' }
-            to: { type: string, format: date-time, description: 'The next month''s start, exclusive.' }
+            month: { type: string, description: '`YYYY-MM`, on a month (a week has `week` instead).' }
+            week: { type: string, description: '`YYYY-Www`, on an ISO week (a month has `month` instead).' }
+            from: { type: string, format: date-time, description: 'The period''s start (UTC), inclusive.' }
+            to: { type: string, format: date-time, description: 'The next period''s start, exclusive.' }
             opening_balance: { type: number, description: 'What you owed at `from`.' }
-            closing_balance: { type: number, description: 'What you owed at `to`, or now for the current month.' }
+            closing_balance: { type: number, description: 'What you owed at `to`, or now for the current period.' }
+            reconciliation:
+              type: [object, 'null']
+              description: 'Weekly settlement: the period''s close, written minutes after it ends. Null while the period is open, for a period that ended before your program settled weekly, and always on monthly settlement.'
+              required: [closed_at, balance, payout_due]
+              properties:
+                closed_at: { type: string, format: date-time, description: 'When the period ended.' }
+                balance: { type: number, description: 'What you owed at `closed_at` (negative: in your favour), counting the revenue share earned by then even where its entry is credited later.' }
+                payout_due:
+                  type: [object, 'null']
+                  description: 'What CatchBack owes you for this close: set when the balance was more than USD 100,000 in your favour at a week''s close, or in your favour at all at a month''s end.'
+                  required: [amount, due_by]
+                  properties:
+                    amount: { type: number }
+                    due_by: { type: string, format: date, description: 'The last day it is due (UTC): 2 business days, Monday to Friday, after the reconciliation day, the first business day after the close.' }
             totals:
               type: object
-              description: Per kind with entries that month, the sum of `amount` and the number of entries.
+              description: Per kind with entries in the period, the sum of `amount` and the number of entries.
               additionalProperties:
                 type: object
                 required: [amount, entries]
@@ -5606,7 +5678,7 @@ components:
                   entries: { type: integer }
         entries:
           type: array
-          description: The month's entries, newest first.
+          description: The period's entries, newest first.
           items: { $ref: '#/components/schemas/SettlementEntry' }
         next_cursor: { $ref: '#/components/schemas/NextCursor' }
     RewardTierId:

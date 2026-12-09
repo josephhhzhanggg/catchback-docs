@@ -142,7 +142,7 @@ stateDiagram-v2
 | **A pack that can't open** | Refunded in USDC to the customer | Taken back off your statement |
 | **Selling back** | CatchBack → the customer's wallet, in USDC | Credited to your statement |
 | **Shipping** | Customer's wallet → CatchBack, in USDC | Added to your statement |
-| **Your revenue share** | Paid monthly to your USDC address | Credited to your statement when each month closes |
+| **Your revenue share** | Paid monthly to your USDC address | Credited to your statement when each month (or, on weekly settlement, each week) closes |
 
 <Note>
   Your customer never holds a CatchBack balance. On the Crypto Wallet model, money moves between their wallet and us for each order or sell-back. On the Non-crypto model, it moves only between you and us.
@@ -151,7 +151,7 @@ stateDiagram-v2
 ### The statement (Non-crypto model)
 
 - **One running account per program.** Packs and shipping add to what you owe; sell-backs, refunds and your revenue share reduce it. Every entry names the customer by your id.
-- **Netted and settled by bank** on a cadence set in your agreement. Your revenue share for a month is credited when that month closes.
+- **Netted and settled by bank** on a cadence set in your agreement. Your program settles monthly or weekly (ISO weeks, Monday to Monday UTC), as CatchBack sets it, and your revenue share for each month or week is credited when it closes. See [Monthly or weekly settlement](/partner-api/v2/settlement#monthly-or-weekly-settlement).
 - **A credit limit, $10,000 to start.** An order or shipment that would take you past it is refused with `CREDIT_LIMIT` and charges nothing, so a bug or a leaked key can't run up an unbounded bill.
 - **Daily limits:** $500 per customer per UTC day by default, and an optional cap for the whole program.
 - **Not prefunded.** You don't deposit money up front.

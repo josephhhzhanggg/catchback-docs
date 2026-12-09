@@ -1,23 +1,26 @@
 ---
 title: "Get your revenue statement"
 api: "GET /api/partner/v2/revenue"
-description: "Your revenue share, month by month: one month, or the last 12."
+description: "Your revenue share, month by month (and week by week on weekly settlement): one period, or the last 12."
 ---
 
 Scope: `nft:orders`
 
 Your revenue share, month by month: one month with `period`, or the last 12 months (newest first) without it. A sale (and its discount) counts in the month it was paid; a refund in the month it was refunded. Amounts in USD.
+A [Non-crypto model](/partner-api/v2/settlement#monthly-or-weekly-settlement) program on weekly settlement also gets its ISO weeks in `weeks`.
 
 **The standard share is 3% of every pack opening.** Premier partners earn more. `share_pct` is the rate that applies to you.
 
 <ParamField query="period" type="string">
   A month, `YYYY-MM`. Without it, the last 12 months.
+  On weekly settlement it may also be an ISO week, `YYYY-Www` (for example `2026-W49`): `weeks` then holds that week and `months` the month its Monday falls in. A week on a program that settles monthly is `400 BAD_PERIOD`.
 </ParamField>
 
 ## Response
 
 <ResponseField name="program" type="string">Your program.</ResponseField>
 <ResponseField name="currency" type="string">`USD`.</ResponseField>
+<ResponseField name="cadence" type="string">`monthly`, or `weekly` for a Non-crypto program on weekly settlement.</ResponseField>
 <ResponseField name="months" type="object[]">
   <Expandable title="month">
     <ResponseField name="period" type="string">`YYYY-MM`.</ResponseField>
@@ -34,6 +37,26 @@ Your revenue share, month by month: one month with `period`, or the last 12 mont
     <ResponseField name="payable" type="number">`net_share + carried_in`. Positive: what we pay you for the month. Negative: what you owe; nothing is paid, and it becomes the next month's `carried_in`.</ResponseField>
     <ResponseField name="payout" type="object">
       `status`: `open` (the month is still running), `due` (closed, `payable` positive and not paid yet), `paid` (with `amount`, `reference` and `paid_at`), `owed` (closed, and your discounts outweighed your share: you owe `-payable`, carried into the next month) or `none` (nothing either way).
+      On the Non-crypto model a closed month is `paid` once its whole share is credited to your statement, whether by month or, on weekly settlement, by its weeks.
+    </ResponseField>
+  </Expandable>
+</ResponseField>
+<ResponseField name="weeks" type="object[]">
+  Weekly settlement only; absent otherwise. ISO weeks, Monday 00:00 UTC to the next Monday 00:00 UTC, newest first: the last 12 without `period`, the weeks that start in the month with `period=YYYY-MM`, or the one week with `period=YYYY-Www`. A sale counts in the week it was paid; a refund in the week it was refunded.
+  <Expandable title="week">
+    <ResponseField name="period" type="string">`YYYY-Www`.</ResponseField>
+    <ResponseField name="from" type="string">The week's start, Monday 00:00 UTC, inclusive.</ResponseField>
+    <ResponseField name="to" type="string">The next Monday 00:00 UTC, exclusive.</ResponseField>
+    <ResponseField name="orders" type="integer">Packs paid that week, as on a month.</ResponseField>
+    <ResponseField name="gmv" type="number">Their list price.</ResponseField>
+    <ResponseField name="share_pct" type="number">Your share rate.</ResponseField>
+    <ResponseField name="share_amount" type="number">What it earned on `gmv`.</ResponseField>
+    <ResponseField name="refunds" type="object">Refunds that week: `count`, `gmv` and `share_amount`.</ResponseField>
+    <ResponseField name="reward_orders" type="object">Reward packs opened that week, as on a month.</ResponseField>
+    <ResponseField name="net_gmv" type="number">After refunds.</ResponseField>
+    <ResponseField name="net_share" type="number">The week's share after refunds. A week has no `discounts`, `carried_in` or `payable`.</ResponseField>
+    <ResponseField name="payout" type="object">
+      `status`: `open` (the week is still running), `paid` (its share is credited to your statement: `amount`, `reference` naming the `revenue_share` entry as `statement:<entry id>`, and `paid_at`, the entry's date), `due` (closed with a positive share not yet credited, in the minutes after the week ends), `owed` (the same for a negative share) or `none` (nothing either way).
     </ResponseField>
   </Expandable>
 </ResponseField>
@@ -42,7 +65,7 @@ Your revenue share, month by month: one month with `period`, or the last 12 mont
 
 | Status | Code | When |
 |---|---|---|
-| `400` | `BAD_PERIOD` | `period` isn't `YYYY-MM` |
+| `400` | `BAD_PERIOD` | `period` isn't `YYYY-MM` or, on weekly settlement, a `YYYY-Www` ISO week |
 
 <RequestExample>
 ```bash cURL
@@ -56,6 +79,7 @@ curl "https://sandbox.catchbackcards.com/api/partner/v2/revenue?period=2026-11" 
 {
   "program": "your-program",
   "currency": "USD",
+  "cadence": "monthly",
   "months": [
     {
       "period": "2026-11",
@@ -71,6 +95,46 @@ curl "https://sandbox.catchbackcards.com/api/partner/v2/revenue?period=2026-11" 
       "carried_in": 0,
       "payable": 508.75,
       "payout": { "status": "open", "amount": null, "reference": null, "paid_at": null }
+    }
+  ]
+}
+```
+```json 200 (weekly, period=2026-W49)
+{
+  "program": "your-program",
+  "currency": "USD",
+  "cadence": "weekly",
+  "months": [
+    {
+      "period": "2026-11",
+      "orders": 40,
+      "gmv": 1000,
+      "share_pct": 3,
+      "share_amount": 30,
+      "refunds": { "count": 0, "gmv": 0, "share_amount": 0 },
+      "discounts": { "count": 0, "amount": 0 },
+      "reward_orders": { "count": 0, "gmv": 0, "refunds": { "count": 0, "gmv": 0 } },
+      "net_gmv": 1000,
+      "net_share": 30,
+      "carried_in": 0,
+      "payable": 30,
+      "payout": { "status": "paid", "amount": 30, "reference": "statement", "paid_at": null }
+    }
+  ],
+  "weeks": [
+    {
+      "period": "2026-W49",
+      "from": "2026-11-30T00:00:00.000Z",
+      "to": "2026-12-07T00:00:00.000Z",
+      "orders": 4,
+      "gmv": 100,
+      "share_pct": 3,
+      "share_amount": 3,
+      "refunds": { "count": 0, "gmv": 0, "share_amount": 0 },
+      "reward_orders": { "count": 0, "gmv": 0, "refunds": { "count": 0, "gmv": 0 } },
+      "net_gmv": 100,
+      "net_share": 3,
+      "payout": { "status": "paid", "amount": 3, "reference": "statement:9d3e5f7a-2b4c-4d6e-8f0a-1b2c3d4e5f6a", "paid_at": "2026-12-06T23:59:59.999Z" }
     }
   ]
 }
