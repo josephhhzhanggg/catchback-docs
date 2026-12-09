@@ -51,7 +51,7 @@ The pool is live stock. Each item in it is one physical item, so an item that is
 | `400` | `BAD_PACK` | `pack_type` missing |
 | `400` | `BAD_CATEGORY` | Unknown `category` |
 | `400` | `BAD_ODDS` | `odds` isn't `standard`, `hot`, `chill`, `fifty_fifty` or `classic`, or the pack doesn't sell it to your program (`classic` is sold only on the classic-only packs (the CatchBox watch packs), where it is the only choice); in the second case `odds` lists the choices it sells |
-| `404` | `PACK_NOT_OFFERED` | That pack isn't sold through your program |
+| `404` | `PACK_NOT_OFFERED` | That pack isn't sold through your program, including a [specialty pack](/partner-api/v2/orders#specialty-packs) that isn't enabled for your program or is outside its sales window |
 | `409` | `ODDS_UNAVAILABLE` | Those odds aren't published for the pack right now |
 
 <RequestExample>

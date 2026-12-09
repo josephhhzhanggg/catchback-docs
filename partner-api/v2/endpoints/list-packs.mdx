@@ -8,6 +8,8 @@ Scope: `nft:orders`
 
 The packs a wallet order can buy in one category, with your program's `mint_chain`.
 
+Tier packs are listed for every program. A [specialty pack](/partner-api/v2/orders#specialty-packs) is listed only once CatchBack has enabled it for your program, and only inside its sales window; it then carries `available_from` and `available_until`.
+
 Both catalog reads (List packs and Get a pack's odds and pool) can be up to a minute old: we cache them for a minute, so repeat reads are fast however often you call them (the first read after a quiet spell or a deploy can take several seconds). Stock is checked again when you create the order, so a pack that sold out in that minute is refused there: `409 ODDS_UNAVAILABLE` (with `odds` and its `reason`).
 
 <ParamField query="category" type="string" default="pokemon">
@@ -30,6 +32,8 @@ Both catalog reads (List packs and Get a pack's odds and pool) can be up to a mi
     <ResponseField name="image_url" type="string | null">The pack art: an absolute URL, resized for display, or null.</ResponseField>
     <ResponseField name="banner_url" type="string | null">The pack's wide banner, or null.</ResponseField>
     <ResponseField name="description" type="string | null">The pack's own text, or null.</ResponseField>
+    <ResponseField name="available_from" type="string | null">Specialty packs only: when your program's sales window for the pack started (ISO 8601), or null when it has no start. A pack is listed only once its window has started. Tier and custom packs don't have this field.</ResponseField>
+    <ResponseField name="available_until" type="string | null">Specialty packs only: when your program's sales window for the pack ends (ISO 8601), or null when it has no end. From then on orders for it are refused with `404 PACK_NOT_OFFERED`. Tier and custom packs don't have this field.</ResponseField>
     <ResponseField name="chase" type="object | null">
       The hand-picked chase item (bounty) the pack is offering right now, else null: `label`, `odds` (its chance per pack, formatted as a percentage), `ends_at` (null when open-ended) and `item` with its catalog fields and `market_value`.
     </ResponseField>
@@ -74,7 +78,8 @@ curl "https://sandbox.catchbackcards.com/api/partner/v2/catalog/packs?category=p
         "item": { "id": "0e94dc61-...", "category": "pokemon", "name": "Charizard ex", "grading_company": "PSA", "grading_rank": 10, "render_image": "https://...", "market_value": 410 }
       }
     },
-    { "pack_type": "gold", "name": "Gold Pack", "price": 100, "available": false, "reason": "Restocking", "odds": ["standard", "hot", "chill"], "default_odds": "standard", "image_url": "https://...", "banner_url": null, "description": null, "chase": null }
+    { "pack_type": "gold", "name": "Gold Pack", "price": 100, "available": false, "reason": "Restocking", "odds": ["standard", "hot", "chill"], "default_odds": "standard", "image_url": "https://...", "banner_url": null, "description": null, "chase": null },
+    { "pack_type": "singles_5", "name": "Hobby Pack", "price": 5, "available": true, "odds": ["standard", "hot", "chill"], "default_odds": "standard", "image_url": "https://...", "banner_url": null, "description": null, "chase": null, "available_from": "2026-12-14T00:00:00.000Z", "available_until": null }
   ]
 }
 ```

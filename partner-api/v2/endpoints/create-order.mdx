@@ -129,7 +129,7 @@ If the chosen odds stop selling before the payment settles, the pack isn't opene
 | `403` | `WALLET_REFUSED` | A wallet in the request failed sanctions screening |
 | `403` | `WALLET_BLOCKED` | This wallet may not buy from CatchBack |
 | `403` | `CUSTOMER_BLOCKED` | Non-crypto model: we can't sell to this customer. Don't retry |
-| `404` | `PACK_NOT_OFFERED` | That pack isn't sold through your program |
+| `404` | `PACK_NOT_OFFERED` | That pack isn't sold through your program, including a [specialty pack](/partner-api/v2/orders#specialty-packs) that isn't enabled for your program or is outside its sales window. Nothing is created. A retry of an order already created still returns that order |
 | `404` | `DISCOUNT_CODE_NOT_FOUND` | No such discount code in your program |
 | `409` | `DISCOUNT_CODE_NOT_ACTIVE` | The code hasn't started or has ended; the body has `starts_at` and `ends_at` |
 | `409` | `DISCOUNT_CODE_EXHAUSTED` | The code has no uses or budget left |

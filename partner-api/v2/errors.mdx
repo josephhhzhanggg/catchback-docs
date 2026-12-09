@@ -60,7 +60,7 @@ The errors every endpoint can return before it does anything else (`401`, `403`,
 | `CUSTOM_CARDS_UNAVAILABLE` | `409` | orders, custom pack price | Some of a custom pack's cards can't go in one now (pulled, sold, or unknown); `unavailable` lists them. Nothing is created |
 | `ODDS_UNAVAILABLE` | `409` | orders, pool | Those odds aren't selling right now; try another choice or later. On orders, `reason` says why: `Out of stock`, `Odds maintenance in progress` or `Not available right now`. Nothing is created |
 | `BAD_REFUND_ADDRESS` | `400` | orders | No usable EVM `refund_address` (required when you mint on Solana), or one of the addresses refused for `recipient` |
-| `PACK_NOT_OFFERED` | `404` | orders, pool | That pack isn't sold through your program |
+| `PACK_NOT_OFFERED` | `404` | orders, order estimate, pool | That pack isn't sold through your program: an unknown pack, a pack on a pack-wide sale, or a specialty pack that isn't enabled for your program or is outside its sales window ([Specialty packs](/partner-api/v2/orders#specialty-packs)) |
 | `WALLET_REFUSED` | `403` | orders, quote, shipments | A wallet in the request failed sanctions screening |
 | `WALLET_BLOCKED` | `403` | orders | This wallet may not buy from CatchBack |
 | `TOO_MANY_UNPAID_ORDERS` | `429` | orders | This wallet has too many unpaid packs in your program ([Limits](/partner-api/v2/limits-and-compliance#unpaid-packs)); the body has `unpaid_packs`, `limit` and `retry_after_seconds`. Have it pay one, or wait. Nothing is created |

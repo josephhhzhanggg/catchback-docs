@@ -64,6 +64,18 @@ A multi-pack order (`quantity` 2-10) is one payment (or, on the non-crypto model
 - In [`GET /orders`](/partner-api/v2/endpoints/list-orders) and in webhooks the units appear one by one, each with the order's `order_id`, its `batch_id` and its `unit` number.
 - **Non-crypto model: one read for all the cards.** Create an order already answers with every unit's `pull`, including the card's `image_url` and `sellback`, and `nft_order.updated` carries each unit's `pull` too. To refresh them later, read the customer's vault once with [`GET /customers/{customer}/vault`](/partner-api/v2/endpoints/get-customer-vault) instead of calling Get a customer's card for each card: every vault card has your `order_id` (the multi-pack order's, for each of its units), its `card.image_url` and its `sellback` (`amount`, `fresh_until`, `locked_until` ...). A card sold back or shipped since is no longer listed.
 
+## Specialty packs
+
+Tier packs (`bronze`, `silver`, `gold` ...) and [custom packs](/partner-api/v2/custom-packs) are sold to every program.
+A specialty pack (a seasonal or themed pack, such as `singles_5`) is sold to your program only once CatchBack has enabled it for you, as agreed with you in writing, and it can have a sales window with a start and an end.
+To add a specialty pack or change its window, contact your CatchBack account manager.
+
+- [List packs](/partner-api/v2/endpoints/list-packs) shows a specialty pack only while it is enabled for you and its window has started and not ended, with `available_from` and `available_until` (null when open on that side).
+- An order, an [order estimate](/partner-api/v2/endpoints/estimate-order) or a [pool read](/partner-api/v2/endpoints/get-pack-pool) for a specialty pack that isn't enabled for you, or is outside its window, is refused with `404 PACK_NOT_OFFERED`, the same answer as a pack that doesn't exist. Nothing is created or charged.
+- The window is checked when the order is created. An order created inside it still opens after the window ends, including a Crypto Wallet order paid after the end, and a retry of it with the same `Idempotency-Key` still returns it.
+- The catalog can be up to a minute old, so a pack can be refused in the minute after its window ends even though you still see it listed.
+- A specialty pack is priced, opened and sold back exactly like a tier pack. Specialty packs never sell `classic` odds.
+
 ## Prices
 
 The price on an order is fixed when it is created. What can change a pack's price before that, and how `max_price` protects you, is in [Pack prices](/partner-api/v2/prices#pack-prices).

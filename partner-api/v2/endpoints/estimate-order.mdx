@@ -58,7 +58,7 @@ The same refusals the order would get, among them:
 | `400` | `BAD_DISCOUNT_CODE` | `discount_code` isn't 4-32 characters of `A-Z 0-9 -` |
 | `400` | `DISCOUNT_CODE_NOT_ELIGIBLE` | The code can't apply; `reason` is `quantity`, `pack`, `category` or `over_max_discount` (with `max_discount_pct`) |
 | `404` | `DISCOUNT_CODE_NOT_FOUND` | No such code in your program |
-| `404` | `PACK_NOT_OFFERED` | That pack isn't sold through your program |
+| `404` | `PACK_NOT_OFFERED` | That pack isn't sold through your program, including a [specialty pack](/partner-api/v2/orders#specialty-packs) that isn't enabled for your program or is outside its sales window |
 | `409` | `DISCOUNT_CODE_NOT_ACTIVE` | The code hasn't started or has ended; the body has `starts_at` and `ends_at` |
 | `409` | `DISCOUNT_CODE_EXHAUSTED` | The code has no uses or budget left |
 | `409` | `ODDS_UNAVAILABLE` | Those odds aren't selling right now |
