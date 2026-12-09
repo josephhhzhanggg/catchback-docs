@@ -24,20 +24,17 @@ Customers choose the odds they buy at, exactly as in our app. The odds shown are
 
 `win70` (label `70% Win`, tagline `70% chance to hit pack value or more`) is opened on the same band ladder as Standard, Hot and Chill.
 A win is a pull worth at least the pack's price, and exactly 70% of pulls are wins, on every pack that sells it.
-These are its band chances, with each band's values as a multiple of the pack's price:
+The two bands under the price are fixed, and the four at the price or above always add up to 70%:
 
 | Band (x price) | Chance |
 |---|---|
 | 0.3-0.5x | 17.4% |
 | 0.5-1.0x | 12.6% |
-| 1.0-1.2x | 45.5% |
-| 1.2-1.5x | 9.8% |
-| 1.5-2.5x | 8.4% |
-| 2.5-12x | 6.3% |
+| 1.0-12x (the four bands at the price or above) | 70% in total |
 
-- The two bands under the price add up to 30%, and the four at the price or above add up to 70%.
+- How the 70% splits across the four winning bands is set per pack and kept current, so it can differ between packs and over time; most of it sits in 1.0-1.2x.
+- The pool's `bands[].odds` are always the exact chances the pack is opened with, so show those rather than this table.
 - Most wins land just above the price, and the losses are small: it trades the big chase for steady hits.
-- On a program with its own agreed pricing terms, the chances of the four bands at the price or above are set for those terms, and they still add up to 70%. The pool's `bands[].odds` are always the chances the pack is opened with, so show those.
 - When its stock runs out on a pack, the pool reads it `available: false` with a `reason`, and an order naming it is `409 ODDS_UNAVAILABLE`. It is never opened at other odds.
 - It sells back on the same terms as every other choice, at the pool's `fresh_buyback_rate`.
 
