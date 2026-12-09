@@ -1,0 +1,224 @@
+---
+title: "How the Partner API works"
+sidebarTitle: "Architecture"
+description: "Under the hood of Partner API v2 — the routes, the database calls, the pack roll engine, the statement, and the performance work behind it."
+---
+
+Every pack opened through the Partner API pulls a **real item we hold in a vault**. This page is the map of how a partner's "buy a pack" request travels through CatchBack — useful background for anyone integrating or operating against the API.
+
+## One API, two business models
+
+The only question a program answers at onboarding — its `payment_mode` — is where the item goes and who pays.
+
+<CardGroup cols={2}>
+  <Card title="Crypto Wallet model" icon="wallet">
+    `payment_mode: wallet` — the customer pays in USDC from their own crypto wallet; we mint the item as an NFT to their wallet (Base, Solana, or a custom EVM chain). Sell-back and shipping take one signed message; we pay the gas.
+  </Card>
+  <Card title="Non-crypto model" icon="building-columns">
+    `payment_mode: partner` — the customer has no wallet. The partner pays for every order on a monthly statement, and the item goes into a CatchBack vault kept for that customer. Sell-back and shipping are server-to-server API calls credited to the statement.
+  </Card>
+</CardGroup>
+
+<Note>
+  Both models run through the **same pack roll engine** and the same inventory pool — only the money path and the custody differ. A partner order ends up calling the exact same `purchasePackDirectly()` that a checkout on catchbackcards.com calls; the partner route's job is auth, money and plumbing.
+</Note>
+
+## The map
+
+```mermaid
+flowchart TD
+    subgraph partner["Partner side"]
+        A["Partner app<br/>charges its customer, calls us with an API key"]
+        W["Webhook endpoint<br/>receives order / card / shipment events"]
+    end
+    subgraph edge["Vercel edge — Next.js routes · /api/partner/v2/*"]
+        G["Every route: partner_v2_gate<br/>key → program → rate limit → scope → idempotency"]
+        H["Route handler<br/>orchestrates, serializes the response view"]
+    end
+    subgraph db["Supabase — Postgres + PostgREST"]
+        R["RPC functions<br/>transactions that must land together"]
+        T["Tables<br/>orders, settlement entries, card catalogs, pack config, chases"]
+        C["Cron jobs<br/>customer-pool top-up, ledger sweeps, expiry, outbox"]
+    end
+    subgraph engine["Shared pack engine"]
+        P["purchasePackDirectly()<br/>the same roll every storefront purchase runs"]
+        PP["packPool.ts<br/>the pullable inventory read"]
+        CT["Card tables<br/>pokemon_cards, goods_items, singles_cards…"]
+    end
+    partner --> edge --> db --> engine
+    db -.->|outbox events| W
+```
+
+## Anatomy of one API call
+
+Every `/partner/v2/*` request goes through the same front door before it does any work:
+
+<Steps>
+  <Step title="partner_v2_gate">
+    One RPC: API key → program row, key status, rate-limit bucket, scope check.
+  </Step>
+  <Step title="Idempotency">
+    `Idempotency-Key` replays return the stored response — a retried POST never double-charges.
+  </Step>
+  <Step title="Handler work">
+    The route's real job — usually a couple of RPCs plus reads.
+  </Step>
+  <Step title="Response view">
+    `orderView` / `pullView` shape the row for the partner. The `Server-Timing` header lists every database call the request made.
+  </Step>
+</Steps>
+
+<Warning>
+  **Why "fewer calls" matters:** every PostgREST call — even a single-row read — pays ~50–100&nbsp;ms of edge latency at idle, and queues behind everything else under load. A request that makes dozens of sequential calls can never be fast. Our performance work is about making each step above *one* call.
+</Warning>
+
+## The life of an order
+
+`POST /partner/v2/orders` — the most expensive endpoint in the system:
+
+```mermaid
+sequenceDiagram
+    participant P as Partner app
+    participant R as orders route
+    participant D as Postgres RPCs
+    participant E as Pack engine
+    P->>R: POST /orders { customer, pack_type }
+    R->>D: partner_v2_gate — key, program, rate limit
+    R->>D: partner_claim_pooled_customer — grab a pre-made account
+    R->>D: partner_settled_accept_order — the money commit
+    R->>D: partner_open_prefetch — order+program+profile+odds+chases, one bundle
+    R->>E: roll() → purchasePackDirectly
+    E->>D: pack_pool_rows → claim_and_record_pack_pull
+    R-->>P: 201 { order: in_vault, pull: card } — or "accepted" if opening >5s
+    E->>D: waitUntil tail + sweep cron finish background opens
+    D-->>P: webhook order.updated → in_vault
+```
+
+| Stage | What it does | Calls |
+|---|---|---|
+| `partner_v2_gate` | Key → program → rate-limit token. Refuses banned keys and over-quota programs before any real work. | 1 RPC |
+| `partner_claim_pooled_customer` | Each partner customer is a real CatchBack account — but creating one mid-request costs tens of seconds, so a cron keeps ~700 pooled, pre-restricted accounts warm; the accept claims one and stamps your ref on it. | 1 RPC |
+| `partner_settled_accept_order` | **The commit point.** Checks the credit limit and daily caps, writes the `order` settlement entry, bumps `owed` and both spend counters, marks the order `paid` — all in one transaction. Locks the program's hot money rows *last*, so racing orders queue for microseconds, not seconds. | 1 RPC |
+| `partner_open_prefetch` | One bundle with everything the roll will need: order, program, buyer, profile flags, partner-test flag, restrictions, pricing terms, pack config rows, fitted odds, chase entries + armed card rows. Replaces what used to be ~10 small reads. | 1 RPC |
+| The roll | `purchasePackDirectly()` — resolved config, seeded odds, pool read, dice, claim. See below. | ~3–5 calls |
+| Response | If the roll finishes inside the ~5s open window: `201 in_vault` with the card. Otherwise `accepted` — a `waitUntil` tail plus a sweep cron finish it and fire the webhook. | — |
+
+## Inside the roll — how an item is actually picked
+
+Provably fair: the odds are computed from the live pool, the dice are seeded, and the whole draw is replayable via [`/orders/{id}/verification`](/partner-api/v2/verify-a-pull).
+
+<Steps>
+  <Step title="Config — resolvePackConfig">
+    Static tiers are in-memory; specialty, creator and mystery pack rows arrive in the prefetch bundle.
+  </Step>
+  <Step title="Odds — fitted odds">
+    Recent `pack_mode_odds` rows become value-band probabilities for this pack and pricing terms.
+  </Step>
+  <Step title="Pool — pack_pool_rows">
+    The catalog's pullable superset in one JSONB call.
+  </Step>
+  <Step title="Dice — seeded draw">
+    Seed + bucket math pick a band, then a card — replayable, provably fair.
+  </Step>
+  <Step title="Claim — claim_and_record_pack_pull">
+    One RPC: compare-and-swap the card's owner, write the purchases row and its proof, all-or-nothing.
+  </Step>
+</Steps>
+
+### The pool read — two calls, on purpose
+
+The roll reads the pool **twice**, and each read exists for a different reason:
+
+| Read | What it fetches | Why |
+|---|---|---|
+| **Pool values** | `id` + `market_value` for *every* pullable card (~17k skinny rows, one RPC) | The odds math needs the whole pool's value distribution to build the bands and their probabilities |
+| **Band candidates** | The *full* card rows for only the cards inside the band the dice landed on | Values are too skinny to mint a pull — no name, image or proof fields. Kept live (never cached) so the claim races against current rows |
+
+After the dice picks a band, the candidates in that band are shuffled with the seeded draw, the within-band "lean" picks one, and `claim_and_record_pack_pull` claims it — failing cleanly (and retrying the next candidate) if another order grabbed it first.
+
+```sql
+-- Before: fetchAllPaged() over a ~17,000-row pool, 1,000 rows per page:
+SELECT id, market_value, … FROM pokemon_cards
+WHERE available_for_packs AND sale_status IN (…) AND market_value > 0
+ORDER BY id LIMIT 1000 OFFSET 0    -- × ~19 round-trips per open
+
+-- After: one rpc, same filters, a jsonb array back:
+pack_pool_rows('pokemon_cards', allow_consigned, band_min, band_max, card_id, columns)
+```
+
+Grading, tag and goods filtering never moved — it always ran in JS on the rows returned.
+
+## The statement — how money moves on the Non-crypto model
+
+No balance, no wallet, no payment step. A program has **one running ledger** — `partner_settlement_entries` — and a single cached counter, `owed`.
+
+<CardGroup cols={3}>
+  <Card title="Entries write owed" icon="arrow-trend-up">
+    `order` and `shipping` push `owed` up; `sellback`, `revenue_share` and `payment` pull it down. Every entry updates the counter in the same transaction — caps read the counter, never a SUM over history.
+  </Card>
+  <Card title="Three ceilings" icon="gauge-high">
+    `credit_limit` per program → `customer_daily_limit` per customer → optional program daily cap. A breach is a `CREDIT_LIMIT` refusal before the roll ever runs.
+  </Card>
+  <Card title="Value only leaves to you" icon="shield-check">
+    A sell-back can only *credit the statement*. No code path pays an address from a request — a compromised key can cost inventory, never cash out to an attacker.
+  </Card>
+</CardGroup>
+
+## Sell-back & shipping — value leaving the vault
+
+<CardGroup cols={2}>
+  <Card title="Sell back" icon="rotate-left">
+    `POST /customers/{c}/cards/{id}/sellback` — pays `market_value × buyback_rate` at *acquisition* value for the fresh window, not whatever the market did since. Exactly-once: a completed sale makes the second call a no-op (`already_sold`); `PRICE_CHANGED` is the only refusal that matters. Credits the statement; the item returns to the pullable pool.
+  </Card>
+  <Card title="Ship it" icon="truck">
+    `POST /customers/{c}/shipments` — estimate → create + pay (shipping lands on the statement) → we mail the physical item. Shipment-locked items leave the vault view and can't be sold or re-shipped while in flight. Tracking arrives by webhook or `GET /shipments/{id}`.
+  </Card>
+</CardGroup>
+
+## Webhooks & the outbox — how you find out
+
+Events (`order.updated`, sell-back, shipment tracking) go to your registered URL, HMAC-signed, retried. They're written to an **outbox table inside the same transaction** as the state change, then delivered by a worker — an event can't be lost between "order updated" and "webhook sent".
+
+<Warning>
+  **Webhooks are the contract; polling is the fallback.** The intended flow is `accepted` → the card arrives pushed to your URL. Polling `GET /orders/{id}` exists only for integrations that haven't registered a webhook. See [Webhooks](/partner-api/v2/webhooks).
+</Warning>
+
+## Performance — measured under load
+
+We drive a simulated partner on the sandbox at 300 orders/minute. After a round of read-reduction work (the bundling and pooling described above), the measured baseline:
+
+| 300 orders/min for 3 minutes | Result |
+|---|---|
+| POST latency p50 / p99 / max | **6.9s / 36.3s / 40.5s** |
+| Time to card p50 / max | **8.4s / 62s** |
+| Median DB calls per open | **5** (down from ~77) |
+| Answered in-request (`in_vault`) | 467 / 900 (52%) |
+| Fell back to `accepted` + webhook | 433 — all landed within 62s |
+| Failures / lost inventory | **0** — 900/900 full pulls |
+
+<Note>
+  Before this work, the same test queued ~1 minute per order: ~450 concurrent opens × ~80 sequential database calls saturated the database, so even trivial reads waited seconds. The accept transaction was never the problem — it was starved by the read flood, not serialized by it.
+</Note>
+
+## Cheat-sheet — the pieces by name
+
+| Table | What it is |
+|---|---|
+| `partner_programs` | Your program's config: `payment_mode`, `credit_limit`, `owed`, rate multiplier |
+| `partner_nft_orders` | One row per pack order, status `accepted` → `paid` → `in_vault` |
+| `partner_settlement_entries` | The statement ledger — every dollar in or out |
+| `user_origins` | Maps your customer refs to CatchBack accounts (pooled rows are the customer pool) |
+| `pokemon_cards` etc. | The inventory — one row per physical item |
+| `*_pack_purchases` | One per catalog — the pull receipt + proof |
+| `pack_mode_odds` | Fitted band probabilities per pack + terms |
+| `chase_cards` | Armed chase entries (winner not yet claimed) |
+
+| RPC on the hot path | What it does |
+|---|---|
+| `partner_v2_gate` | Key → program, rate-limit token |
+| `partner_settled_accept_order` | Caps + statement entry + order `paid` — the commit |
+| `partner_claim_pooled_customer` | Claims a pre-made account, stamps your ref |
+| `partner_open_prefetch` | The whole open bundle in one call |
+| `pack_pool_rows` | The pullable pool as one JSONB array |
+| `claim_and_record_pack_pull` | CAS the card + write the pull + proof |
+| `partner_sellback` | Sell-back → statement credit + pool return |

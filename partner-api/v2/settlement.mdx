@@ -34,7 +34,7 @@ curl -X POST "$CATCHBACK_BASE_URL/api/partner/v2/orders" \
 
 Use a pack that is selling: one with `available: true` from [List packs](/partner-api/v2/endpoints/list-packs), and odds that are `available` on its [pool](/partner-api/v2/endpoints/get-pack-pool).
 
-There is no payment step: the order is charged to your statement when it is accepted, and each pack opens at once. The response waits for them (usually 1-2 seconds) and is the [order](/partner-api/v2/orders) with `custody: "vault"`, `customer`, and each unit `in_vault` instead of `minted` (or `refunded`, the price back off your statement). Each pull carries the card's `image_url` and its `sellback`, as the vault lists them, so you can show the result without polling or reading the card. If the packs take longer than 5 seconds, or you send `wait: false`, the response is the order at `accepted`; then `nft_order.updated` marks each unit `in_vault`, and `GET /orders/{id}` shows the same. A retry with the same `Idempotency-Key` returns the same order and is never charged twice. Order keys are per program: one key is one order, whichever customer it names (the same key with a different `customer` is `422 IDEMPOTENCY_KEY_REUSED`).
+There is no payment step: the order is charged to your statement when it is accepted, and each pack opens at once. The response waits for them (usually 1-2 seconds) and is the [order](/partner-api/v2/orders) with `custody: "vault"`, `customer`, and each unit `in_vault` instead of `minted` (or `refunded`, the price back off your statement). Each pull carries the card's `image_url` and its `sellback`, as the vault lists them, so you can show the result without polling or reading the card. If the packs take longer than 5 seconds, or you send `wait: false`, the response is the order at `accepted`; then `order.updated` marks each unit `in_vault`, and `GET /orders/{id}` shows the same. A retry with the same `Idempotency-Key` returns the same order and is never charged twice. Order keys are per program: one key is one order, whichever customer it names (the same key with a different `customer` is `422 IDEMPOTENCY_KEY_REUSED`).
 
 An order is refused, and nothing is charged, when:
 
@@ -142,7 +142,7 @@ Sells the card at its current offer and credits the payout to your statement; no
 
 1. [`POST /customers/{customer}/shipments/estimate`](#ship-estimate-then-create) with 1-10 `card_ids` (from the vault, one box) and an `address` returns `rates`, each with a `carrier`, `service`, `token`, `amount` (the postage), `processing_fee` ($5.99 for each card) and `total`, the shipment's price. Add `cover_amount` to price shipping insurance: each rate then also has an `insurance_premium`, included in `total` (`total` is `null` where a service has no cover). See [What shipping costs](/partner-api/v2/shipping#what-shipping-costs).
 2. `POST /customers/{customer}/shipments` with the same `card_ids` and `address`, the chosen `rate: { carrier, token }`, and `max_cost` (that rate's `total`), plus an `Idempotency-Key` (shipment keys are per program: the same key for another customer is `422 IDEMPOTENCY_KEY_REUSED`). The shipment's `total` (postage, card processing fee and any cover) goes on your statement as one `shipping` entry; past your credit limit it is refused with `402 CREDIT_LIMIT` (with `owed`, `credit_limit` and `shipment_total`). There is no daily limit on shipments. The response is the shipment, with its `id`.
-3. Follow it with [`nft_shipment.updated`](/partner-api/v2/webhooks#events) or `GET /customers/{customer}/shipments` (the customer's latest 100, newest first). `status` moves `processing` → `shipped` (with `carrier` and `tracking_number`) → `delivered`. The first webhook, at `processing`, comes when the shipment is created.
+3. Follow it with [`shipment.updated`](/partner-api/v2/webhooks#events) or `GET /customers/{customer}/shipments` (the customer's latest 100, newest first). `status` moves `processing` → `shipped` (with `carrier` and `tracking_number`) → `delivered`. The first webhook, at `processing`, comes when the shipment is created.
 
 A rate that rose above `max_cost` since the estimate is refused with `PRICE_CHANGED`. A card refusal has one of two codes:
 
@@ -184,9 +184,9 @@ Your revenue share is netted on the statement, and you settle the balance as agr
 
 The events are the same as the Crypto Wallet model's, with `customer` instead of a wallet:
 
-- `nft_order.updated` as an order's packs open into the vault (`in_vault`), or are `refunded`.
+- `order.updated` as an order's packs open into the vault (`in_vault`), or are `refunded`.
 - `sellback.updated` when a sell-back is credited (`status: "credited"`, `amount`, `card_id`, `statement_entry_id`).
-- `nft_shipment.updated` when a shipment is created (`processing`) and as it moves.
+- `shipment.updated` when a shipment is created (`processing`) and as it moves.
 - `reward.granted` when a customer earns a reward pack (with [customer rewards](/partner-api/v2/rewards) on).
 
 An order's `in_vault` event and a credited sell-back's event are sent seconds after the open or the sell-back, so you can rely on the webhook instead of polling; the others are picked up within a few minutes ([how soon each event arrives](/partner-api/v2/webhooks#delivery-and-retries)). In the sandbox, `POST /sandbox/tick` sends anything waiting at once.

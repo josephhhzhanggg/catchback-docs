@@ -55,7 +55,7 @@ Tier ids, in the API: `bronze`, `silver`, `gold`, `emerald`, `diamond`, `sapphir
 }
 ```
 
-`tier` is null below Bronze; `next_tier` is null at Obsidian. A customer you haven't sold to gets zeros. The order response carries no progress: read this once the order is `in_vault`, either in the `POST /orders` response or, when that answered `accepted`, after the order's `nft_order.updated` reaches `in_vault`.
+`tier` is null below Bronze; `next_tier` is null at Obsidian. A customer you haven't sold to gets zeros. The order response carries no progress: read this once the order is `in_vault`, either in the `POST /orders` response or, when that answered `accepted`, after the order's `order.updated` reaches `in_vault`.
 
 ## Reward packs
 
@@ -65,7 +65,7 @@ Tier ids, in the API: `bronze`, `silver`, `gold`, `emerald`, `diamond`, `sapphir
 | [`POST /customers/{customer}/reward-packs/{pack_id}/open`](/partner-api/v2/endpoints/open-customer-reward-pack) | Opens one. It becomes an order for that pack at Standard odds, and the card lands in the customer's vault like any pull: it shows in `GET /customers/{customer}/vault` and sells back or ships as usual. |
 | [`POST /customers/{customer}/tier`](/partner-api/v2/endpoints/set-customer-tier) `{ "tier": "gold" }` | Starts a customer at a tier, for your own VIPs. |
 
-**Opening a pack.** The response is `{ order, card }`. `card` is the vault card, or null while the order is still opening: poll [`GET /orders/{id}`](/partner-api/v2/endpoints/get-order). The order is like any other in `GET /orders` and `nft_order.updated`, with `reward_pack_id` set and an `order_id` of `reward_…`. No `Idempotency-Key` is sent: retrying the same pack returns the same order (`200`, `idempotent_replay: true`).
+**Opening a pack.** The response is `{ order, card }`. `card` is the vault card, or null while the order is still opening: poll [`GET /orders/{id}`](/partner-api/v2/endpoints/get-order). The order is like any other in `GET /orders` and `order.updated`, with `reward_pack_id` set and an `order_id` of `reward_…`. No `Idempotency-Key` is sent: retrying the same pack returns the same order (`200`, `idempotent_replay: true`).
 
 - It counts against your credit limit (`402 CREDIT_LIMIT`), but not against the daily limits.
 - `503 REWARD_PACK_UNAVAILABLE` means the pack can't open right now (restocking). Nothing is charged and the pack stays unopened: retry later.
@@ -87,7 +87,7 @@ See [Webhooks](/partner-api/v2/webhooks#events).
 
 ## Building it
 
-1. **Progress bar.** Show `xp`, `tier` and `next_tier.xp_needed` from `GET /customers/{customer}/rewards`. Refresh it on `nft_order.updated` at `in_vault` and on `reward.granted`.
+1. **Progress bar.** Show `xp`, `tier` and `next_tier.xp_needed` from `GET /customers/{customer}/rewards`. Refresh it on `order.updated` at `in_vault` and on `reward.granted`.
 2. **Rewards tab.** List `GET /customers/{customer}/reward-packs`; badge it with `unopened_reward_packs`. On `reward.granted`, tell the customer they earned a pack.
 3. **Open button.** `POST /customers/{customer}/reward-packs/{pack_id}/open`. Show the reveal from `card`, or poll `GET /orders/{id}` while it is null. The card is then in `GET /customers/{customer}/vault` like any pull. On `503 REWARD_PACK_UNAVAILABLE`, keep the pack and offer a retry.
 4. **Your VIPs (optional).** Before or after their first order, `POST /customers/{customer}/tier` starts them at a tier.

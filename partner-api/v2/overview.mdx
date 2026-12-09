@@ -166,13 +166,13 @@ At purchase, each pack algorithmically selects one real item from our vault, wit
 
 ```text
  1. POST /orders { customer }  ──▶ charged to your statement; each pack opens ─▶ in_vault
-    webhook nft_order.updated, or GET /orders/{id}
+    webhook order.updated, or GET /orders/{id}
  2. GET /customers/{customer}/vault  ──▶ their cards, each with today's sell-back offer
 
  3a. SELL BACK                                    3b. SHIP (1-10 cards in one box)
      POST /customers/{c}/cards/{id}/sellback          POST /customers/{c}/shipments/estimate
      payout credited to your statement               POST /customers/{c}/shipments → postage on your statement
-     webhook sellback.updated                        webhook nft_shipment.updated, or
+     webhook sellback.updated                        webhook shipment.updated, or
                                                      GET  /customers/{c}/shipments → tracking
 
  GET /settlement ──▶ what you owe against your credit limit, and every entry by customer id

@@ -380,7 +380,7 @@ paths:
 
         **Discount codes:** send one of your own codes as `discount_code`, on one catalog pack (`quantity` 1, never `custom`), with `max_price` set to the `customer_price` from Estimate an order. On the Crypto Wallet model the customer pays the discounted price (`price`, `payment.amount`) and the discount comes off your revenue share; on the Non-crypto model your statement is still charged the full price. A code that can't apply is refused, never ignored. [Discount codes](/partner-api/v2/discount-codes).
 
-        **non-crypto programs:** send `customer` (your id for the customer) and no wallet fields (`recipient`, `refund_address`, `partner_user_ref`, `holder`, `payout_chain`, `payout_address`): sending any of them is `400 WALLET_FIELDS_NOT_ACCEPTED`. There is no payment step: the order is charged to your statement when it is accepted, each pack opens at once, and the response waits for them (usually 1-2 seconds): each unit comes back `in_vault` with its `pull`, including the card's `image_url` and `sellback`, with no `payment`, so you need no polling and no card read. A pack that can't open is `refunded`, with the price taken back off your statement. If the packs take longer than 5 seconds, or you send `wait: false`, the response is the order at `accepted` instead, and `nft_order.updated` marks each unit `in_vault` when it opens. The order has `custody: vault` and `customer`, and `recipient` and `mint_chain` are null. The first order for a new `customer` creates that customer. [Non-crypto model](/partner-api/v2/settlement).
+        **non-crypto programs:** send `customer` (your id for the customer) and no wallet fields (`recipient`, `refund_address`, `partner_user_ref`, `holder`, `payout_chain`, `payout_address`): sending any of them is `400 WALLET_FIELDS_NOT_ACCEPTED`. There is no payment step: the order is charged to your statement when it is accepted, each pack opens at once, and the response waits for them (usually 1-2 seconds): each unit comes back `in_vault` with its `pull`, including the card's `image_url` and `sellback`, with no `payment`, so you need no polling and no card read. A pack that can't open is `refunded`, with the price taken back off your statement. If the packs take longer than 5 seconds, or you send `wait: false`, the response is the order at `accepted` instead, and `order.updated` marks each unit `in_vault` when it opens. The order has `custody: vault` and `customer`, and `recipient` and `mint_chain` are null. The first order for a new `customer` creates that customer. [Non-crypto model](/partner-api/v2/settlement).
       parameters:
         - $ref: '#/components/parameters/OrderIdempotencyKey'
       requestBody:
@@ -2149,7 +2149,7 @@ paths:
 
         Ships 1-10 of a customer's vault cards in one box at a rate from Estimate a customer shipment. We re-quote the rate; the shipment's total (the postage, any cover's premium and the $5.99-per-card processing fee) goes on your statement, and nothing is paid or signed. Past your credit limit it is refused with `402 CREDIT_LIMIT`. A shipment that doesn't go through is taken off your statement.
 
-        The response is the shipment (`processing`), with its `id`, as the whole body: unlike Create an order (`{ order }`) or Sell back a customer's card (`{ sellback }`), it is not wrapped. It then moves to `shipped` (with `carrier` and `tracking_number`) and `delivered`: follow it with List a customer's shipments or the `nft_shipment.updated` webhook. A replay with the same `Idempotency-Key` answers `200` with the shipment as it stands now and `idempotent_replay: true`, and never charges twice. There is no daily limit on shipments. [Non-crypto model](/partner-api/v2/settlement).
+        The response is the shipment (`processing`), with its `id`, as the whole body: unlike Create an order (`{ order }`) or Sell back a customer's card (`{ sellback }`), it is not wrapped. It then moves to `shipped` (with `carrier` and `tracking_number`) and `delivered`: follow it with List a customer's shipments or the `shipment.updated` webhook. A replay with the same `Idempotency-Key` answers `200` with the shipment as it stands now and `idempotent_replay: true`, and never charges twice. There is no daily limit on shipments. [Non-crypto model](/partner-api/v2/settlement).
       parameters:
         - $ref: '#/components/parameters/Customer'
         - $ref: '#/components/parameters/CustomerShipmentIdempotencyKey'
@@ -2326,7 +2326,7 @@ paths:
       description: |-
         **non-crypto programs with rewards on only.** [Customer rewards](/partner-api/v2/rewards).
 
-        The customer's progress on the VIP ladder: lifetime `xp` (1 per $1 of the packs they opened, at their price on your statement; never resets, and reward packs earn none), the highest `tier` reached (never lost), the `next_tier` and `next_milestone`, and how many reward packs wait to open. A customer you have never sold to gets zeros, not a `404`. The order response carries no progress, so read this once the order is `in_vault`: in the Create an order response, or at the order's `nft_order.updated` when that answered `accepted`.
+        The customer's progress on the VIP ladder: lifetime `xp` (1 per $1 of the packs they opened, at their price on your statement; never resets, and reward packs earn none), the highest `tier` reached (never lost), the `next_tier` and `next_milestone`, and how many reward packs wait to open. A customer you have never sold to gets zeros, not a `404`. The order response carries no progress, so read this once the order is `in_vault`: in the Create an order response, or at the order's `order.updated` when that answered `accepted`.
       parameters:
         - $ref: '#/components/parameters/Customer'
       responses:
@@ -2414,7 +2414,7 @@ paths:
       description: |-
         **non-crypto programs with rewards on only.** **Rate limit:** 30 a minute, shared with Create an order, Sell back a customer's card and Create a customer shipment. [Customer rewards](/partner-api/v2/rewards).
 
-        The pack opens as an order for that pack at Standard odds, charged to your statement at your price for the pack as a `reward_order` entry (with its `pack_type`), with no revenue share. It counts against your credit limit, not the daily limits, and earns no XP. The card lands in the customer's vault like any pull, and sells back or ships as usual. The order is like any other in List orders, Get an order and `nft_order.updated`, with `reward_pack_id` set and an `order_id` of `reward_` and 32 hex characters.
+        The pack opens as an order for that pack at Standard odds, charged to your statement at your price for the pack as a `reward_order` entry (with its `pack_type`), with no revenue share. It counts against your credit limit, not the daily limits, and earns no XP. The card lands in the customer's vault like any pull, and sells back or ships as usual. The order is like any other in List orders, Get an order and `order.updated`, with `reward_pack_id` set and an `order_id` of `reward_` and 32 hex characters.
 
         A pack opens once: a retry for the same pack returns the same order (`200`, `idempotent_replay: true`), so no body and no `Idempotency-Key` are sent. `card` is null while the order is still opening: poll Get an order with `order.id` until it is `in_vault`. If the order is accepted but the pack then can't open, the order ends `refunded`, its price comes back off your statement as an `order_refund`, and the pack is unopened again; opening it later makes a new order.
       parameters:
@@ -2576,7 +2576,7 @@ paths:
       description: |-
         One webhook per key. The first call registers it and answers `201` with the signing secret: **the secret is shown once; store it.** Calling again changes the URL and answers `200` with `secret: null` (the secret stays the same). To get a new secret, delete the webhook and register again.
 
-        The URL must be a public `https://` URL on port 443, with a hostname (not an IP address) and no login in it, up to 2048 characters. The sandbox has the same rule. Events: `nft_order.updated`, `sellback.updated`, `nft_shipment.updated`, `reward.granted` (Non-crypto model with rewards on), and `ping` from Test a webhook. There is no list of events to pick: the body takes only `url`, and the webhook receives every event type of your model, including `sellback.updated`.
+        The URL must be a public `https://` URL on port 443, with a hostname (not an IP address) and no login in it, up to 2048 characters. The sandbox has the same rule. Events: `order.updated`, `sellback.updated`, `shipment.updated`, `reward.granted` (Non-crypto model with rewards on) on a Non-crypto program, `nft_order.updated`, `sellback.updated`, `nft_shipment.updated` on a Crypto Wallet one, and `ping` from Test a webhook. There is no list of events to pick: the body takes only `url`, and the webhook receives every event type of your model, including `sellback.updated`.
       requestBody:
         required: true
         content:
@@ -3169,7 +3169,7 @@ webhooks:
       operationId: nftOrderUpdatedEvent
       summary: Order updated
       description: |-
-        **We send this to your webhook URL.** An order changed status after you created it: `paid`, `rolled`, `minted`, `mint_failed`, `expired`, `refund_due`, `refunded`. `data.order` is the order as Get an order returns it. For a multi-pack order it fires for each unit, carrying the order's `order_id`, its `batch_id` and the `unit` number. Non-crypto model: the order opens into the vault (`in_vault`; `paid` or `rolled` can come first) or is `refunded`, with `custody: vault` and `customer`.
+        **We send this to your webhook URL.** Crypto Wallet model only — a Non-crypto program's order event is `order.updated`. An order changed status after you created it: `paid`, `rolled`, `minted`, `mint_failed`, `expired`, `refund_due`, `refunded`. `data.order` is the order as Get an order returns it. For a multi-pack order it fires for each unit, carrying the order's `order_id`, its `batch_id` and the `unit` number.
 
         The payload is the current state, not a diff: several quick changes can arrive as one event with the latest status, and an intermediate status may never be sent on its own. Setup, signatures and retries: [Webhooks](/partner-api/v2/webhooks).
       security:
@@ -3213,6 +3213,58 @@ webhooks:
                   custody: wallet
                   pull: { card_id: a1c4e2f8-7b3d-4c5e-9f1a-2b3c4d5e6f70, category: pokemon, name: Charizard ex 199/165 PSA 10, value: 412.5, pulled_at: '2026-11-16T18:04:41.317Z' }
                   token: { chain: 'evm:8453', contract: 0x7b1e...c0de, token_id: '81264573985362058461377125337283195667', status: confirmed, tx: 0x9f2a... }
+                  failure_reason: null
+                  created_at: '2026-11-16T18:02:11.420Z'
+      responses:
+        '200': { $ref: '#/components/responses/WebhookAck' }
+  order.updated:
+    post:
+      tags: [Webhook events]
+      operationId: orderUpdatedEvent
+      summary: Order updated (Non-crypto model)
+      description: |-
+        **We send this to your webhook URL.** Non-crypto model only — a Crypto Wallet program's order event is `nft_order.updated`. The order opened into the vault (`in_vault`; `paid` or `rolled` can come first) or was refused (`refund_due`/`refunded`), sent seconds after the pack opens. `accepted` never sends an event — it is the state the order is created in. The `in_vault` event is sent even when Create an order already answered `in_vault`, so handle it idempotently. `data.order` is the order as Get an order returns it, with `custody: vault` and `customer`. For a multi-pack order it fires for each unit, carrying the order's `order_id`, its `batch_id` and the `unit` number.
+
+        The payload is the current state, not a diff: several quick changes can arrive as one event with the latest status, and an intermediate status may never be sent on its own. Setup, signatures and retries: [Webhooks](/partner-api/v2/webhooks).
+      security:
+        - {}
+      parameters:
+        - $ref: '#/components/parameters/WebhookSignature'
+        - $ref: '#/components/parameters/WebhookEvent'
+        - $ref: '#/components/parameters/WebhookEventId'
+        - $ref: '#/components/parameters/WebhookAttempt'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: '#/components/schemas/WebhookEnvelope'
+                - type: object
+                  properties:
+                    type: { const: order.updated }
+                    data:
+                      type: object
+                      required: [order]
+                      properties:
+                        order: { $ref: '#/components/schemas/OrderOrUnit' }
+            example:
+              id: evt_9f1c3e5a7b2d4f608a1c3e5b7d9f1a2c
+              type: order.updated
+              created_at: '2026-11-16T18:04:52.118Z'
+              data:
+                order:
+                  order_id: ord-7f3a9c21
+                  id: 3d2b8f0e-6c1a-4f7e-9a51-2b0d8c4e7f13
+                  status: in_vault
+                  pack_type: bronze
+                  category: pokemon
+                  odds: standard
+                  price: 25
+                  customer: cust_4821
+                  paid_at: '2026-11-16T18:04:40.002Z'
+                  custody: vault
+                  pull: { card_id: a1c4e2f8-7b3d-4c5e-9f1a-2b3c4d5e6f70, category: pokemon, name: Charizard ex 199/165 PSA 10, value: 412.5, pulled_at: '2026-11-16T18:04:41.317Z' }
                   failure_reason: null
                   created_at: '2026-11-16T18:02:11.420Z'
       responses:
@@ -3293,11 +3345,9 @@ webhooks:
       operationId: nftShipmentUpdatedEvent
       summary: Shipment updated
       description: |-
-        **We send this to your webhook URL.** A shipment was paid (`ready`), a token was burned (`redeemed`), or the box moved: `fulfilment.status` `pending`, `processing`, `shipped`, `delivered`, `cancelled`, `needs_review`.
+        **We send this to your webhook URL.** Crypto Wallet model only — a Non-crypto program's shipment event is `shipment.updated`. A shipment was paid (`ready`), a token was burned (`redeemed`), or the box moved: `fulfilment.status` `pending`, `processing`, `shipped`, `delivered`, `cancelled`, `needs_review`.
 
-        Non-crypto model: a customer shipment was created (`processing`, its first event) or moved (`shipped`, `delivered`, `cancelled`); `data.shipment` is the shipment as List a customer's shipments returns it, plus `customer`.
-
-        Crypto Wallet model: `data.shipment` has the fields of the one-token shape: `quote_id`, `token_id`, `status`, `shipping_cost`, `holder`, `expires_at`, `paid_at`, `payment_refund_due`, `payment_method`, `burn` and `fulfilment`, plus `shipment_id`: the box's id on a multi-token shipment, else the token's `quote_id`. Each event is about one token (its `quote_id`). When a multi-token box moves (`fulfilment` changes), every token burned into it gets its own event, with the same `shipment_id`, and `shipping_cost` is the whole box's postage. Get a shipment with `shipment_id` or any `quote_id` returns the whole box. On Solana `burn` is null in the event: fetch the GET for a fresh transaction. A burn window lapsing sends no event. Setup, signatures and retries: [Webhooks](/partner-api/v2/webhooks).
+        `data.shipment` has the fields of the one-token shape: `quote_id`, `token_id`, `status`, `shipping_cost`, `holder`, `expires_at`, `paid_at`, `payment_refund_due`, `payment_method`, `burn` and `fulfilment`, plus `shipment_id`: the box's id on a multi-token shipment, else the token's `quote_id`. Each event is about one token (its `quote_id`). When a multi-token box moves (`fulfilment` changes), every token burned into it gets its own event, with the same `shipment_id`, and `shipping_cost` is the whole box's postage. Get a shipment with `shipment_id` or any `quote_id` returns the whole box. On Solana `burn` is null in the event: fetch the GET for a fresh transaction. A burn window lapsing sends no event. Setup, signatures and retries: [Webhooks](/partner-api/v2/webhooks).
       security:
         - {}
       parameters:
@@ -3320,21 +3370,12 @@ webhooks:
                       required: [shipment]
                       properties:
                         shipment:
-                          oneOf:
-                            - allOf:
-                                - $ref: '#/components/schemas/TokenShipment'
-                                - type: object
-                                  description: Crypto Wallet model.
-                                  required: [shipment_id]
-                                  properties:
-                                    shipment_id: { type: string, description: 'The box''s `shipment_id` on a multi-token shipment, else the token''s `quote_id`.' }
-                            - allOf:
-                                - $ref: '#/components/schemas/CustomerShipment'
-                                - type: object
-                                  description: Non-crypto model.
-                                  required: [customer]
-                                  properties:
-                                    customer: { $ref: '#/components/schemas/CustomerId' }
+                          allOf:
+                            - $ref: '#/components/schemas/TokenShipment'
+                            - type: object
+                              required: [shipment_id]
+                              properties:
+                                shipment_id: { type: string, description: 'The box''s `shipment_id` on a multi-token shipment, else the token''s `quote_id`.' }
             example:
               id: evt_2e4a6c8e0b1d3f5a7c9e1b3d5f7a9c0e
               type: nft_shipment.updated
@@ -3361,6 +3402,59 @@ webhooks:
                     expected_delivery: '2026-11-20'
                     delivered_at: null
                     created_at: '2026-11-16T19:05:30.000Z'
+      responses:
+        '200': { $ref: '#/components/responses/WebhookAck' }
+  shipment.updated:
+    post:
+      tags: [Webhook events]
+      operationId: shipmentUpdatedEvent
+      summary: Shipment updated (Non-crypto model)
+      description: |-
+        **We send this to your webhook URL.** Non-crypto model only — a Crypto Wallet program's shipment event is `nft_shipment.updated`. A customer shipment was created (`processing`, its first event) or moved (`shipped`, `delivered`, `cancelled`); `data.shipment` is the shipment as List a customer's shipments returns it, plus `customer`. Setup, signatures and retries: [Webhooks](/partner-api/v2/webhooks).
+      security:
+        - {}
+      parameters:
+        - $ref: '#/components/parameters/WebhookSignature'
+        - $ref: '#/components/parameters/WebhookEvent'
+        - $ref: '#/components/parameters/WebhookEventId'
+        - $ref: '#/components/parameters/WebhookAttempt'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: '#/components/schemas/WebhookEnvelope'
+                - type: object
+                  properties:
+                    type: { const: shipment.updated }
+                    data:
+                      type: object
+                      required: [shipment]
+                      properties:
+                        shipment:
+                          allOf:
+                            - $ref: '#/components/schemas/CustomerShipment'
+                            - type: object
+                              required: [customer]
+                              properties:
+                                customer: { $ref: '#/components/schemas/CustomerId' }
+            example:
+              id: evt_3b5d7f9a1c3e5f709b2d4f6a8c0e2b4d
+              type: shipment.updated
+              created_at: '2026-11-17T16:04:02.010Z'
+              data:
+                shipment:
+                  id: shp_7f3a9c21
+                  status: shipped
+                  customer: cust_4821
+                  fulfilment:
+                    status: shipped
+                    carrier: USPS
+                    service: Priority Mail
+                    tracking_number: '9400111899223456789012'
+                    tracking_url: https://tools.usps.com/go/TrackConfirmAction?tLabels=9400111899223456789012
+                    shipped_at: '2026-11-17T16:02:11.000Z'
       responses:
         '200': { $ref: '#/components/responses/WebhookAck' }
   reward.granted:
@@ -4355,7 +4449,7 @@ components:
           description: 'One the pack sells. Default: the pack''s `default_odds` (`standard` wherever it sells, else the pack''s one choice).'
         quantity: { type: integer, minimum: 1, maximum: 10, default: 1, description: '2 or more makes a multi-pack order.' }
         discount_code: { type: string, pattern: '^[A-Za-z0-9-]{4,32}$', description: 'One of your own discount codes, matched case-insensitively. One catalog pack only: `quantity` 1, never with `custom`. With a code, `max_price` is compared to the price after the discount (`customer_price`). Part of the request an `Idempotency-Key` is compared on, when sent.' }
-        wait: { type: boolean, default: true, description: 'Non-crypto programs only. By default the response waits (up to 5 seconds) for the packs to open and returns each unit `in_vault` with its pull. `false` returns the order at `accepted` at once; follow it with `nft_order.updated`. Anything but `true` or `false` is `400 BAD_WAIT`.' }
+        wait: { type: boolean, default: true, description: 'Non-crypto programs only. By default the response waits (up to 5 seconds) for the packs to open and returns each unit `in_vault` with its pull. `false` returns the order at `accepted` at once; follow it with `order.updated`. Anything but `true` or `false` is `400 BAD_WAIT`.' }
         recipient: { type: string, description: 'Crypto Wallet model only, and required there: the customer''s self-custody wallet on your mint chain. Never an exchange deposit address: the NFTs are minted to it. A mixed-case EVM address needs a valid EIP-55 checksum. The zero address, your program''s NFT contract, Permit2 and USDC are refused; smart-contract wallets are fine.' }
         refund_address: { type: string, description: 'Crypto Wallet model only. An EVM wallet that can receive USDC on Base, for refunds. Required on a Solana program; defaults to `recipient` on an EVM program. The same addresses are refused as for `recipient`.' }
         partner_user_ref: { type: string, pattern: '^[A-Za-z0-9_.:-]{1,128}$', description: 'Crypto Wallet model: your opaque user id. A malformed one is `BAD_PARTNER_USER_REF`. Never put personal data here. Not compared on an idempotent replay. Refused on a non-crypto program (`WALLET_FIELDS_NOT_ACCEPTED`), where `customer` names the customer.' }
@@ -5030,7 +5124,7 @@ components:
       required: [id, type, created_at, data]
       properties:
         id: { type: string, description: 'Dedupe on it: a retry carries the same `id` and the same body.' }
-        type: { type: string, enum: [nft_order.updated, sellback.updated, nft_shipment.updated, reward.granted, ping] }
+        type: { type: string, enum: [nft_order.updated, order.updated, sellback.updated, nft_shipment.updated, shipment.updated, reward.granted, ping] }
         created_at: { type: string, format: date-time, description: 'When the change happened.' }
         data: { type: object, additionalProperties: true, description: 'The current state, not a diff.' }
     Key:
