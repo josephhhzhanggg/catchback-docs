@@ -161,7 +161,7 @@ Poll, within the [request limits](/partner-api/v2/limits-and-compliance), when y
 
 | Waiting for | Poll | Every | Until |
 |---|---|---|---|
-| An order to finish | `GET /orders/{id}` | 5-10 s while `paid` or `rolled` (`accepted` on the Non-crypto model, which Create an order answers only past its 5-second wait or with `wait: false`); 30 s while `awaiting_payment` | `minted` (`in_vault` on the Non-crypto model), `expired`, `refunded` (or `completed` for a multi-pack order) |
+| An order to finish | `GET /orders/{id}` | 5-10 s while `paid` or `rolled` (`accepted` on the Non-crypto model, which Create an order answers by default; `wait: true` may skip it within its 5-second hold); 30 s while `awaiting_payment` | `minted` (`in_vault` on the Non-crypto model), `expired`, `refunded` (or `completed` for a multi-pack order) |
 | A sell-back payout | `GET /quotes/{quoteId}` | 15-30 s | `payout.status` is `sent` (or `held`: then hourly) |
 | A shipping payment | `GET /shipments/{id}` | 10-30 s | `status` is `ready` |
 | A shipment | `GET /shipments/{id}` | every few minutes until `delivered`; hourly once `shipped` is fine | `fulfilment.status` reaches `delivered` |

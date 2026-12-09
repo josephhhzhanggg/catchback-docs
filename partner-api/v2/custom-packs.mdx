@@ -68,7 +68,7 @@ On a retry of one order, send the odds exactly as you first sent them: an `Idemp
 
 ## When the pack opens
 
-The pack opens after the payment settles on the Crypto Wallet model, and at once on the Non-crypto model: the order normally answers `in_vault` with its `pull` (or `accepted` with `pull: null` past the 5-second wait, moving to `in_vault` within seconds), with no [`sandbox/tick`](/partner-api/v2/endpoints/sandbox-tick) needed in the sandbox. It is checked again then: if a card is gone, or the cards are now worth more than was paid, it isn't opened and the order is refunded, exactly as a pack whose odds stopped selling is (`refund_due` then `refunded` in USDC on the Crypto Wallet model; `refunded` to your statement on the Non-crypto model). `failure_reason` is `CUSTOM_CARDS_UNAVAILABLE` or `PRICE_CHANGED`.
+The pack opens after the payment settles on the Crypto Wallet model, and at once on the Non-crypto model: the order answers `accepted` with `pull: null` and moves to `in_vault` within seconds (`wait: true` instead holds the response up to 5 seconds and returns `in_vault` with its `pull`), with no [`sandbox/tick`](/partner-api/v2/endpoints/sandbox-tick) needed in the sandbox. It is checked again then: if a card is gone, or the cards are now worth more than was paid, it isn't opened and the order is refunded, exactly as a pack whose odds stopped selling is (`refund_due` then `refunded` in USDC on the Crypto Wallet model; `refunded` to your statement on the Non-crypto model). `failure_reason` is `CUSTOM_CARDS_UNAVAILABLE` or `PRICE_CHANGED`.
 
 ## Selling back
 

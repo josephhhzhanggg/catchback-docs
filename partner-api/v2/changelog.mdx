@@ -5,6 +5,12 @@ description: "What changed in Partner API v2, newest first."
 
 Changes to `v2` are additive: a response can gain fields, an enum can gain values, and a new endpoint can appear, so build your parser to ignore what it doesn't know. Dates are US Pacific time.
 
+<Update label="December 9, 2026" description="Orders answer accepted by default">
+  - **Changed, Non-crypto model:** [Create an order](/partner-api/v2/endpoints/create-order) now answers `accepted` at once by default — the packs open in the background and `order.updated` marks each unit `in_vault` (or `refunded`) as it opens. Register that webhook instead of reading the pull off the response.
+  - `wait` keeps working, with its default flipped: send `wait: true` to hold the response up to 5 seconds and get each unit `in_vault` with its `pull` inline — the same payload as before, now opt-in for low-volume integrations that want the result without a webhook.
+  - **Action needed:** if you place orders without `wait` and read `pull` off the response, either send `wait: true` or move to the `order.updated` webhook / `GET /orders/{id}`.
+</Update>
+
 <Update label="December 9, 2026" description="Shipment time format, documented">
   - Documented: on the Non-crypto model, a customer shipment's `created_at`, `status_updated_at`, `shipped_at` and `delivered_at` are written with a `+00:00` offset (`2026-12-09T18:43:42.613+00:00`), in [Create a customer shipment](/partner-api/v2/endpoints/create-customer-shipment), [List a customer's shipments](/partner-api/v2/endpoints/list-customer-shipments) and the `shipment.updated` webhook. Nothing changed in the API; the examples showed `Z`. Parse them as dates rather than comparing them as text.
 </Update>

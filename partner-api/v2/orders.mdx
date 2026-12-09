@@ -28,7 +28,7 @@ awaiting_payment ──payment settles──▶ paid ──pack opened──▶ 
 
 ## Order statuses: Non-crypto model
 
-There's no payment step: the order is charged to your statement when it's accepted, and each pack opens at once. [Create an order](/partner-api/v2/endpoints/create-order) waits for the packs, so its response is normally already `in_vault`, each pull with the card's image and sell-back offer. Only when a pack takes longer than 5 seconds (or you send `wait: false`) does it answer `accepted`; then `order.updated` tells you when it lands.
+There's no payment step: the order is charged to your statement when it's accepted, and each pack opens at once in the background. [Create an order](/partner-api/v2/endpoints/create-order) answers `accepted` at once and `order.updated` tells you when each unit lands `in_vault`; send `wait: true` to hold the response up to 5 seconds instead, so it comes back with each unit `in_vault`, its pull carrying the card's image and sell-back offer.
 
 ```text
 accepted ──pack opened──▶ in_vault
@@ -37,7 +37,7 @@ accepted ──pack opened──▶ in_vault
 
 | Status | Meaning | Final? |
 |---|---|---|
-| `accepted` | Charged to your statement; its packs are still opening. Create an order answers this only past its 5-second wait, or with `wait: false` | no |
+| `accepted` | Charged to your statement; its packs are still opening. Create an order answers this by default; `wait: true` holds it up to 5 seconds for `in_vault` | no |
 | `in_vault` | The pack opened: `pull` is set and the item is in the customer's vault ([`GET /customers/{customer}/vault`](/partner-api/v2/settlement)) | **yes** |
 | `refunded` | The pack couldn't open (for example it sold out in between). The order is taken back off your statement as an `order_refund` entry; `failure_reason` says why | **yes** |
 
