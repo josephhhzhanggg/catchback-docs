@@ -205,7 +205,7 @@ curl "$CATCHBACK_BASE_URL/api/partner/v2/customers/$CUSTOMER/shipments" -H "Auth
 curl "$CATCHBACK_BASE_URL/api/partner/v2/settlement" -H "Authorization: Bearer $CATCHBACK_KEY"
 ```
 
-**Webhooks.** If you registered one, the events for these steps (`nft_order.updated`, `sellback.updated`, `nft_shipment.updated`) arrive within about two minutes, when our background work picks them up. To get them at once, call [`POST /sandbox/tick`](/partner-api/v2/endpoints/sandbox-tick) after a step; `POST /sandbox/shipments/{id}` sends its own straight away.
+**Webhooks.** If you registered one, the events for these steps (`order.updated`, `sellback.updated`, `shipment.updated`) arrive within about two minutes, when our background work picks them up. To get them at once, call [`POST /sandbox/tick`](/partner-api/v2/endpoints/sandbox-tick) after a step; `POST /sandbox/shipments/{id}` sends its own straight away.
 
 Get started in your manager runs these same steps for you and ticks each one off as it sees it. Full details: [Non-crypto model](/partner-api/v2/settlement).
 

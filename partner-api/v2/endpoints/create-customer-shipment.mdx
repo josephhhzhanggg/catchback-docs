@@ -10,7 +10,7 @@ For [Non-crypto model](/partner-api/v2/settlement) programs only; a Crypto Walle
 
 Ships 1-10 of a customer's vault cards in one box at a rate from [Estimate a customer shipment](/partner-api/v2/endpoints/estimate-customer-shipment). We re-quote the rate; the shipment's cost (the postage, the card processing fee and any cover premium) goes on your statement, and nothing is paid or signed. A shipment that doesn't go through is taken off your statement.
 
-The response is the shipment (`processing`) with its `id`, as the whole body. It then moves to `shipped` (with `carrier` and `tracking_number`) and `delivered`: follow it with [List a customer's shipments](/partner-api/v2/endpoints/list-customer-shipments) or the [`nft_shipment.updated`](/partner-api/v2/webhooks#events) webhook. Each key may create up to 50 shipments a UTC day.
+The response is the shipment (`processing`) with its `id`, as the whole body. It then moves to `shipped` (with `carrier` and `tracking_number`) and `delivered`: follow it with [List a customer's shipments](/partner-api/v2/endpoints/list-customer-shipments) or the [`shipment.updated`](/partner-api/v2/webhooks#events) webhook. Each key may create up to 50 shipments a UTC day.
 
 <Warning>
   Always send an `Idempotency-Key`, and reuse it when retrying. A retry with the same key never charges twice. See [Idempotency](/partner-api/v2/idempotency).
