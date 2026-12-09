@@ -2748,6 +2748,7 @@ paths:
                     share_amount: 547.5
                     refunds: { count: 3, gmv: 125, share_amount: 3.75 }
                     discounts: { count: 20, amount: 35 }
+                    reward_orders: { count: 0, gmv: 0, refunds: { count: 0, gmv: 0 } }
                     net_gmv: 18125
                     net_share: 508.75
                     carried_in: 0
@@ -5175,10 +5176,10 @@ components:
         budget: { type: [number, 'null'], exclusiveMinimum: 0 }
     RevenueMonth:
       type: object
-      required: [period, orders, gmv, share_pct, share_amount, refunds, discounts, net_gmv, net_share, carried_in, payable, payout]
+      required: [period, orders, gmv, share_pct, share_amount, refunds, discounts, reward_orders, net_gmv, net_share, carried_in, payable, payout]
       properties:
         period: { type: string, description: '`YYYY-MM`.' }
-        orders: { type: integer, description: 'Packs paid that month.' }
+        orders: { type: integer, description: 'Packs paid that month. Reward packs you open for customers are counted in `reward_orders` instead.' }
         gmv: { type: number, description: 'Their list price: a pack sold with your discount code counts at its full price.' }
         share_pct: { type: number, description: 'Your share rate, in percent.' }
         share_amount: { type: number, description: 'What it earned on `gmv`.' }
@@ -5196,7 +5197,20 @@ components:
           properties:
             count: { type: integer }
             amount: { type: number }
-        net_gmv: { type: number }
+        reward_orders:
+          type: object
+          required: [count, gmv, refunds]
+          description: 'Non-crypto model with customer rewards: reward packs opened that month and their price (`gmv`), and those refunded. They are on your statement as `reward_order` and earn no share, so they are not in `orders` or `gmv`. Always 0 otherwise.'
+          properties:
+            count: { type: integer }
+            gmv: { type: number }
+            refunds:
+              type: object
+              required: [count, gmv]
+              properties:
+                count: { type: integer }
+                gmv: { type: number }
+        net_gmv: { type: number, description: 'After refunds. On the Non-crypto model `net_gmv` x `share_pct` is `net_share`, within a few cents (each order''s share is rounded to the cent).' }
         net_share: { type: number, description: 'The month''s share after refunds and discounts.' }
         carried_in: { type: number, description: 'What you still owed from earlier months (0, or negative): discounts that were more than an earlier month''s share.' }
         payable: { type: number, description: '`net_share + carried_in`. Positive: what we pay you for the month. Negative: what you owe; nothing is paid, and it becomes the next month''s `carried_in`.' }
