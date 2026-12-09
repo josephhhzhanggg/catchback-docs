@@ -5,6 +5,12 @@ description: "What changed in Partner API v2, newest first."
 
 Changes to `v2` are additive: a response can gain fields, an enum can gain values, and a new endpoint can appear, so build your parser to ignore what it doesn't know. Dates are US Pacific time.
 
+<Update label="December 8, 2026" description="70% Win odds">
+  - New odds choice `win70` (label 70% Win, tagline `70% chance to hit pack value or more`): the same band ladder as Standard, Hot and Chill, with exactly 70% of pulls worth at least the pack's price. Most wins land just above the price and losses are small. See [Odds](/partner-api/v2/odds) for its band chances.
+  - It sells back on the same terms as the other choices (the pool's `fresh_buyback_rate`). On a program with its own agreed pricing terms, the chances of the bands at the price or above are set for those terms and still add up to 70%; the pool's `bands[].odds` are the chances the pack is opened with.
+  - It is listed in a pack's `odds` (and `odds_choices`) only on the packs that sell it. Elsewhere, naming it is `400 BAD_ODDS`. When its stock runs out it is `409 ODDS_UNAVAILABLE` with a `reason`, and it is never opened at other odds. The `Odds` and `OrderOdds` enums gain `win70`.
+</Update>
+
 <Update label="December 8, 2026" description="Reward packs in revenue, reward opens, order webhooks">
   - **Non-crypto model, [revenue](/partner-api/v2/endpoints/get-revenue):** reward packs you open for customers are no longer counted in `orders` and `gmv`. They earn no share, and counting them made `net_gmv × share_pct` look larger than `net_share`. Each month has a new `reward_orders` object with their `count`, `gmv` and `refunds`. Your share is unchanged.
   - **[Opening a reward pack](/partner-api/v2/endpoints/open-customer-reward-pack):** when the pack can't open from today's stock you get `503 REWARD_PACK_UNAVAILABLE` with nothing charged, instead of an order that is charged and then refunded. If an accepted reward order still can't open, its `failure_reason` now says the pack is unopened again and can be opened later.

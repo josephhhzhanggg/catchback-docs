@@ -17,7 +17,7 @@ The pool is live stock. Each item in it is one physical item, so an item that is
   As for [List packs](/partner-api/v2/endpoints/list-packs).
 </ParamField>
 <ParamField query="odds" type="string">
-  `standard`, `hot`, `chill`, `fifty_fifty` or `classic`: one the pack sells. Default: the pack's `default_odds` (`standard` wherever it sells, else the pack's one choice).
+  `standard`, `hot`, `chill`, `fifty_fifty`, `win70` or `classic`: one the pack sells. Default: the pack's `default_odds` (`standard` wherever it sells, else the pack's one choice).
 </ParamField>
 
 ## Response
@@ -50,7 +50,7 @@ The pool is live stock. Each item in it is one physical item, so an item that is
 |---|---|---|
 | `400` | `BAD_PACK` | `pack_type` missing |
 | `400` | `BAD_CATEGORY` | Unknown `category` |
-| `400` | `BAD_ODDS` | `odds` isn't `standard`, `hot`, `chill`, `fifty_fifty` or `classic`, or the pack doesn't sell it to your program (`classic` is sold only on the classic-only packs (the CatchBox watch packs), where it is the only choice); in the second case `odds` lists the choices it sells |
+| `400` | `BAD_ODDS` | `odds` isn't `standard`, `hot`, `chill`, `fifty_fifty`, `win70` or `classic`, or the pack doesn't sell it to your program (`classic` is sold only on the classic-only packs (the CatchBox watch packs), where it is the only choice); in the second case `odds` lists the choices it sells |
 | `404` | `PACK_NOT_OFFERED` | That pack isn't sold through your program |
 | `409` | `ODDS_UNAVAILABLE` | Those odds aren't published for the pack right now |
 
