@@ -18,7 +18,7 @@ The customer's latest 100 shipments, newest first, each in the shape [Create a c
 
 <ResponseField name="customer" type="string">The id you asked for.</ResponseField>
 <ResponseField name="shipments" type="object[]">
-  Up to 100, newest first: `id`, `status` (`pending`, `processing`, `shipped`, `delivered`, `cancelled` or `needs_review`), `card_ids`, `carrier`, `service`, `service_token`, `cost` (what went on your statement: the postage, the card processing fee and any cover premium), `cover_amount`, `insurance_cost`, `destination_country`, `tracking_number`, `tracking_url`, `created_at`, `status_updated_at`, `shipped_at`, `expected_delivery` (a `YYYY-MM-DD` date) and `delivered_at`, plus `needs_review: true` or `address_removed: true` when they apply.
+  Up to 100, newest first: `id`, `status` (`pending`, `processing`, `shipped`, `delivered`, `cancelled` or `needs_review`), `card_ids`, `carrier`, `service`, `service_token`, `cost` (what went on your statement: the postage, the card processing fee and any cover premium), `cover_amount`, `insurance_cost`, `destination_country`, `tracking_number`, `tracking_url`, `created_at`, `status_updated_at`, `shipped_at`, `expected_delivery` (a `YYYY-MM-DD` date) and `delivered_at`, plus `needs_review: true` or `address_removed: true` when they apply. The four times are ISO 8601 in UTC, written with a `+00:00` offset rather than `Z`.
 </ResponseField>
 
 ## Errors
@@ -54,9 +54,9 @@ curl https://sandbox.catchbackcards.com/api/partner/v2/customers/user-1842/shipm
       "destination_country": "US",
       "tracking_number": "9400111899223344556677",
       "tracking_url": "https://tools.usps.com/go/TrackConfirmAction?tRef=fullpage&tLc=2&text28777=&tLabels=9400111899223344556677",
-      "created_at": "2026-11-24T18:20:02.114Z",
-      "status_updated_at": "2026-11-25T15:02:40.000Z",
-      "shipped_at": "2026-11-25T15:02:40.000Z",
+      "created_at": "2026-11-24T18:20:02.114+00:00",
+      "status_updated_at": "2026-11-25T15:02:40+00:00",
+      "shipped_at": "2026-11-25T15:02:40+00:00",
       "expected_delivery": "2026-11-28",
       "delivered_at": null
     }
