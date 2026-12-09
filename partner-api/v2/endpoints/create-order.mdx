@@ -47,7 +47,7 @@ The examples order `bronze`. Use a pack that is selling: pick one with `availabl
   As for [List packs](/partner-api/v2/endpoints/list-packs).
 </ParamField>
 <ParamField body="odds" type="string">
-  `standard`, `hot`, `chill`, `fifty_fifty` or `classic`: one the pack sells (its `odds` in [List packs](/partner-api/v2/endpoints/list-packs)). Default: the pack's `default_odds`, which is `standard` wherever it sells, else the pack's one odds. `classic` is sold only on the classic-only packs (the CatchBox watch packs), where it is the only choice; on any other pack it is `400 BAD_ODDS`, with `odds` listing what that pack sells. See [Odds](/partner-api/v2/odds).
+  `standard`, `hot`, `chill`, `fifty_fifty`, `win70` or `classic`: one the pack sells (its `odds` in [List packs](/partner-api/v2/endpoints/list-packs)). Default: the pack's `default_odds`, which is `standard` wherever it sells, else the pack's one odds. `classic` is sold only on the classic-only packs (the CatchBox watch packs), where it is the only choice; on any other pack it is `400 BAD_ODDS`, with `odds` listing what that pack sells. See [Odds](/partner-api/v2/odds).
 </ParamField>
 <ParamField body="quantity" type="integer" default="1">
   1-10 packs. 2 or more makes a [multi-pack order](/partner-api/v2/orders#multi-pack-orders).

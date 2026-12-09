@@ -216,7 +216,7 @@ paths:
           description: |-
             - `BAD_PACK`: `pack_type` missing (or over 100 characters).
             - `BAD_CATEGORY`: unknown `category`.
-            - `BAD_ODDS`: `odds` isn't `standard`, `hot`, `chill`, `fifty_fifty` or `classic`, or isn't one the pack sells to your program (`classic` is sold only on the classic-only packs (the CatchBox watch packs), where it is the only choice); in the second case `odds` lists the choices it sells.
+            - `BAD_ODDS`: `odds` isn't `standard`, `hot`, `chill`, `fifty_fifty`, `win70` or `classic`, or isn't one the pack sells to your program (`classic` is sold only on the classic-only packs (the CatchBox watch packs), where it is the only choice); in the second case `odds` lists the choices it sells.
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
@@ -586,7 +586,7 @@ paths:
             - `BAD_RECIPIENT`: `recipient` is not a wallet address on your mint chain (a mixed-case EVM address needs a valid EIP-55 checksum), or it is the zero address, your program's NFT contract, Permit2 or USDC.
             - `BAD_PACK`: `pack_type` missing, or sent with `custom`.
             - `BAD_CATEGORY`: unknown `category`, or one sent with `custom`.
-            - `BAD_ODDS`: `odds` isn't `standard`, `hot`, `chill`, `fifty_fifty` or `classic`, or not one the pack sells to your program (`classic` is sold only on the classic-only packs (the CatchBox watch packs), where it is the only choice) (then `odds` lists the choices it sells), or `odds` sent with `custom`.
+            - `BAD_ODDS`: `odds` isn't `standard`, `hot`, `chill`, `fifty_fifty`, `win70` or `classic`, or not one the pack sells to your program (`classic` is sold only on the classic-only packs (the CatchBox watch packs), where it is the only choice) (then `odds` lists the choices it sells), or `odds` sent with `custom`.
             - `BAD_QUANTITY`: `quantity` isn't a whole number from 1 to 10, or isn't 1 with `custom`.
             - `BAD_WAIT`: non-crypto program: `wait` isn't `true` or `false`.
             - `BAD_CUSTOM_PACK`: `custom` isn't 5-10 different cards each with positive `odds`. The message names the card.
@@ -4092,12 +4092,12 @@ components:
       description: 'The category of an item a pack pulled: a pack''s categories plus `singles`, the raw ungraded singles some packs pull.'
     Odds:
       type: string
-      enum: [standard, hot, chill, fifty_fifty, classic]
+      enum: [standard, hot, chill, fifty_fifty, win70, classic]
       description: |-
-        The odds a pack is opened at, as in our app's picker. Standard, Hot and Chill share one value-band ladder and differ only in the chance of each band; 50/50 (`fifty_fifty`) is two bands at exactly even chances, a small loss or a pull worth about twice the price, offered only on the packs that sell it in our app, once it is open to every customer there, and, on a program with its own agreed pricing terms, only when those terms include 50/50. Classic (`classic`) is the pack's own odds, sold only on the classic-only packs (the CatchBox watch packs), where it is the only choice. [Odds](/partner-api/v2/odds).
+        The odds a pack is opened at, as in our app's picker. Standard, Hot, Chill and 70% Win share one value-band ladder and differ only in the chance of each band; 50/50 (`fifty_fifty`) is two bands at exactly even chances, a small loss or a pull worth about twice the price, offered only on the packs that sell it in our app, once it is open to every customer there, and, on a program with its own agreed pricing terms, only when those terms include 50/50. 70% Win (`win70`) is the same ladder with exactly 70% of pulls worth at least the pack's price, offered only on some packs. Classic (`classic`) is the pack's own odds, sold only on the classic-only packs (the CatchBox watch packs), where it is the only choice. [Odds](/partner-api/v2/odds).
     OrderOdds:
       type: string
-      enum: [standard, hot, chill, fifty_fifty, classic]
+      enum: [standard, hot, chill, fifty_fifty, win70, classic]
       description: 'The odds an order was placed at: one of the `Odds` values. `classic` on a classic-only pack, or on any pack before 2026-12-04.'
     NameI18n:
       type: object
