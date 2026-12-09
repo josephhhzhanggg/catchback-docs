@@ -190,7 +190,8 @@
               "partner-api/v2/endpoints/get-customer-rewards",
               "partner-api/v2/endpoints/list-customer-reward-packs",
               "partner-api/v2/endpoints/open-customer-reward-pack",
-              "partner-api/v2/endpoints/set-customer-tier"
+              "partner-api/v2/endpoints/set-customer-tier",
+              "partner-api/v2/endpoints/get-leaderboard"
             ]
           },
           {
@@ -282,6 +283,7 @@
               "GET /api/partner/v2/customers/{customer}/reward-packs",
               "POST /api/partner/v2/customers/{customer}/reward-packs/{pack_id}/open",
               "POST /api/partner/v2/customers/{customer}/tier",
+              "GET /api/partner/v2/leaderboard",
               "GET /api/partner/v2/settlement"
             ]
           },

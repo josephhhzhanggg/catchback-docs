@@ -19,11 +19,20 @@ The customer's progress on the VIP ladder. A customer you have never sold to get
 <ResponseField name="rewards" type="object">
   <Expandable title="rewards">
     <ResponseField name="customer" type="string">The id you asked for.</ResponseField>
-    <ResponseField name="xp" type="number">Lifetime XP: 1 per $1 of the packs the customer opened, at their price on your statement. Never resets; reward packs earn none.</ResponseField>
+    <ResponseField name="xp" type="number">Lifetime XP: 1 per $1 of the packs the customer opened, at their price on your statement (more while an `xp_boost` runs). Never resets; reward packs earn none.</ResponseField>
     <ResponseField name="tier" type="object | null">The highest tier reached: `id`, `name` and `xp` (the tier's floor). Null below Bronze. A tier is never lost.</ResponseField>
     <ResponseField name="next_tier" type="object | null">The next tier: `id`, `name`, `xp` and `xp_needed` (XP still to go). Null at Obsidian.</ResponseField>
     <ResponseField name="next_milestone" type="object | null">The next reward pack on the way: `xp` (where it pays), `xp_needed`, `pack_type` and `pack_name`. Null below Bronze, and once the customer has passed this tier's three milestones (the next reward is then the next tier's pack).</ResponseField>
     <ResponseField name="unopened_reward_packs" type="integer">Reward packs waiting to open. List them with [List a customer's reward packs](/partner-api/v2/endpoints/list-customer-reward-packs).</ResponseField>
+    <ResponseField name="xp_boost" type="object | null">
+      Your program's [XP boost](/partner-api/v2/rewards) while one is scheduled or running; null when there is none or it has ended.
+      <Expandable title="xp_boost">
+        <ResponseField name="multiplier" type="number">XP per $1 while it runs, such as `1.5`.</ResponseField>
+        <ResponseField name="starts_at" type="string | null">When it starts; null for no set start.</ResponseField>
+        <ResponseField name="ends_at" type="string | null">When it ends; null for no set end.</ResponseField>
+        <ResponseField name="active" type="boolean">Whether an order reaching `in_vault` now earns the boost. False before it starts.</ResponseField>
+      </Expandable>
+    </ResponseField>
   </Expandable>
 </ResponseField>
 
@@ -53,7 +62,8 @@ curl "https://sandbox.catchbackcards.com/api/partner/v2/customers/user-1842/rewa
     "tier": { "id": "gold", "name": "Gold", "xp": 20000 },
     "next_tier": { "id": "emerald", "name": "Emerald", "xp": 100000, "xp_needed": 76850 },
     "next_milestone": { "xp": 40000, "xp_needed": 16850, "pack_type": "silver", "pack_name": "Silver" },
-    "unopened_reward_packs": 1
+    "unopened_reward_packs": 1,
+    "xp_boost": { "multiplier": 1.5, "starts_at": "2026-12-14T00:00:00.000Z", "ends_at": null, "active": true }
   }
 }
 ```

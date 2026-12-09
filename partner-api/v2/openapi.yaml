@@ -2347,6 +2347,7 @@ paths:
                   next_tier: { id: emerald, name: Emerald, xp: 100000, xp_needed: 76850 }
                   next_milestone: { xp: 40000, xp_needed: 16850, pack_type: silver, pack_name: Silver }
                   unopened_reward_packs: 1
+                  xp_boost: { multiplier: 1.5, starts_at: '2026-12-14T00:00:00.000Z', ends_at: null, active: true }
         '400': { $ref: '#/components/responses/CustomerBadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/RewardsForbidden' }
@@ -2824,6 +2825,67 @@ paths:
               example: { error: period must be a month as YYYY-MM, code: BAD_PERIOD }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+        '500': { $ref: '#/components/responses/ServerError' }
+        '503': { $ref: '#/components/responses/AuthUnavailable' }
+  /api/partner/v2/leaderboard:
+    get:
+      tags: [Customers]
+      operationId: getLeaderboard
+      summary: Get your leaderboard
+      description: |-
+        **non-crypto programs with rewards on only.** [Customer rewards](/partner-api/v2/rewards#monthly-leaderboard).
+
+        Your own customers, best first, by the XP their orders earned in one UTC month (`period`, the current month by default), boosted XP included. Tier lifts and reward packs add none. Equal XP: whoever reached it first ranks higher. A customer who is self-excluded or banned isn't ranked. Pass `customer` to also get that customer's own place. A month reads `open` until 10 minutes after it ends, then `closed`, and a closed month never changes: pay prizes from it once it reads `closed` (prizes aren't paid through the API). The top of an open month can be up to 15 seconds behind.
+      parameters:
+        - name: period
+          in: query
+          description: 'One month, `YYYY-MM` (UTC), from `2026-12` to the current month. Default: the current month.'
+          schema: { type: string, pattern: '^\d{4}-(0[1-9]|1[0-2])$' }
+          example: 2026-12
+        - name: limit
+          in: query
+          description: How many of the top to return, 1-100.
+          schema: { type: integer, minimum: 1, maximum: 100, default: 25 }
+        - name: customer
+          in: query
+          required: false
+          description: One of your customers, by your own id, to also return their own place.
+          schema: { type: string }
+      responses:
+        '200':
+          description: The month's standings.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [leaderboard]
+                properties:
+                  leaderboard: { $ref: '#/components/schemas/Leaderboard' }
+              example:
+                leaderboard:
+                  period: 2026-12
+                  starts_at: '2026-12-01T00:00:00.000Z'
+                  ends_at: '2027-01-01T00:00:00.000Z'
+                  status: open
+                  total_customers: 412
+                  xp_boost: { multiplier: 1.5, starts_at: '2026-12-14T00:00:00.000Z', ends_at: null, active: true }
+                  entries:
+                    - { rank: 1, customer: user-0007, xp: 27675, tier: { id: gold, name: Gold, xp: 20000 } }
+                    - { rank: 2, customer: user-1842, xp: 13950, tier: { id: silver, name: Silver, xp: 5000 } }
+                  customer: { rank: 2, customer: user-1842, xp: 13950, tier: { id: silver, name: Silver, xp: 5000 } }
+        '400':
+          description: |-
+            - `NOT_PARTNER_SETTLED`: your program pays through customer wallets.
+            - `BAD_PERIOD`: `period` isn't `YYYY-MM`, or is before `2026-12` or after the current month.
+            - `BAD_LIMIT`: `limit` isn't 1-100.
+            - `BAD_CUSTOMER`: `customer` isn't 1-128 characters of `A-Z a-z 0-9 _ . : -`.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+              example: { error: period must be YYYY-MM, code: BAD_PERIOD }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/RewardsForbidden' }
         '429': { $ref: '#/components/responses/RateLimited' }
         '500': { $ref: '#/components/responses/ServerError' }
         '503': { $ref: '#/components/responses/AuthUnavailable' }
@@ -5561,7 +5623,7 @@ components:
     CustomerRewards:
       type: object
       description: Non-crypto model with rewards on. A customer's progress on the VIP ladder.
-      required: [customer, xp, tier, next_tier, next_milestone, unopened_reward_packs]
+      required: [customer, xp, tier, next_tier, next_milestone, unopened_reward_packs, xp_boost]
       properties:
         customer: { type: string, description: 'The `customer` you asked for.' }
         xp: { type: number, description: 'Lifetime XP: 1 per $1 of the packs the customer opened, at their price on your statement. Never resets; reward packs earn none.' }
@@ -5592,6 +5654,51 @@ components:
                 pack_name: { type: string }
             - type: 'null'
         unopened_reward_packs: { type: integer, description: 'Reward packs waiting to open.' }
+        xp_boost:
+          description: Your program's XP boost while one is scheduled or running. Null when there is none or it has ended.
+          oneOf:
+            - $ref: '#/components/schemas/XpBoost'
+            - type: 'null'
+    XpBoost:
+      type: object
+      description: Non-crypto model with rewards on. While it runs, an order reaching `in_vault` earns `multiplier` XP per $1, rounded to the cent. XP already earned is never recalculated.
+      required: [multiplier, starts_at, ends_at, active]
+      properties:
+        multiplier: { type: number, examples: [1.5] }
+        starts_at: { type: [string, 'null'], format: date-time, description: 'When it starts; null for no set start.' }
+        ends_at: { type: [string, 'null'], format: date-time, description: 'When it ends; null for no set end.' }
+        active: { type: boolean, description: 'Whether an order reaching `in_vault` now earns the boost. False before it starts.' }
+    LeaderboardEntry:
+      type: object
+      required: [rank, customer, xp, tier]
+      properties:
+        rank: { type: [integer, 'null'], description: '1 for the top. Null only on `customer` when they earned no XP that month.' }
+        customer: { type: string, description: 'Your own id for the customer.' }
+        xp: { type: number, description: 'XP earned that month, boosted XP included.' }
+        tier:
+          description: The customer's lifetime tier. Null below Bronze.
+          oneOf:
+            - $ref: '#/components/schemas/RewardTier'
+            - type: 'null'
+    Leaderboard:
+      type: object
+      description: Non-crypto model with rewards on. Your customers ranked by the XP they earned in one UTC month.
+      required: [period, starts_at, ends_at, status, total_customers, xp_boost, entries]
+      properties:
+        period: { type: string, description: 'The month, `YYYY-MM`.' }
+        starts_at: { type: string, format: date-time, description: "The month's start (UTC), inclusive." }
+        ends_at: { type: string, format: date-time, description: "The next month's start, exclusive." }
+        status: { type: string, enum: [open, closed], description: '`open` until 10 minutes after `ends_at`, then `closed`. A closed month never changes.' }
+        total_customers: { type: integer, description: 'How many of your customers earned XP that month and are ranked.' }
+        xp_boost:
+          oneOf:
+            - $ref: '#/components/schemas/XpBoost'
+            - type: 'null'
+        entries: { type: array, items: { $ref: '#/components/schemas/LeaderboardEntry' }, description: 'The top `limit`, best first.' }
+        customer:
+          description: 'Only when you sent `customer`: their own place.'
+          allOf:
+            - $ref: '#/components/schemas/LeaderboardEntry'
     RewardPack:
       type: object
       description: Non-crypto model with rewards on. A reward pack a customer earned.
