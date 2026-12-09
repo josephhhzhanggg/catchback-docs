@@ -58,7 +58,7 @@ The response is the shipment (`processing`) with its `id`, as the whole body. It
 <ResponseField name="destination_country" type="string" />
 <ResponseField name="tracking_number" type="string | null">Set once shipped.</ResponseField>
 <ResponseField name="tracking_url" type="string | null">The carrier's own tracking page.</ResponseField>
-<ResponseField name="created_at" type="string" />
+<ResponseField name="created_at" type="string">ISO 8601 in UTC, written with a `+00:00` offset rather than `Z`. The same goes for `status_updated_at`, `shipped_at` and `delivered_at`: parse them as dates rather than comparing them as text.</ResponseField>
 <ResponseField name="status_updated_at" type="string | null" />
 <ResponseField name="shipped_at" type="string | null" />
 <ResponseField name="expected_delivery" type="string | null">A `YYYY-MM-DD` date.</ResponseField>
@@ -126,7 +126,7 @@ curl -X POST https://sandbox.catchbackcards.com/api/partner/v2/customers/user-18
   "destination_country": "US",
   "tracking_number": null,
   "tracking_url": null,
-  "created_at": "2026-11-24T18:20:02.114Z",
+  "created_at": "2026-11-24T18:20:02.114+00:00",
   "status_updated_at": null,
   "shipped_at": null,
   "expected_delivery": null,

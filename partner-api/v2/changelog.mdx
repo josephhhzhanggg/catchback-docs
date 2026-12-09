@@ -5,6 +5,10 @@ description: "What changed in Partner API v2, newest first."
 
 Changes to `v2` are additive: a response can gain fields, an enum can gain values, and a new endpoint can appear, so build your parser to ignore what it doesn't know. Dates are US Pacific time.
 
+<Update label="December 9, 2026" description="Shipment time format, documented">
+  - Documented: on the Non-crypto model, a customer shipment's `created_at`, `status_updated_at`, `shipped_at` and `delivered_at` are written with a `+00:00` offset (`2026-12-09T18:43:42.613+00:00`), in [Create a customer shipment](/partner-api/v2/endpoints/create-customer-shipment), [List a customer's shipments](/partner-api/v2/endpoints/list-customer-shipments) and the `shipment.updated` webhook. Nothing changed in the API; the examples showed `Z`. Parse them as dates rather than comparing them as text.
+</Update>
+
 <Update label="December 8, 2026" description="Reward packs in revenue, reward opens, order webhooks">
   - **Non-crypto model, [revenue](/partner-api/v2/endpoints/get-revenue):** reward packs you open for customers are no longer counted in `orders` and `gmv`. They earn no share, and counting them made `net_gmv × share_pct` look larger than `net_share`. Each month has a new `reward_orders` object with their `count`, `gmv` and `refunds`. Your share is unchanged.
   - **[Opening a reward pack](/partner-api/v2/endpoints/open-customer-reward-pack):** when the pack can't open from today's stock you get `503 REWARD_PACK_UNAVAILABLE` with nothing charged, instead of an order that is charged and then refunded. If an accepted reward order still can't open, its `failure_reason` now says the pack is unopened again and can be opened later.
