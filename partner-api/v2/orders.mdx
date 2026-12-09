@@ -3,7 +3,7 @@ title: "Orders and statuses"
 description: "The lifecycle of an order on either payment model, multi-pack orders and their units, and what each status means."
 ---
 
-One order buys 1-10 packs of one kind for one customer. On the **Crypto Wallet** model the customer is a wallet (`recipient`) and pays with one payment; on [Non-crypto model](/partner-api/v2/settlement) the customer is your own id for them (`customer`) and the order goes on your statement. Create it with [`POST /orders`](/partner-api/v2/endpoints/create-order), follow it with [`GET /orders/{id}`](/partner-api/v2/endpoints/get-order) or the [`nft_order.updated`](/partner-api/v2/webhooks#events) webhook, and prove the pull with [`GET /orders/{id}/verification`](/partner-api/v2/endpoints/get-order-verification).
+One order buys 1-10 packs of one kind for one customer. On the **Crypto Wallet** model the customer is a wallet (`recipient`) and pays with one payment; on [Non-crypto model](/partner-api/v2/settlement) the customer is your own id for them (`customer`) and the order goes on your statement. Create it with [`POST /orders`](/partner-api/v2/endpoints/create-order), follow it with [`GET /orders/{id}`](/partner-api/v2/endpoints/get-order) or the `order.updated` webhook ([`nft_order.updated`](/partner-api/v2/webhooks#events) on the Crypto Wallet model), and prove the pull with [`GET /orders/{id}/verification`](/partner-api/v2/endpoints/get-order-verification).
 
 ## Order statuses: Crypto Wallet model
 
@@ -28,7 +28,7 @@ awaiting_payment ──payment settles──▶ paid ──pack opened──▶ 
 
 ## Order statuses: Non-crypto model
 
-There's no payment step: the order is charged to your statement when it's accepted, and each pack opens at once. [Create an order](/partner-api/v2/endpoints/create-order) waits for the packs, so its response is normally already `in_vault`, each pull with the card's image and sell-back offer. Only when a pack takes longer than 5 seconds (or you send `wait: false`) does it answer `accepted`; then `nft_order.updated` tells you when it lands.
+There's no payment step: the order is charged to your statement when it's accepted, and each pack opens at once. [Create an order](/partner-api/v2/endpoints/create-order) waits for the packs, so its response is normally already `in_vault`, each pull with the card's image and sell-back offer. Only when a pack takes longer than 5 seconds (or you send `wait: false`) does it answer `accepted`; then `order.updated` tells you when it lands.
 
 ```text
 accepted ──pack opened──▶ in_vault

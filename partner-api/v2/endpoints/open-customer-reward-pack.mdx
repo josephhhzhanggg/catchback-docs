@@ -10,7 +10,7 @@ For [Non-crypto model](/partner-api/v2/settlement) programs with [customer rewar
 
 The pack opens as an order for that pack at Standard odds, charged to your statement at your price for the pack as a `reward_order` entry (with its `pack_type`), with no revenue share. It counts against your credit limit, but not against the daily limits. The card lands in the customer's vault like any pull: it shows in [Get a customer's vault](/partner-api/v2/endpoints/get-customer-vault) and sells back or ships as usual. A reward pack's order earns no XP.
 
-The order is like any other in [List orders](/partner-api/v2/endpoints/list-orders), [Get an order](/partner-api/v2/endpoints/get-order) and `nft_order.updated`, with `reward_pack_id` set and an `order_id` of `reward_` and 32 hex characters.
+The order is like any other in [List orders](/partner-api/v2/endpoints/list-orders), [Get an order](/partner-api/v2/endpoints/get-order) and `order.updated`, with `reward_pack_id` set and an `order_id` of `reward_` and 32 hex characters.
 
 A pack opens once: a retry for the same pack returns the same order (`200`, `idempotent_replay: true`), so this endpoint takes no body and needs no `Idempotency-Key`.
 

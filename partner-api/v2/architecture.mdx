@@ -91,7 +91,7 @@ sequenceDiagram
     E->>D: pack_pool_rows → claim_and_record_pack_pull
     R-->>P: 201 { order: in_vault, pull: card } — or "accepted" if opening >5s
     E->>D: waitUntil tail + sweep cron finish background opens
-    D-->>P: webhook nft_order.updated → in_vault
+    D-->>P: webhook order.updated → in_vault
 ```
 
 | Stage | What it does | Calls |
@@ -177,7 +177,7 @@ No balance, no wallet, no payment step. A program has **one running ledger** —
 
 ## Webhooks & the outbox — how you find out
 
-Events (`nft_order.updated`, sell-back, shipment tracking) go to your registered URL, HMAC-signed, retried. They're written to an **outbox table inside the same transaction** as the state change, then delivered by a worker — an event can't be lost between "order updated" and "webhook sent".
+Events (`order.updated`, sell-back, shipment tracking) go to your registered URL, HMAC-signed, retried. They're written to an **outbox table inside the same transaction** as the state change, then delivered by a worker — an event can't be lost between "order updated" and "webhook sent".
 
 <Warning>
   **Webhooks are the contract; polling is the fallback.** The intended flow is `accepted` → the card arrives pushed to your URL. Polling `GET /orders/{id}` exists only for integrations that haven't registered a webhook. See [Webhooks](/partner-api/v2/webhooks).

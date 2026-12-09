@@ -65,7 +65,7 @@ Official names come from official sources: every Pokémon's Chinese name as prin
 | `legendary` | 传奇 | 傳奇 |
 | `mythic` | 神话 | 神話 |
 
-- It is on an order's `pull` ([Get an order](/partner-api/v2/endpoints/get-order) and the `nft_order.updated` webhook) and on the vault and card reads for that pull.
+- It is on an order's `pull` ([Get an order](/partner-api/v2/endpoints/get-order) and the `order.updated` webhook (`nft_order.updated` on the Crypto Wallet model)) and on the vault and card reads for that pull.
 - It is never on pool items: the same card can be `rare` in one pack and `uncommon` in a pricier one.
 - Pulls made before December 8, 2026 have none.
 - `rarity` is a different field: the card's printed rarity ("Rare Holo"), usually null.
