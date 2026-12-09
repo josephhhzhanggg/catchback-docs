@@ -57,7 +57,11 @@ Tier ids, in the API: `bronze`, `silver`, `gold`, `emerald`, `diamond`, `sapphir
 }
 ```
 
-`tier` is null below Bronze; `next_tier` is null at Obsidian. `xp_boost` is your program's boost while one is scheduled or running: `active` is false before it starts, and `ends_at` is null when it has no set end. It is null when there is none or it has ended. A customer you haven't sold to gets zeros. The order response carries no progress: read this once the order is `in_vault`, either in the `POST /orders` response or, when that answered `accepted`, after the order's `order.updated` reaches `in_vault`.
+`tier` is null below Bronze; `next_tier` is null at Obsidian. A customer you haven't sold to gets zeros.
+
+`xp_boost` shows your program's boost while one is scheduled or running, and is null otherwise. `active` is false until the boost starts, and `ends_at` is null when it has no set end.
+
+The order response carries no progress: read this once the order is `in_vault`, either in the `POST /orders` response or, when that answered `accepted`, after the order's `order.updated` reaches `in_vault`.
 
 ## Reward packs
 
@@ -86,7 +90,7 @@ Tier ids, in the API: `bronze`, `silver`, `gold`, `emerald`, `diamond`, `sapphir
 - **Not ranked:** a customer who is self-excluded or banned.
 - **One customer's place:** pass `customer` to get theirs alongside the top, whether or not they are in it. A customer who earned nothing that month gets `rank: null`.
 - **Final standings:** a month reads `open` until 10 minutes after it ends, then `closed`. The 10 minutes let a pack opened at 23:59:59 count. A closed month never changes: pay prizes from it once it reads `closed`.
-- **Prizes** are yours to run; nothing is paid through the API.
+- **Prizes** aren't paid through the API: read the closed month and pay its winners as agreed with CatchBack.
 
 The first month is `2026-12`. The top of an open month can be up to 15 seconds behind.
 

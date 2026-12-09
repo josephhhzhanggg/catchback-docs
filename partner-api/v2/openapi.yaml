@@ -2836,7 +2836,7 @@ paths:
       description: |-
         **non-crypto programs with rewards on only.** [Customer rewards](/partner-api/v2/rewards#monthly-leaderboard).
 
-        Your own customers, best first, by the XP their orders earned in one UTC month (`period`, the current month by default), boosted XP included. Tier lifts and reward packs add none. Equal XP: whoever reached it first ranks higher. A customer who is self-excluded or banned isn't ranked. Pass `customer` to also get that customer's own place. A month reads `open` until 10 minutes after it ends, then `closed`, and a closed month never changes: pay prizes from it once it reads `closed`. The top of an open month can be up to 15 seconds behind.
+        Your own customers, best first, by the XP their orders earned in one UTC month (`period`, the current month by default), boosted XP included. Tier lifts and reward packs add none. Equal XP: whoever reached it first ranks higher. A customer who is self-excluded or banned isn't ranked. Pass `customer` to also get that customer's own place. A month reads `open` until 10 minutes after it ends, then `closed`, and a closed month never changes: pay prizes from it once it reads `closed` (prizes aren't paid through the API). The top of an open month can be up to 15 seconds behind.
       parameters:
         - name: period
           in: query

@@ -10,7 +10,7 @@ For [Non-crypto model](/partner-api/v2/settlement) programs with [customer rewar
 
 Your customers, best first, by the XP their orders earned in one calendar month (UTC), boosted XP included. Only your own customers appear; CatchBack's players and other partners' customers never do. Tier lifts and reward packs add no XP. Equal XP: whoever reached it first ranks higher, so every rank is distinct. A customer who is self-excluded or banned isn't ranked.
 
-A month reads `open` until 10 minutes after it ends, then `closed`. The 10 minutes let a pack opened at 23:59:59 count. A closed month never changes, so pay prizes from it once it reads `closed`. Prizes are yours to run; nothing is paid through the API.
+A month reads `open` until 10 minutes after it ends, then `closed`. The 10 minutes let a pack opened at 23:59:59 count. A closed month never changes, so pay prizes from it once it reads `closed`. Prizes aren't paid through the API.
 
 <ParamField query="period" type="string">
   A month, `YYYY-MM` (UTC), from `2026-12` to the current month. Default: the current month.
