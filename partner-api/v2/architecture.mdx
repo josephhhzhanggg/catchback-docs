@@ -125,7 +125,16 @@ Provably fair: the odds are computed from the live pool, the dice are seeded, an
   </Step>
 </Steps>
 
-### The pool read
+### The pool read — two calls, on purpose
+
+The roll reads the pool **twice**, and each read exists for a different reason:
+
+| Read | What it fetches | Why |
+|---|---|---|
+| **Pool values** | `id` + `market_value` for *every* pullable card (~17k skinny rows, one RPC) | The odds math needs the whole pool's value distribution to build the bands and their probabilities |
+| **Band candidates** | The *full* card rows for only the cards inside the band the dice landed on | Values are too skinny to mint a pull — no name, image or proof fields. Kept live (never cached) so the claim races against current rows |
+
+After the dice picks a band, the candidates in that band are shuffled with the seeded draw, the within-band "lean" picks one, and `claim_and_record_pack_pull` claims it — failing cleanly (and retrying the next candidate) if another order grabbed it first.
 
 ```sql
 -- Before: fetchAllPaged() over a ~17,000-row pool, 1,000 rows per page:
@@ -137,7 +146,7 @@ ORDER BY id LIMIT 1000 OFFSET 0    -- × ~19 round-trips per open
 pack_pool_rows('pokemon_cards', allow_consigned, band_min, band_max, card_id, columns)
 ```
 
-Odds math only needs `id` + `market_value`, so the values read asks for just those columns; the banded path then re-reads only the band the dice lands on. Grading, tag and goods filtering never moved — it always ran in JS on the rows returned.
+Grading, tag and goods filtering never moved — it always ran in JS on the rows returned.
 
 ## The statement — how money moves on the Non-crypto model
 
