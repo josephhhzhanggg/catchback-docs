@@ -156,7 +156,9 @@ A shipment that doesn't go through is taken off your statement.
 
 ## Your statement: `GET /settlement`
 
-What you owe now, your limits, and one month of entries (`period=YYYY-MM`, the current UTC month by default):
+What you owe now, your limits, and one period of entries: a UTC month (`period=YYYY-MM`) or an ISO week, Monday 00:00 UTC to the next Monday 00:00 UTC (`period=YYYY-Www`, for example `2026-W49`).
+Without `period` it is the current period of your settlement `cadence`: the current UTC month on monthly settlement, the current ISO week on weekly settlement.
+Either kind of period works on either cadence.
 
 ```json
 {
@@ -165,10 +167,12 @@ What you owe now, your limits, and one month of entries (`period=YYYY-MM`, the c
   "available": 9763.35,
   "customer_daily_limit": 500,
   "daily_limit": null,
+  "cadence": "monthly",
   "period": {
     "month": "2026-11", "from": "2026-11-01T00:00:00.000Z", "to": "2026-12-01T00:00:00.000Z",
     "opening_balance": 0, "closing_balance": 236.65,
-    "totals": { "order": { "amount": 250, "entries": 10 }, "sellback": { "amount": -31, "entries": 1 }, "shipping": { "amount": 17.65, "entries": 1 } }
+    "totals": { "order": { "amount": 250, "entries": 10 }, "sellback": { "amount": -31, "entries": 1 }, "shipping": { "amount": 17.65, "entries": 1 } },
+    "reconciliation": null
   },
   "entries": [
     { "id": "…", "kind": "sellback", "amount": -31, "created_at": "…", "customer": "user-1842", "order_id": null, "card_id": "838a5e7f-…", "sellback_id": "…" }
@@ -177,9 +181,50 @@ What you owe now, your limits, and one month of entries (`period=YYYY-MM`, the c
 }
 ```
 
+A week's period carries `week` (`"2026-W49"`) where a month's carries `month`.
 A positive `amount` adds to what you owe, a negative one takes from it. The kinds are `order`, `reward_order` (a customer's [reward pack](/partner-api/v2/rewards) you opened, with its `pack_type`), `order_refund`, `shipping`, `shipping_refund`, `sellback`, `revenue_share`, `payment` and `adjustment`. Page with `limit` (up to 100, default 50) and `cursor`. Your manager's **Statement** page shows the same, with a CSV export.
 
-Your revenue share is netted on the statement, and you settle the balance as agreed with us. Your credit limit and daily limits are set by CatchBack; ask your contact to change them.
+Your credit limit, daily limits and settlement cadence are set by CatchBack; ask your contact to change them.
+
+### Monthly or weekly settlement
+
+Your program settles monthly (the default) or weekly; `cadence` says which.
+
+**Your revenue share** is credited to the statement once for each period of your cadence, about 10 minutes after the period ends: one `revenue_share` entry for the period's net share (sales less refunds, at full list prices), with its `period` (`2026-11` or `2026-W49`).
+A refund counts in the period it happens, so a closed period never changes; a period whose refunds outweigh its sales is a debit.
+On monthly settlement the entry is dated when it is credited, early on the 1st, so it is in the next month's entries.
+On weekly settlement it is dated the week's last instant (Sunday 23:59:59.999999 UTC), so the week's `closing_balance` already includes it.
+Each sale is credited exactly once, even when a week spans two months or your cadence changes.
+[Get your revenue statement](/partner-api/v2/endpoints/get-revenue) shows the period as `paid` once it is credited.
+
+**On monthly settlement** you settle the balance as agreed with us.
+
+**On weekly settlement** each week closes Monday 00:00 UTC and is reconciled on Tuesday.
+A balance in your favour (a negative `owed`) carries forward on your statement, except:
+
+- at a weekly close, when it is more than USD 100,000 in your favour, and
+- at the end of each UTC month, when it is in your favour at all.
+
+Then CatchBack owes you that balance, due 2 business days (UTC, Monday to Friday) after the reconciliation day, which is the first business day after the close: a week that closes on Monday is reconciled on Tuesday and due by Thursday.
+Below those thresholds nothing is paid, and the balance stays on your statement into the next week.
+
+On a weekly program, a closed week or month has `period.reconciliation`, written minutes after the close:
+
+```json
+"reconciliation": {
+  "closed_at": "2026-12-07T00:00:00.000Z",
+  "balance": -104250.5,
+  "payout_due": { "amount": 104250.5, "due_by": "2026-12-10" }
+}
+```
+
+- `closed_at`: when the period ended.
+- `balance`: what you owed at that moment, positive when you owe us and negative when the balance is in your favour. It counts the revenue share you had earned by then, even where its entry is credited later (a week that runs past a month end).
+- `payout_due`: what CatchBack owes you for this close, and `due_by`, the last day it is due (a UTC date); `null` when nothing is owed to you.
+
+`reconciliation` is `null` while a period is open, for a period that ended before your program settled weekly, and always on monthly settlement.
+
+**Payments** either way are recorded by CatchBack as `payment` entries, with a `note`: positive when CatchBack paid you (it adds to what you owe), negative when you paid us.
 
 ## Webhooks
 

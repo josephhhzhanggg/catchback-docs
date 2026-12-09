@@ -5,6 +5,15 @@ description: "What changed in Partner API v2, newest first."
 
 Changes to `v2` are additive: a response can gain fields, an enum can gain values, and a new endpoint can appear, so build your parser to ignore what it doesn't know. Dates are US Pacific time.
 
+<Update label="December 9, 2026" description="Weekly settlement">
+  - **Non-crypto model:** a program can now settle weekly instead of monthly. CatchBack sets the cadence on your program; ask your contact to change it. A week is an ISO week, Monday 00:00 UTC to the next Monday 00:00 UTC, reconciled on Tuesday. See [Monthly or weekly settlement](/partner-api/v2/settlement#monthly-or-weekly-settlement).
+  - On weekly settlement your revenue share is credited once per closed week, as a `revenue_share` entry with `period` `YYYY-Www`, dated the week's last instant. Each sale is credited exactly once, even when a week spans two months or your cadence changes.
+  - On weekly settlement CatchBack owes you the balance when it is more than USD 100,000 in your favour at a weekly close, or in your favour at all at a month end, due 2 business days after the reconciliation day (a Monday close is due Thursday). Smaller balances in your favour carry forward on your statement. Payments either way show as `payment` entries.
+  - [Get your statement](/partner-api/v2/endpoints/get-settlement): `period` also takes an ISO week, `YYYY-Www`, and defaults to the current period of your cadence. New fields `cadence` and `period.reconciliation` (`closed_at`, `balance`, `payout_due` with `amount` and `due_by`), null except for a closed period on weekly settlement. A week's period carries `week` instead of `month`. `BAD_PERIOD` now also covers a bad week.
+  - [Get your revenue statement](/partner-api/v2/endpoints/get-revenue): new field `cadence`, and on weekly settlement `weeks`, each week's share with its `payout`; `period` may be a `YYYY-Www` week there (on a monthly program a week is `400 BAD_PERIOD`). A Non-crypto month is `paid` once its whole share is on your statement, by month or by its weeks.
+  - MCP tools `get_settlement` and `get_revenue` take and return the same.
+</Update>
+
 <Update label="December 9, 2026" description="XP boost and a monthly leaderboard">
   - **Non-crypto model, [customer rewards](/partner-api/v2/rewards):** CatchBack can run an XP boost for your program, such as 1.5 XP per $1 for your launch. An order earns the boosted XP when it reaches `in_vault` inside the boost's window; XP already earned is never recalculated. New field `xp_boost` (`multiplier`, `starts_at`, `ends_at`, `active`) on [Get a customer's rewards](/partner-api/v2/endpoints/get-customer-rewards), null when there is none.
   - New: [Get your leaderboard](/partner-api/v2/endpoints/get-leaderboard), `GET /leaderboard`. Your own customers ranked by the XP they earned in one UTC month, with one customer's own place on request. A month is final (`closed`) 10 minutes after it ends. MCP tool: `get_leaderboard`.
