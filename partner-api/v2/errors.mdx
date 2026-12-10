@@ -38,8 +38,8 @@ The errors every endpoint can return before it does anything else (`401`, `403`,
 | `AUTH_UNAVAILABLE` | `503` | all | We couldn't check your key right now (never means the key is bad); retry after `Retry-After` |
 | `SANDBOX_KEY` | `401` | all | A sandbox key (`cb_test_`) sent to production; send it to `https://sandbox.catchbackcards.com` |
 | `NOT_FOUND` | `404` | any unknown path | No endpoint at that path under `/api/partner/v2`. Answered before any key check |
-| `BAD_IDEMPOTENCY_KEY` | `400` | orders, shipments, keys rotate | `Idempotency-Key` missing, or not 8-128 characters of `A-Z a-z 0-9 _ -` |
-| `IDEMPOTENCY_KEY_REUSED` | `422` | orders, shipments | The key was already used for a different order or shipment ([Idempotency](/partner-api/v2/idempotency)). Shipment keys are per program: one-token and multi-token shipments share them, and on the Non-crypto model the same key for another customer is a different request. A Crypto Wallet shipment replay compares the tokens, holder, address, rate and cover, never `max_cost` or `payment_method`; a customer shipment replay also compares `max_cost` |
+| `BAD_IDEMPOTENCY_KEY` | `400` | orders, shipments, keys rotate, customer sell-back | `Idempotency-Key` missing (where required), or not 8-128 characters of `A-Z a-z 0-9 _ -` |
+| `IDEMPOTENCY_KEY_REUSED` | `422` | orders, shipments, customer sell-back | The key was already used for a different order or shipment, or sold back a different card ([Idempotency](/partner-api/v2/idempotency)). Shipment keys are per program: one-token and multi-token shipments share them, and on the Non-crypto model the same key for another customer is a different request. A Crypto Wallet shipment replay compares the tokens, holder, address, rate and cover, never `max_cost` or `payment_method`; a customer shipment replay also compares `max_cost` |
 | `BAD_RECIPIENT` | `400` | orders | `recipient` is not a wallet address on your mint chain: a mixed-case EVM address with a bad EIP-55 checksum, or the zero address, your NFT contract, Permit2 or USDC |
 | `BAD_PACK` | `400` | orders, pool | `pack_type` missing, or sent with `custom` |
 | `BAD_CATEGORY` | `400` | catalog, orders, pool, customer card, customer sell-back | Unknown `category` |
@@ -177,6 +177,7 @@ The errors every endpoint can return before it does anything else (`401`, `403`,
 | `ALREADY_PAID` | `409` | sandbox payments | The payment isn't awaiting payment any more; `status` says where it is |
 | `NOT_BURNED` | `409` | sandbox shipments | The shipment has no shipping order yet: burn it, then tick |
 | `NOT_CREATED` | `409` | sandbox shipments | Non-crypto model: that customer shipment was never created |
+| `NO_SHIPPING_ORDER` | `409` | sandbox shipments | The shipment has no shipping order yet; try again shortly |
 | `BAD_TRANSITION` | `409` | sandbox shipments | A shipment moves only forward: `processing` → `shipped` → `delivered`, `returned` or `exception`, and `exception` → `delivered` or `returned`; `status` says where it is. Sending its current status again is a no-op (`replay: true`) |
 | `UNKNOWN_PROGRAM` | `404` | public pack feeds (`/api/partner-public/{program}/...`, no key) | No live partner program by that name |
 

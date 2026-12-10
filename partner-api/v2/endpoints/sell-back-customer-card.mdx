@@ -12,10 +12,18 @@ Sells the card at its current offer (the `sellback.amount` [Get a customer's vau
 
 To pay exactly what your customer saw, read the card right before they confirm and send its `sellback.amount` as `expected_payout`: the sale then pays that amount or nothing, as a wallet quote does. See [Sell-back prices](/partner-api/v2/prices#sell-back-prices) for when an offer moves and which number to book.
 
-A card sells once: a retry returns the first sale with `status: "already_sold"` and never sells or credits again, so this endpoint needs no `Idempotency-Key`. Retries sent at the same moment get the same answer: one sells, the rest return `already_sold`.
+A card sells once: a retry returns the first sale with `status: "already_sold"` and never sells or credits again. Retries sent at the same moment get the same answer: one sells, the rest return `already_sold`.
 
-Send the vault card's `unit_id` as `unit_id` to pin the sale to that pull. A sold card goes back into the pack pool and the same customer can pull it again; without `unit_id` a retry that arrives after such a re-pull would sell the new pull, with it the retry returns the first sale. A pull that was never sold but has been replaced by a newer pull of the same card is `409 PULL_NOT_HELD`.
+A sold card goes back into the pack pool, so the same customer can pull it again. Send an `Idempotency-Key` (recommended) so a retry is always about the sale you meant:
 
+- **`Idempotency-Key` header**: a new key of your own for each sell-back, the same one on every retry of it. A retry with the key returns the sale made under it, even if the customer has pulled the same card again since; it never sells the newer pull. The same key on a different card is `422 IDEMPOTENCY_KEY_REUSED`. See [Idempotency](/partner-api/v2/idempotency).
+- **`unit_id`** (in the body): the vault card's `unit_id`, pinning the sale to that pull. A pull that was never sold but has been replaced by a newer pull of the same card is `409 PULL_NOT_HELD`.
+
+Without either, a retry that arrives after a re-pull of the same card would sell the new pull.
+
+<ParamField header="Idempotency-Key" type="string">
+  Recommended. Your own id for this sell-back, 8-128 characters of `A-Z a-z 0-9 _ -`: a new one per sell-back, the same one on every retry of it. A retry with it returns the sale it made (`already_sold`), never a sale of a newer pull.
+</ParamField>
 <ParamField path="customer" type="string" required>
   Your own id for the customer.
 </ParamField>
@@ -63,8 +71,11 @@ A retry answers with the first sale as it was, whatever `expected_payout` or `mi
 | `400` | `BAD_CATEGORY` | `category` isn't one of the catalogs |
 | `400` | `BAD_MIN_PAYOUT` | `min_payout` isn't a non-negative number |
 | `400` | `BAD_EXPECTED_PAYOUT` | `expected_payout` isn't a non-negative number, or was sent together with `min_payout` |
+| `400` | `BAD_IDEMPOTENCY_KEY` | `Idempotency-Key` isn't 8-128 characters of `A-Z a-z 0-9 _ -` |
 | `404` | `CUSTOMER_NOT_FOUND` | No customer with that id has bought from your program |
 | `404` | `CARD_NOT_IN_VAULT` | Your program didn't pull that card into this customer's vault |
+| `409` | `PULL_NOT_HELD` | `unit_id` names a pull that was replaced by a newer pull of the same card and never sold |
+| `422` | `IDEMPOTENCY_KEY_REUSED` | This `Idempotency-Key` already sold back a different card |
 | `409` | `PRICE_CHANGED` | The current offer isn't `expected_payout` (lower or higher), or is below `min_payout`; the body has the current `payout_amount` and `payout_rate`. Nothing is sold: show the new amount and ask your customer again |
 | `409` | `CARD_IN_BATTLE` | The card is held by a battle that hasn't finished |
 | `409` | `CARD_LISTED_ON_MARKETPLACE` | The card is listed on the marketplace |
@@ -80,6 +91,7 @@ Nothing is sold on any refusal.
 curl -X POST https://sandbox.catchbackcards.com/api/partner/v2/customers/user-1842/cards/838a5e7f-dc62-4618-ad4a-cf015de20536/sellback \
   -H "Authorization: Bearer $CATCHBACK_KEY" \
   -H "Content-Type: application/json" \
+  -H "Idempotency-Key: sb-user-1842-0001" \
   -d '{ "expected_payout": 31 }'
 ```
 </RequestExample>

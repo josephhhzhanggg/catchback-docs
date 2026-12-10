@@ -1,9 +1,9 @@
 ---
 title: "Idempotency"
-description: "Retry orders, shipments and key rotations safely with an Idempotency-Key."
+description: "Retry orders, shipments, sell-backs and key rotations safely with an Idempotency-Key."
 ---
 
-`POST /orders`, `POST /shipments`, `POST /tokens/{tokenId}/shipment`, `POST /customers/{customer}/shipments` and `POST /keys/rotate` require an **`Idempotency-Key`** header: 8-128 characters of `A-Z a-z 0-9 _ -`. Use your own order id, one per order.
+`POST /orders`, `POST /shipments`, `POST /tokens/{tokenId}/shipment`, `POST /customers/{customer}/shipments` and `POST /keys/rotate` require an **`Idempotency-Key`** header: 8-128 characters of `A-Z a-z 0-9 _ -`. Use your own order id, one per order. `POST /customers/{customer}/cards/{card_id}/sellback` takes one too, optionally (recommended): see [Sell-backs](#sell-backs).
 
 Orders, shipments and key rotations are separate key spaces; the two Crypto Wallet shipment endpoints share one. Each space has its own scope:
 
@@ -12,6 +12,7 @@ Orders, shipments and key rotations are separate key spaces; the two Crypto Wall
 | Orders (both models) | Your program | One key is one order, across all your keys and customers |
 | Crypto Wallet shipments (`POST /shipments`, `POST /tokens/{tokenId}/shipment`) | Your program | One key is one shipment |
 | Non-crypto shipments (`POST /customers/{customer}/shipments`) | Your program | One key is one shipment, whichever customer it names: the same key for another customer is `422` |
+| Non-crypto sell-backs (`POST /customers/{customer}/cards/{card_id}/sellback`) | The customer | One key is one sale of one card |
 | Key rotations | The key being rotated | |
 
 A missing or malformed key is `400 BAD_IDEMPOTENCY_KEY`.
@@ -41,4 +42,15 @@ A missing or malformed key is `400 BAD_IDEMPOTENCY_KEY`.
 
 `POST /tokens/{tokenId}/quote` takes no key: every call issues a fresh quote, and an unused quote simply expires.
 
-`POST /customers/{customer}/cards/{card_id}/sellback` takes no key either: a card sells once, and every retry returns that first sale (`already_sold`).
+## Sell-backs
+
+A card sells once, and every retry returns that first sale (`already_sold`), with or without a key. The key matters because a sold card goes back into the pack pool and the same customer can pull it again: without a key (or `unit_id`), a retry that arrives after that re-pull would sell the **new** pull.
+
+| Retry situation | Response |
+|---|---|
+| Same key, same card | **200** `already_sold` with the sale made under the key, even if the customer has pulled the same card again since. Nothing is sold or credited again |
+| Same key, different card | **422** `IDEMPOTENCY_KEY_REUSED` |
+| Refused, and nothing was sold (for example `409 PRICE_CHANGED`) | The key isn't used up: retry with the same key once your customer accepts the new amount |
+| First call timed out or returned 500 | Retry with the **same** key: you get the sale the first call made, or it is made now |
+
+Use a new key for each sell-back. A malformed key is `400 BAD_IDEMPOTENCY_KEY`; leaving it out is allowed. [`sell_back_customer_card`](/partner-api/v2/mcp) on the MCP server always sends one, as its `order_id`.

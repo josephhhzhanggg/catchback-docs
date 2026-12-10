@@ -2,14 +2,18 @@
 title: "Move a shipment along"
 sidebarTitle: "Simulate shipping"
 api: "POST /api/partner/v2/sandbox/shipments/{id}"
-description: "Sandbox only: play our shipping team and the carrier (shipped, delivered, returned, exception), so you can build and test your tracking screens."
+description: "Sandbox only: play our shipping team and the carrier (shipped, delivered, returned, exception), so you can build and test your tracking screens. Shipments also move along on their own."
 ---
 
 Scope: `nft:orders` · **Sandbox only:** `404` outside the [sandbox](/partner-api/v2/quickstart)
 
 Plays our shipping team. `{ "status": "shipped" }` marks a burned shipment shipped, with a test USPS tracking number, a tracking link, `shipped_at` and an `expected_delivery` three days out. `{ "status": "delivered" }` then sets `delivered_at`. To play the carrier's problems, a shipped shipment also takes `{ "status": "exception" }` (a failed delivery attempt or a hold) or `{ "status": "returned" }` (on its way back to us), and an `exception` can still move on to `delivered` or `returned`. Read the result with [Get a shipment](/partner-api/v2/endpoints/get-shipment). It also delivers any webhooks the change produced.
 
-On a [Non-crypto model](/partner-api/v2/settlement) program, `{id}` is a customer shipment's `id` from [Create a customer shipment](/partner-api/v2/endpoints/create-customer-shipment) (there is nothing to burn); read the result with [List a customer's shipments](/partner-api/v2/endpoints/list-customer-shipments).
+On a [Non-crypto model](/partner-api/v2/settlement) program, `{id}` is a customer shipment's `id` from [Create a customer shipment](/partner-api/v2/endpoints/create-customer-shipment) (there is nothing to burn); read the result with [List a customer's shipments](/partner-api/v2/endpoints/list-customer-shipments). A shipment marked `returned` puts its cards back in the customer's vault.
+
+<Note>
+You don't have to call this. The sandbox also moves every shipment along on its own: about **1 hour** after it is created it is marked `shipped`, and about **3 hours** after that `delivered`, sending `shipment.updated` each time, just as a real shipment would. Call this endpoint to get there sooner, or to test `returned` and `exception`, which only happen when you ask for them.
+</Note>
 
 <ParamField path="id" type="string" required>
   A `shipment_id` or a `quote_id`. On a non-crypto program, a customer shipment's `id`.
@@ -34,7 +38,8 @@ On a [Non-crypto model](/partner-api/v2/settlement) program, `{id}` is a custome
 | `404` | | Not the sandbox |
 | `409` | `NOT_BURNED` | The shipment has no shipping order yet: burn every token, then [tick](/partner-api/v2/endpoints/sandbox-tick) |
 | `409` | `NOT_CREATED` | Non-crypto model: that customer shipment was never created (it was refused, or is still being created) |
-| `409` | `BAD_TRANSITION` | A shipment moves only forward: `processing` → `shipped` → `delivered`, `returned` or `exception`, and `exception` → `delivered` or `returned`. `status` says where it is |
+| `409` | `NO_SHIPPING_ORDER` | The shipment has no shipping order yet; try again shortly |
+| `409` | `BAD_TRANSITION` | A shipment moves only forward: `processing` → `shipped` → `delivered`, `returned` or `exception`, and `exception` → `delivered` or `returned`. `status` says where it is. Also sent if the shipment moved on (for example on its own) while your call was updating it: read it and try again |
 
 <RequestExample>
 ```bash cURL

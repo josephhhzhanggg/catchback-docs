@@ -2026,8 +2026,9 @@ paths:
 
         Send the `sellback.amount` you showed your customer as `expected_payout`: the sale then pays exactly that amount or nothing, and an offer that has moved since, lower or higher, is `409 PRICE_CHANGED`. `min_payout` is the looser option: it refuses only a lower offer, and a higher one sells at the higher amount. Send one or the other, not both; with neither, the card sells at the offer at that moment.
 
-        A card sells once: a retry returns the first sale (`200`, `status: already_sold`), with its `payout_amount`, whatever `expected_payout` or `min_payout` it sends, and never sells again, so no `Idempotency-Key` is needed. Retries sent at the same time get the same answer: one sells, the rest return `already_sold`. Book the `payout_amount` in the response and key your ledger on `transaction_id`. [Non-crypto model](/partner-api/v2/settlement), [Sell-back prices](/partner-api/v2/prices#sell-back-prices).
+        A card sells once: a retry returns the first sale (`200`, `status: already_sold`), with its `payout_amount`, whatever `expected_payout` or `min_payout` it sends, and never sells again. Retries sent at the same time get the same answer: one sells, the rest return `already_sold`. A sold card goes back into the pack pool and the same customer can pull it again, so send an `Idempotency-Key` (recommended) or `unit_id`: without either, a retry that arrives after such a re-pull would sell the new pull. Book the `payout_amount` in the response and key your ledger on `transaction_id`. [Non-crypto model](/partner-api/v2/settlement), [Sell-back prices](/partner-api/v2/prices#sell-back-prices).
       parameters:
+        - $ref: '#/components/parameters/SellbackIdempotencyKey'
         - $ref: '#/components/parameters/Customer'
         - name: card_id
           in: path
@@ -2066,6 +2067,7 @@ paths:
             - `BAD_MIN_PAYOUT`: `min_payout` isn't a non-negative number.
             - `BAD_EXPECTED_PAYOUT`: `expected_payout` isn't a non-negative number, or was sent together with `min_payout`.
             - `BAD_UNIT_ID`: `unit_id` isn't an order or unit id.
+            - `BAD_IDEMPOTENCY_KEY`: `Idempotency-Key` isn't 8-128 characters of `A-Za-z0-9_-`.
             - `SELLBACK_REFUSED`: the sale itself was refused, for example a card that was shipped or is on its way out. The message says why. Nothing is sold.
           content:
             application/json:
@@ -2087,6 +2089,12 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
               example: { error: 'This sell-back pays 29.5, not the 31 expected', code: PRICE_CHANGED, payout_amount: 29.5, payout_rate: 1 }
+        '422':
+          description: '`IDEMPOTENCY_KEY_REUSED`: this `Idempotency-Key` already sold back a different card. Nothing is sold.'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+              example: { error: This Idempotency-Key was already used to sell back a different card., code: IDEMPOTENCY_KEY_REUSED }
         '429': { $ref: '#/components/responses/RateLimited' }
         '500': { $ref: '#/components/responses/ServerError' }
         '503': { $ref: '#/components/responses/AuthUnavailable' }
@@ -3294,7 +3302,9 @@ paths:
 
         Plays our shipping team and the carrier, so you can build and test your tracking screens. `shipped` marks a burned shipment shipped, with a test USPS tracking number, a tracking link, `shipped_at` and an `expected_delivery` three days out; `delivered` then sets `delivered_at`. A shipped shipment also takes `exception` (a failed delivery attempt or a hold) or `returned` (on its way back to us), and an `exception` can still move on to `delivered` or `returned`. Read the result with Get a shipment. It also delivers any webhooks the change produced.
 
-        On a non-crypto program, `{id}` is a customer shipment's `id` from Create a customer shipment (there is nothing to burn); read the result with List a customer's shipments.
+        On a non-crypto program, `{id}` is a customer shipment's `id` from Create a customer shipment (there is nothing to burn); read the result with List a customer's shipments. A shipment marked `returned` puts its cards back in the customer's vault.
+
+        You don't have to call this: the sandbox also marks every shipment `shipped` about an hour after it is created and `delivered` about three hours after that, sending `shipment.updated` each time. Call it to get there sooner, or to test `returned` and `exception`.
       parameters:
         - name: id
           in: path
@@ -3346,7 +3356,8 @@ paths:
           description: |-
             - `NOT_BURNED`: the shipment has no shipping order yet: burn every token, then tick.
             - `NOT_CREATED`: non-crypto program: that customer shipment was never created (it was refused, or is still being created).
-            - `BAD_TRANSITION`: a shipment only moves forward: `processing` → `shipped` → `delivered`, `returned` or `exception`, and `exception` → `delivered` or `returned`; `status` says where it is. Sending the status it already has changes nothing and answers `200` with `replay: true`.
+            - `NO_SHIPPING_ORDER`: the shipment has no shipping order yet; try again shortly.
+            - `BAD_TRANSITION`: a shipment only moves forward: `processing` → `shipped` → `delivered`, `returned` or `exception`, and `exception` → `delivered` or `returned`; `status` says where it is. Sending the status it already has changes nothing and answers `200` with `replay: true`. Also sent when the shipment moved on (for example on its own) while your call was updating it: read it and try again.
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
@@ -3808,6 +3819,13 @@ components:
       description: Your own shipment id, 8-128 characters of `A-Za-z0-9_-`. Both shipment endpoints share one key space. The same key with a different request (tokens in any order, `holder`, `address`, `rate`, `cover_amount`) is `422`.
       schema: { type: string, pattern: '^[A-Za-z0-9_-]{8,128}$' }
       example: ship-1c9e04
+    SellbackIdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: false
+      description: 'Recommended. Your own id for this sell-back, 8-128 characters of `A-Za-z0-9_-`: a new one per sell-back, the same one on every retry of it. A retry with it returns the sale it made (`200 already_sold`), even if the customer has pulled the same card again since; the same key on a different card is `422 IDEMPOTENCY_KEY_REUSED`.'
+      schema: { type: string, pattern: '^[A-Za-z0-9_-]{8,128}$' }
+      example: sb-user-1842-0001
     RotateIdempotencyKey:
       name: Idempotency-Key
       in: header
