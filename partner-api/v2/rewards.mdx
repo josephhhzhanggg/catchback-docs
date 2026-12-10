@@ -94,6 +94,16 @@ The order response carries no progress: read this once the order is `in_vault`, 
 
 The first month is `2026-12`. The top of an open month can be up to 15 seconds behind.
 
+## Shared leaderboard
+
+CatchBack can instead set your program to share **CatchBack's own monthly leaderboard**: your customers rank beside CatchBack's players and compete for the same prizes. Then [`GET /leaderboard`](/partner-api/v2/endpoints/get-leaderboard) returns that board (`board: "shared"`). Rewards don't need to be on for it. Ask your CatchBack contact to switch it.
+
+- **Month:** a calendar month in US Pacific time, the same as CatchBack's board (December 2026 starts at `2026-12-01T08:00:00Z`).
+- **Ranked by:** dollars paid for packs opened that month, 1 XP per $1. For your customers, that is the price paid for each order that reached `in_vault`; a refunded order drops out. Reward packs and XP boosts don't count here.
+- **Entries:** each has either `customer` (one of your customers, by your id) or `username` (a CatchBack player, or another partner's customer). Equal XP shares a rank. Your customers appear on CatchBack's own leaderboard under a generated username, never your id.
+- **Prizes:** each entry carries its place's `prize` in US dollars, and `prizes` lists all of them. When a month closes, CatchBack pays its top 5. A prize one of your customers wins is credited to [your statement](/partner-api/v2/settlement) as an `adjustment` entry with a negative amount, its note naming the customer and the place. You pay your customer; CatchBack doesn't contact them.
+- **One customer's place:** pass `customer`. `rank` is null if they are outside the top 100 or spent nothing that month.
+
 ## The `reward.granted` webhook
 
 Sent when a customer earns a reward pack, to your webhook. `data` carries the customer and the new pack, as `reward-packs` lists it:

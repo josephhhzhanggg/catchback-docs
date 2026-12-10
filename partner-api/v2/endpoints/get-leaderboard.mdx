@@ -1,12 +1,17 @@
 ---
 title: "Get your leaderboard"
 api: "GET /api/partner/v2/leaderboard"
-description: "Non-crypto model with rewards on: your own customers ranked by the XP they earned in one UTC month."
+description: "Non-crypto model: your own customers ranked by the XP they earned in one UTC month, or CatchBack's monthly board shared with your customers."
 ---
 
 Scope: `nft:orders`
 
-For [Non-crypto model](/partner-api/v2/settlement) programs with [customer rewards](/partner-api/v2/rewards) turned on; a Crypto Wallet program gets `400 NOT_PARTNER_SETTLED`, and a program with rewards off gets `403 REWARDS_NOT_ENABLED`.
+For [Non-crypto model](/partner-api/v2/settlement) programs; a Crypto Wallet program gets `400 NOT_PARTNER_SETTLED`. Your program has one of two boards, set by CatchBack, and `board` in the response says which:
+
+- `own` (the default, needs [customer rewards](/partner-api/v2/rewards) on, else `403 REWARDS_NOT_ENABLED`): your customers only, described first below.
+- `shared`: CatchBack's monthly board with your customers on it. See [Shared board](#shared-board) below.
+
+## Own board
 
 Your customers, best first, by the XP their orders earned in one calendar month (UTC), boosted XP included. Only your own customers appear; CatchBack's players and other partners' customers never do. Tier lifts and reward packs add no XP. Equal XP: whoever reached it first ranks higher, so every rank is distinct. A customer who is self-excluded or banned isn't ranked.
 
@@ -26,6 +31,7 @@ A month reads `open` until 10 minutes after it ends, then `closed`. The 10 minut
 
 <ResponseField name="leaderboard" type="object">
   <Expandable title="leaderboard">
+    <ResponseField name="board" type="string">`own` here; `shared` for the [shared board](#shared-board).</ResponseField>
     <ResponseField name="period" type="string">The month, `YYYY-MM`.</ResponseField>
     <ResponseField name="starts_at" type="string">The month's start (UTC), inclusive.</ResponseField>
     <ResponseField name="ends_at" type="string">The next month's start, exclusive.</ResponseField>
@@ -49,6 +55,36 @@ A month reads `open` until 10 minutes after it ends, then `closed`. The 10 minut
 
 The top of an open month can be up to 15 seconds behind. A customer's own place (`customer`) is read live.
 
+## Shared board
+
+When your program shares CatchBack's monthly leaderboard, the same request returns that board. Rewards don't need to be on.
+
+- The month is a calendar month in US Pacific time (`period` names it, and `starts_at` / `ends_at` are its bounds in UTC). It reads `closed` 10 minutes after it ends.
+- `xp` is dollars paid for packs opened that month (1 XP = $1). For your customers, that is the price of each order that reached `in_vault`; a refunded order drops out, and reward packs and XP boosts don't count.
+- Each entry has either `customer` (one of your customers, by your id) or `username` (a CatchBack player, or another partner's customer), never both. Equal XP shares a rank.
+- `prize` on an entry is that place's prize in US dollars, or null; `prizes` lists every prize. When a month closes CatchBack pays its top 5, and a prize your customer wins is credited to your statement as an `adjustment` entry (a negative amount, its note naming the customer and place) for you to pay them.
+- `customer`: that customer's place, with `rank: null` when they are outside the top 100 or spent nothing that month.
+- There is no `total_customers`, `xp_boost` or `tier` on this board.
+
+```json Shared board
+{
+  "leaderboard": {
+    "board": "shared",
+    "period": "2026-12",
+    "starts_at": "2026-12-01T08:00:00.000Z",
+    "ends_at": "2027-01-01T08:00:00.000Z",
+    "status": "open",
+    "prizes": [{ "place": 1, "amount": 2500 }, { "place": 2, "amount": 1000 }, { "place": 3, "amount": 500 }, { "place": 4, "amount": 250 }, { "place": 5, "amount": 250 }],
+    "entries": [
+      { "rank": 1, "username": "wildTundra7942", "xp": 20600, "prize": 2500 },
+      { "rank": 2, "customer": "user-1842", "xp": 2000, "prize": 1000 },
+      { "rank": 2, "username": "carol", "xp": 2000, "prize": 1000 }
+    ],
+    "customer": { "rank": 2, "customer": "user-1842", "xp": 2000, "prize": 1000 }
+  }
+}
+```
+
 ## Errors
 
 | Status | Code | When |
@@ -57,7 +93,7 @@ The top of an open month can be up to 15 seconds behind. A customer's own place 
 | `400` | `BAD_PERIOD` | `period` isn't `YYYY-MM`, or is before `2026-12` or after the current month |
 | `400` | `BAD_LIMIT` | `limit` isn't 1-100 |
 | `400` | `BAD_CUSTOMER` | `customer` isn't 1-128 characters of `A-Z a-z 0-9 _ . : -` |
-| `403` | `REWARDS_NOT_ENABLED` | Rewards aren't turned on for your program. Ask your CatchBack contact |
+| `403` | `REWARDS_NOT_ENABLED` | Own board only: rewards aren't turned on for your program. Ask your CatchBack contact |
 
 <RequestExample>
 ```bash cURL
@@ -70,6 +106,7 @@ curl "https://sandbox.catchbackcards.com/api/partner/v2/leaderboard?period=2026-
 ```json 200
 {
   "leaderboard": {
+    "board": "own",
     "period": "2026-12",
     "starts_at": "2026-12-01T00:00:00.000Z",
     "ends_at": "2027-01-01T00:00:00.000Z",
