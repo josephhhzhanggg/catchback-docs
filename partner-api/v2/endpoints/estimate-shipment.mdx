@@ -16,7 +16,7 @@ Each rate's `total` includes the card processing fee and the insurance premium: 
   The wallet that holds every token now. Checked on chain.
 </ParamField>
 <ParamField body="address" type="object" required>
-  `name`, `address1`, `city` and `country` (ISO 3166 alpha-2) are required; `address2` is optional; `state` and `zip` where the country uses them; `phone` is required outside the US. `name`, `address1`, `address2`, `city` and `state` take up to 100 characters, `zip` and `phone` up to 20. No field may hold a control character or an invisible formatting character, and a US `state` must be a state or territory (`CA` or `California`).
+  `name`, `address1`, `city` and `country` (ISO 3166 alpha-2) are required; `address2` is optional; `state` and `zip` where the country uses them; `phone` is required outside the US. `name`, `address1`, `address2`, `city` and `state` take up to 100 characters, `zip` and `phone` up to 20. No field may hold a control character or an invisible formatting character, and a US `state` must be a state or territory (`CA` or `California`). `name`, `address1`, `address2`, `city`, `state` and `zip` must be in Latin script (accents are fine): anything else is `400 ADDRESS_NOT_LATIN`.
 </ParamField>
 <ParamField body="cover_amount" type="number | null">
   Deprecated and ignored: every shipment is insured for its items' full value, up to $10,000 (none at $100 or less). Still accepted, and never checked.
@@ -31,11 +31,14 @@ Each rate's `total` includes the card processing fee and the insurance premium: 
     <ResponseField name="token" type="string">Pass `carrier` and `token` as `rate` to [Create a shipment](/partner-api/v2/endpoints/create-shipment).</ResponseField>
     <ResponseField name="amount" type="number">The carrier rate (the postage), once for the box.</ResponseField>
     <ResponseField name="estimated_days" type="integer | null" />
-    <ResponseField name="cover_available" type="boolean">Always `true`: a service that can't be insured is not offered.</ResponseField>
+    <ResponseField name="cover_available" type="boolean">Present, and always `true`, when the shipment is insured: a service that can't be insured is not offered. Left out at $100 or less, with `insurance_premium`.</ResponseField>
     <ResponseField name="insurance_premium" type="number">The insurance premium on this rate. Present when the items are worth over $100.</ResponseField>
     <ResponseField name="processing_fee" type="number">The card processing fee: $5.99 for each token in the box.</ResponseField>
     <ResponseField name="total" type="number">What the holder pays: the rate, the insurance premium and the processing fee. Pass it as `max_cost`.</ResponseField>
   </Expandable>
+</ResponseField>
+<ResponseField name="address_validation" type="object">
+  The carrier's check of the address: `status` (`valid`, `corrected`, `invalid` or `unverified`), `messages`, and on `corrected` a `suggested_address` to offer as "did you mean". Create refuses `invalid` with `422 ADDRESS_INVALID`. See [Address checks and screening](/partner-api/v2/shipping#address-checks-and-screening).
 </ResponseField>
 
 ## Errors
@@ -49,9 +52,10 @@ A refusal about particular tokens lists them in `token_ids`.
 | `400` | `BAD_TOKEN_IDS` | `token_ids` isn't a list of 1-25 distinct decimal token ids |
 | `400` | `BAD_HOLDER` | `holder` is not a wallet address on your mint chain |
 | `400` | `BAD_ADDRESS` | The shipping address is invalid; `fields` maps each bad field to a message |
+| `400` | `ADDRESS_NOT_LATIN` | An address field isn't in Latin script; `fields` names each one |
 | `400` | `NOT_SHIPPABLE` | An item can't ship |
 | `400` | `PARTNER_GOODS` | An item is held by its brand partner and can't ship through CatchBack; it can still be sold back |
-| `400` | `COUNTRY_NOT_SUPPORTED` | We don't ship to that country |
+| `400` | `COUNTRY_NOT_SUPPORTED` | We don't ship to that country, and never to Cuba, Iran, North Korea, Russia or Syria |
 | `400` | `OVER_CUSTOMS_CAP` | The items are worth more than we can ship internationally |
 | `403` | `NOT_HOLDER` | `holder` doesn't hold these tokens on chain right now |
 | `404` | `UNKNOWN_TOKEN` | No such token on your program's contract |
@@ -76,8 +80,9 @@ curl -X POST https://sandbox.catchbackcards.com/api/partner/v2/shipments/estimat
 ```json 200
 {
   "rates": [
-    { "carrier": "USPS", "service": "Priority Mail", "token": "usps_priority", "amount": 9.85, "estimated_days": 3, "cover_available": true, "processing_fee": 11.98, "total": 21.83 }
-  ]
+    { "carrier": "USPS", "service": "Priority Mail", "token": "usps_priority", "amount": 9.85, "estimated_days": 3, "processing_fee": 11.98, "total": 21.83 }
+  ],
+  "address_validation": { "status": "valid", "messages": [], "suggested_address": null }
 }
 ```
 </ResponseExample>

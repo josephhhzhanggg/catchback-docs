@@ -1500,7 +1500,7 @@ paths:
       description: |-
         **Rate limit:** 30 a minute, shared with Estimate a one-token shipment.
 
-        Carrier rates to ship 1-25 tokens held by one wallet in one box. Charges nothing and stores nothing. `amount` is the carrier rate; `processing_fee` is the card processing fee, $5.99 for each item shipped; `insurance_premium` is the insurance: every shipment is insured for its items' full value, up to $10,000 (none at $100 or less), and a service that can't be insured is not offered; `total` is what the holder pays (the rate, the insurance premium and the processing fee): pass it as `max_cost` when you create the shipment. A refusal about particular tokens lists them in `token_ids`.
+        Carrier rates to ship 1-25 tokens held by one wallet in one box. Charges nothing and stores nothing. `amount` is the carrier rate; `processing_fee` is the card processing fee, $5.99 for each item shipped; `insurance_premium` is the insurance: every shipment is insured for its items' full value, up to $10,000 (none at $100 or less), and a service that can't be insured is not offered; `total` is what the holder pays (the rate, the insurance premium and the processing fee): pass it as `max_cost` when you create the shipment. `address_validation` is the carrier's check of the address: `valid`, `corrected` (with a `suggested_address` to offer as "did you mean"), `invalid` (create refuses it with `422 ADDRESS_INVALID`) or `unverified` (the check was unavailable; it never blocks). [Address checks and screening](/partner-api/v2/shipping#address-checks-and-screening). A refusal about particular tokens lists them in `token_ids`.
       requestBody:
         required: true
         content:
@@ -1519,6 +1519,7 @@ paths:
               example:
                 rates:
                   - { carrier: USPS, service: Priority Mail, token: usps_priority, amount: 9.85, estimated_days: 3, processing_fee: 11.98, total: 21.83 }
+                address_validation: { status: valid, messages: [], suggested_address: null }
         '400': { $ref: '#/components/responses/ShipmentEstimateBadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/NotHolderForbidden' }
@@ -1587,7 +1588,7 @@ paths:
         '403': { $ref: '#/components/responses/ShipmentCreateForbidden' }
         '404': { $ref: '#/components/responses/UnknownTokens' }
         '409': { $ref: '#/components/responses/ShipmentCreateConflict' }
-        '422': { $ref: '#/components/responses/ShipmentKeyReused' }
+        '422': { $ref: '#/components/responses/ShipmentCreateUnprocessable' }
         '429': { $ref: '#/components/responses/RateLimited' }
         '500': { $ref: '#/components/responses/ServerError' }
         '503': { $ref: '#/components/responses/ChainOrScreeningUnavailable' }
@@ -1661,7 +1662,7 @@ paths:
       description: |-
         **Rate limit:** 30 a minute, shared with Estimate a shipment.
 
-        Carrier rates to ship one token's item to its holder. Charges nothing and stores nothing. Same as Estimate a shipment, with the token in the path.
+        Carrier rates to ship one token's item to its holder, and the carrier's `address_validation`. Charges nothing and stores nothing. Same as Estimate a shipment, with the token in the path.
       parameters:
         - $ref: '#/components/parameters/TokenId'
       requestBody:
@@ -1680,7 +1681,8 @@ paths:
               schema: { $ref: '#/components/schemas/ShippingRates' }
               example:
                 rates:
-                  - { carrier: USPS, service: Priority Mail, token: usps_priority, amount: 9.85, estimated_days: 3, cover_available: true, processing_fee: 5.99, total: 15.84 }
+                  - { carrier: USPS, service: Priority Mail, token: usps_priority, amount: 9.85, estimated_days: 3, processing_fee: 5.99, total: 15.84 }
+                address_validation: { status: valid, messages: [], suggested_address: null }
         '400': { $ref: '#/components/responses/ShipmentEstimateBadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/NotHolderForbidden' }
@@ -1747,7 +1749,7 @@ paths:
         '403': { $ref: '#/components/responses/ShipmentCreateForbidden' }
         '404': { $ref: '#/components/responses/UnknownTokens' }
         '409': { $ref: '#/components/responses/ShipmentCreateConflict' }
-        '422': { $ref: '#/components/responses/ShipmentKeyReused' }
+        '422': { $ref: '#/components/responses/ShipmentCreateUnprocessable' }
         '429': { $ref: '#/components/responses/RateLimited' }
         '500': { $ref: '#/components/responses/ServerError' }
         '503': { $ref: '#/components/responses/ChainOrScreeningUnavailable' }
@@ -2096,7 +2098,9 @@ paths:
 
         Live carrier rates to ship 1-10 of a customer's vault cards in one box to an address. Charges nothing and stores nothing: the address only goes to the carrier for the quote. Pass a rate's `carrier` and `token` to Create a customer shipment, with `max_cost` set to that rate's `total`: the postage, the insurance premium and the card processing fee, $5.99 for each item shipped.
 
-        Every shipment is insured for the cards' full value, up to $10,000: `cover_amount` is what it is insured for, null when the cards are worth $100 or less (not insured, and no `insurance_premium`). A service that can't be insured is not offered. A shipment outside the US and Canada worth over $2,500 has `export_filing_required: true` and is offered express services only (UPS and DHL Express), at the live carrier rate plus 15% on the postage; our shipping team files the US export declaration (AES/EEI) before it ships. Canada is exempt at any value. [Non-crypto model](/partner-api/v2/settlement).
+        Every shipment is insured for the cards' full value, up to $10,000: `cover_amount` is what it is insured for, null when the cards are worth $100 or less (not insured, and no `insurance_premium`). A service that can't be insured is not offered. A shipment outside the US and Canada worth over $2,500 has `export_filing_required: true` and is offered express services only (UPS and DHL Express), at the live carrier rate plus 15% on the postage; our shipping team files the US export declaration (AES/EEI) before it ships. Such a parcel needs a signature on delivery: `signature_required` is `true` and each rate has a `signature_cost` (the carrier's signature surcharge plus the same 15%, `0` where the service includes it), included in its `total`. Canada is exempt at any value. The recipient pays any import duties and taxes on delivery; they are never in `total`.
+
+        `address_validation` is the carrier's check of the address: `valid`, `corrected` (with a `suggested_address` to offer as "did you mean"; create accepts either), `invalid` (create refuses it with `422 ADDRESS_INVALID`) or `unverified` (the check was unavailable; it never blocks). The address must be in Latin script (`ADDRESS_NOT_LATIN`). [Address checks and screening](/partner-api/v2/shipping#address-checks-and-screening). [Non-crypto model](/partner-api/v2/settlement).
       parameters:
         - $ref: '#/components/parameters/Customer'
       requestBody:
@@ -2118,33 +2122,54 @@ paths:
                   summary: Insured (sandbox, 1.7%)
                   value:
                     destination_country: US
+                    address_validation: { status: valid, messages: [], suggested_address: null }
                     package_type: mailer
                     order_value: 420
                     cover_amount: 420
                     export_filing_required: false
+                    signature_required: false
                     rates:
                       - { carrier: USPS, service: Priority Mail, token: sbx_usps_priority, amount: 9.85, estimated_days: 3, cover_available: true, insurance_premium: 7.14, processing_fee: 5.99, total: 22.98 }
                 uninsured:
                   summary: Worth $100 or less
                   value:
                     destination_country: US
+                    address_validation: { status: valid, messages: [], suggested_address: null }
                     package_type: mailer
                     order_value: 31
                     cover_amount: null
                     export_filing_required: false
+                    signature_required: false
                     rates:
-                      - { carrier: USPS, service: Priority Mail, token: sbx_usps_priority, amount: 9.85, estimated_days: 3, cover_available: true, processing_fee: 5.99, total: 15.84 }
+                      - { carrier: USPS, service: Priority Mail, token: sbx_usps_priority, amount: 9.85, estimated_days: 3, processing_fee: 5.99, total: 15.84 }
                 export:
                   summary: Export over $2,500
                   value:
                     destination_country: GB
+                    address_validation: { status: valid, messages: [], suggested_address: null }
                     package_type: box
                     order_value: 3200
                     cover_amount: 3200
                     export_filing_required: true
+                    signature_required: true
                     rates:
-                      - { carrier: UPS, service: Worldwide Express, token: r_4b2e, amount: 142.6, estimated_days: 2, cover_available: true, insurance_premium: 54.4, processing_fee: 5.99, total: 202.99 }
-                      - { carrier: DHL Express, service: Express Worldwide, token: r_8c1f, amount: 128.34, estimated_days: 3, cover_available: true, insurance_premium: 54.4, processing_fee: 5.99, total: 188.73 }
+                      - { carrier: UPS, service: Worldwide Express, token: r_4b2e, amount: 142.6, estimated_days: 2, cover_available: true, insurance_premium: 54.4, signature_cost: 7.19, processing_fee: 5.99, total: 210.18 }
+                      - { carrier: DHL Express, service: Express Worldwide, token: r_8c1f, amount: 128.34, estimated_days: 3, cover_available: true, insurance_premium: 54.4, signature_cost: 0, processing_fee: 5.99, total: 188.73 }
+                corrected:
+                  summary: Address corrected by the carrier
+                  value:
+                    destination_country: US
+                    address_validation:
+                      status: corrected
+                      messages: [The spelling of the city name and/or state abbreviation has been corrected to the standard spelling.]
+                      suggested_address: { address1: 215 Clayton St, address2: null, city: San Francisco, state: CA, zip: 94117-1913, country: US }
+                    package_type: mailer
+                    order_value: 31
+                    cover_amount: null
+                    export_filing_required: false
+                    signature_required: false
+                    rates:
+                      - { carrier: USPS, service: Priority Mail, token: usps_priority, amount: 9.85, estimated_days: 3, processing_fee: 5.99, total: 15.84 }
         '400': { $ref: '#/components/responses/CustomerShipmentBadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/CustomerShipmentForbidden' }
@@ -2173,9 +2198,9 @@ paths:
       description: |-
         **non-crypto programs only.** **Rate limit:** 30 a minute, shared with Create an order and Sell back a customer's card.
 
-        Ships 1-10 of a customer's vault cards in one box at a rate from Estimate a customer shipment. We re-quote the rate; the shipment's total (the postage, the insurance premium and the $5.99-per-card processing fee) goes on your statement, and nothing is paid or signed. Past your credit limit it is refused with `402 CREDIT_LIMIT`. A shipment that doesn't go through is taken off your statement.
+        Ships 1-10 of a customer's vault cards in one box at a rate from Estimate a customer shipment. We re-check the address and re-quote the rate; the shipment's total (the postage, any signature, the insurance premium and the $5.99-per-card processing fee) goes on your statement, and nothing is paid or signed. More than 10 cards go as several shipments, each paying its own fees. Every shipment is insured for its cards' full value up to $10,000; above $10,000 the value is at your risk. An address the carrier can't find is refused (`422 ADDRESS_INVALID`); a corrected one ships to the address you send. Past your credit limit it is refused with `402 CREDIT_LIMIT`. A shipment that doesn't go through is taken off your statement.
 
-        The response is the shipment (`processing`), with its `id`, as the whole body: unlike Create an order (`{ order }`) or Sell back a customer's card (`{ sellback }`), it is not wrapped. It then moves to `shipped` (with `carrier` and `tracking_number`) and `delivered`: follow it with List a customer's shipments or the `shipment.updated` webhook. A replay with the same `Idempotency-Key` answers `200` with the shipment as it stands now and `idempotent_replay: true`, and never charges twice. There is no daily limit on shipments. [Non-crypto model](/partner-api/v2/settlement).
+        The response is the shipment (`processing`), with its `id`, as the whole body: unlike Create an order (`{ order }`) or Sell back a customer's card (`{ sellback }`), it is not wrapped. It then moves to `shipped` (with `carrier` and `tracking_number`) and `delivered`, or to `exception` or `returned`: follow it with List a customer's shipments or the `shipment.updated` webhook. Every recipient is screened against US government restricted-party lists; a shipment under review stays `processing`, and one that can't ship is cancelled and taken off your statement. A replay with the same `Idempotency-Key` answers `200` with the shipment as it stands now and `idempotent_replay: true`, and never charges twice. There is no daily limit on shipments. Until its label is bought you can cancel it with Cancel a customer shipment. [Non-crypto model](/partner-api/v2/settlement).
       parameters:
         - $ref: '#/components/parameters/Customer'
         - $ref: '#/components/parameters/CustomerShipmentIdempotencyKey'
@@ -2194,7 +2219,13 @@ paths:
           description: Created. The shipment's total is on your statement.
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/CustomerShipment' }
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/CustomerShipment'
+                  - type: object
+                    required: [address_validation]
+                    properties:
+                      address_validation: { $ref: '#/components/schemas/AddressValidation' }
               example:
                 id: 80ba23e1-58ae-45d1-ba15-f88fdea1fb52
                 status: processing
@@ -2205,6 +2236,9 @@ paths:
                 cost: 22.98
                 cover_amount: 420
                 insurance_cost: 7.14
+                signature_cost: 0
+                export_filing_required: false
+                signature_required: false
                 destination_country: US
                 tracking_number: null
                 tracking_url: null
@@ -2213,6 +2247,7 @@ paths:
                 shipped_at: null
                 expected_delivery: null
                 delivered_at: null
+                address_validation: { status: valid, messages: [], suggested_address: null }
         '200':
           description: A replay of an earlier request with the same `Idempotency-Key` (`idempotent_replay` is true). Nothing is charged twice.
           content:
@@ -2230,6 +2265,7 @@ paths:
             - Any of the refusals of Estimate a customer shipment's `400`.
             - `BAD_RATE`: `rate` isn't the `carrier` and `token` of a rate from the estimate.
             - `BAD_MAX_COST`: `max_cost` is missing, not positive or over 10,000.
+            - `SIZE_REQUIRED`: a streetwear item sold by size has no size in `sizes`; `items` lists each with its `sizes_in_stock`.
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
@@ -2247,8 +2283,9 @@ paths:
           description: |-
             Nothing is created or charged.
             - `CARDS_NOT_IN_VAULT`, `CARDS_NOT_SHIPPABLE`: as on the estimate. `CARDS_NOT_SHIPPABLE` is also the answer when a card left the vault while the shipment was being created.
-            - `RATE_UNAVAILABLE`: the carrier no longer offers that rate; estimate again.
-            - `PRICE_CHANGED`: the rate, the insurance premium and the processing fee now cost more than `max_cost`. The body has the current `amount`, your `max_cost`, and its parts: `shipping_cost`, `processing_fee` and, when insured, `insurance_premium`.
+            - `SIZE_UNAVAILABLE`: a chosen size is out of stock (`card_id`, `size`, `sizes_in_stock`).
+            - `RATE_UNAVAILABLE`: the carrier no longer offers that rate (on an export, with a signature); estimate again.
+            - `PRICE_CHANGED`: the rate, any signature, the insurance premium and the processing fee now cost more than `max_cost`. The body has the current `amount`, your `max_cost`, and its parts: `shipping_cost`, `processing_fee`, and when they apply `signature_cost` and `insurance_premium`.
             - `IDEMPOTENCY_IN_PROGRESS`: a shipment with this key is still being created (`shipment_id`, `started_at`; `needs_review` when it is with our team). Wait, then retry with the same key.
             - `IDEMPOTENCY_RETRY`: an earlier attempt with this key just failed and charged nothing. Retry with the same key.
           content:
@@ -2256,11 +2293,20 @@ paths:
               schema: { $ref: '#/components/schemas/Error' }
               example: { error: The rate and the processing fee are now above your max_cost., code: PRICE_CHANGED, amount: 13.49, max_cost: 7.5, shipping_cost: 7.5, processing_fee: 5.99 }
         '422':
-          description: '`IDEMPOTENCY_KEY_REUSED`: the key was already used in your program for a different shipment, including one for another customer.'
+          description: |-
+            Nothing is created or charged.
+            - `ADDRESS_INVALID`: the carrier can't find the address. The body's `address_validation` has the carrier's `messages` and any `suggested_address`; correct it and estimate again.
+            - `IDEMPOTENCY_KEY_REUSED`: the key was already used in your program for a different shipment, including one for another customer.
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
-              example: { error: This idempotency key was already used for a different shipment., code: IDEMPOTENCY_KEY_REUSED }
+              examples:
+                address:
+                  summary: Address not found
+                  value: { error: The carrier could not validate this address. Correct it (or use the suggested address) and estimate again., code: ADDRESS_INVALID, address_validation: { status: invalid, messages: [Address is not present in the database.], suggested_address: null } }
+                key:
+                  summary: Key reused
+                  value: { error: This idempotency key was already used for a different shipment., code: IDEMPOTENCY_KEY_REUSED }
         '429':
           description: |-
             - `RATE_LIMITED`: too many requests from this key; wait `retry_after_seconds`.
@@ -2328,6 +2374,9 @@ paths:
                     cost: 22.98
                     cover_amount: 420
                     insurance_cost: 7.14
+                    signature_cost: 0
+                    export_filing_required: false
+                    signature_required: false
                     destination_country: US
                     tracking_number: '9400111899223344556677'
                     tracking_url: 'https://tools.usps.com/go/TrackConfirmAction?tRef=fullpage&tLc=2&text28777=&tLabels=9400111899223344556677'
@@ -2343,6 +2392,99 @@ paths:
         '429': { $ref: '#/components/responses/RateLimited' }
         '500': { $ref: '#/components/responses/ServerError' }
         '503': { $ref: '#/components/responses/AuthUnavailable' }
+  /api/partner/v2/customers/{customer}/shipments/{id}/cancel:
+    post:
+      tags: [Customers]
+      operationId: cancelCustomerShipment
+      x-moves-money: true
+      summary: Cancel a customer shipment
+      description: |-
+        **non-crypto programs only.** [Non-crypto model](/partner-api/v2/settlement).
+
+        No body. Until we buy the shipment's label, this cancels it: its cards go back to the customer's vault, its whole charge (the postage, any signature, the insurance premium and the processing fee) comes off your statement as one `shipping_refund` entry (`reason: partner_cancelled`), and a `shipment.updated` webhook goes out at `cancelled`. The response is the shipment at `cancelled`, with `refunded`, the amount taken off your statement.
+
+        Once the label is bought, the shipment has shipped, or it is with our team for review, it is refused with `409 SHIPMENT_NOT_CANCELLABLE`: contact us. Safe to retry: a repeat answers the same cancelled shipment with `idempotent_replay: true` and refunds nothing more, so no `Idempotency-Key` is needed.
+      parameters:
+        - $ref: '#/components/parameters/Customer'
+        - name: id
+          in: path
+          required: true
+          description: The customer shipment's `id`.
+          schema: { type: string, format: uuid }
+          example: 80ba23e1-58ae-45d1-ba15-f88fdea1fb52
+      responses:
+        '200':
+          description: Cancelled. Its charge is off your statement and its cards are back in the vault.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/CustomerShipment'
+                  - type: object
+                    required: [refunded]
+                    properties:
+                      refunded: { type: number, description: 'The amount taken off your statement, in dollars: the shipment''s `cost`. A repeat shows the same amount; nothing more is refunded.' }
+                      idempotent_replay: { type: boolean, const: true, description: 'Present when the shipment was already cancelled.' }
+              example:
+                id: 80ba23e1-58ae-45d1-ba15-f88fdea1fb52
+                status: cancelled
+                card_ids: [838a5e7f-dc62-4618-ad4a-cf015de20536]
+                carrier: USPS
+                service: Priority Mail
+                service_token: sbx_usps_priority
+                cost: 22.98
+                cover_amount: 420
+                insurance_cost: 7.14
+                signature_cost: 0
+                export_filing_required: false
+                signature_required: false
+                destination_country: US
+                tracking_number: null
+                tracking_url: null
+                created_at: '2026-11-24T18:20:02.114+00:00'
+                status_updated_at: '2026-11-24T18:31:40.208+00:00'
+                shipped_at: null
+                expected_delivery: null
+                delivered_at: null
+                refunded: 22.98
+        '400':
+          description: |-
+            - `NOT_PARTNER_SETTLED`: your program pays through customer wallets; contact CatchBack support to cancel a wallet shipment.
+            - `BAD_CUSTOMER`: `customer` isn't 1-128 characters of `A-Za-z0-9_.:-`, or is only dots.
+            - `BAD_SHIPMENT_ID`: `id` isn't a shipment id (a UUID).
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+              example: { error: id is not a shipment id, code: BAD_SHIPMENT_ID }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404':
+          description: |-
+            - `CUSTOMER_NOT_FOUND`: no customer with that id has bought from your program.
+            - `SHIPMENT_NOT_FOUND`: no shipment with that id for this customer.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+              example: { error: No shipment with that id for this customer., code: SHIPMENT_NOT_FOUND }
+        '409':
+          description: |-
+            Nothing changes.
+            - `SHIPMENT_NOT_CANCELLABLE`: its label has been bought, it has shipped, or it is with our team for review. Contact us.
+            - `SHIPMENT_IN_PROGRESS`: it is still being created; retry the cancel shortly.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+              example: { error: 'This shipment can no longer be cancelled: its label has been bought or it has shipped.', code: SHIPMENT_NOT_CANCELLABLE }
+        '429': { $ref: '#/components/responses/RateLimited' }
+        '500': { $ref: '#/components/responses/ServerError' }
+        '503':
+          description: |-
+            - `CANCEL_INCOMPLETE`: it is cancelled and its charge is off your statement, but its cards are not back in the vault yet. Retry the same call to finish (`shipment_id` names it).
+            - `AUTH_UNAVAILABLE`.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+              example: { error: 'The shipment is cancelled and its charge is off your statement, but its cards are not back in the vault yet. Retry this call to finish.', code: CANCEL_INCOMPLETE, shipment_id: 80ba23e1-58ae-45d1-ba15-f88fdea1fb52 }
   /api/partner/v2/customers/{customer}/rewards:
     get:
       tags: [Customers]
@@ -3144,11 +3286,11 @@ paths:
     post:
       tags: [Sandbox]
       operationId: sandboxShip
-      summary: Mark a shipment shipped or delivered
+      summary: Move a shipment along
       description: |-
         **Sandbox only: `404` in production.**
 
-        Plays our shipping team, so you can build and test your tracking screens. `shipped` marks a burned shipment shipped, with a test USPS tracking number, a tracking link, `shipped_at` and an `expected_delivery` three days out; `delivered` then sets `delivered_at`. Read the result with Get a shipment. It also delivers any webhooks the change produced.
+        Plays our shipping team and the carrier, so you can build and test your tracking screens. `shipped` marks a burned shipment shipped, with a test USPS tracking number, a tracking link, `shipped_at` and an `expected_delivery` three days out; `delivered` then sets `delivered_at`. A shipped shipment also takes `exception` (a failed delivery attempt or a hold) or `returned` (on its way back to us), and an `exception` can still move on to `delivered` or `returned`. Read the result with Get a shipment. It also delivers any webhooks the change produced.
 
         On a non-crypto program, `{id}` is a customer shipment's `id` from Create a customer shipment (there is nothing to burn); read the result with List a customer's shipments.
       parameters:
@@ -3166,7 +3308,7 @@ paths:
               type: object
               required: [status]
               properties:
-                status: { type: string, enum: [shipped, delivered] }
+                status: { type: string, enum: [shipped, delivered, returned, exception] }
             example: { status: shipped }
       responses:
         '200':
@@ -3178,16 +3320,16 @@ paths:
                 required: [ok, status, webhooks]
                 properties:
                   ok: { type: boolean, const: true }
-                  status: { type: string, enum: [shipped, delivered], description: 'The status you set.' }
+                  status: { type: string, enum: [shipped, delivered, returned, exception], description: 'The status you set.' }
                   replay: { type: boolean, const: true, description: 'Present when the shipment already had that status; nothing changed.' }
                   webhooks: { $ref: '#/components/schemas/SandboxWebhookDeliveries' }
               example: { ok: true, status: shipped, webhooks: { delivered: 1, retrying: 0 } }
         '400':
-          description: '`status` isn''t `shipped` or `delivered` (no `code`).'
+          description: '`status` isn''t `shipped`, `delivered`, `returned` or `exception` (no `code`).'
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
-              example: { error: "status must be 'shipped' or 'delivered'" }
+              example: { error: "status must be 'shipped', 'delivered', 'returned' or 'exception'" }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404':
@@ -3202,7 +3344,7 @@ paths:
           description: |-
             - `NOT_BURNED`: the shipment has no shipping order yet: burn every token, then tick.
             - `NOT_CREATED`: non-crypto program: that customer shipment was never created (it was refused, or is still being created).
-            - `BAD_TRANSITION`: a shipment only moves `processing` → `shipped` → `delivered`, one step at a time; `status` says where it is. Sending the status it already has changes nothing and answers `200` with `replay: true`.
+            - `BAD_TRANSITION`: a shipment only moves forward: `processing` → `shipped` → `delivered`, `returned` or `exception`, and `exception` → `delivered` or `returned`; `status` says where it is. Sending the status it already has changes nothing and answers `200` with `replay: true`.
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
@@ -3439,7 +3581,7 @@ webhooks:
       operationId: nftShipmentUpdatedEvent
       summary: Shipment updated
       description: |-
-        **We send this to your webhook URL.** Crypto Wallet model only — a Non-crypto program's shipment event is `shipment.updated`. A shipment was paid (`ready`), a token was burned (`redeemed`), or the box moved: `fulfilment.status` `pending`, `processing`, `shipped`, `delivered`, `cancelled`, `needs_review`.
+        **We send this to your webhook URL.** Crypto Wallet model only — a Non-crypto program's shipment event is `shipment.updated`. A shipment was paid (`ready`), a token was burned (`redeemed`), or the box moved: `fulfilment.status` `pending`, `processing`, `shipped`, `delivered`, `exception`, `returned`, `cancelled`, `needs_review`.
 
         `data.shipment` has the fields of the one-token shape: `quote_id`, `token_id`, `status`, `shipping_cost`, `holder`, `expires_at`, `paid_at`, `payment_refund_due`, `payment_method`, `burn` and `fulfilment`, plus `shipment_id`: the box's id on a multi-token shipment, else the token's `quote_id`. Each event is about one token (its `quote_id`). When a multi-token box moves (`fulfilment` changes), every token burned into it gets its own event, with the same `shipment_id`, and `shipping_cost` is the whole box's postage. Get a shipment with `shipment_id` or any `quote_id` returns the whole box. On Solana `burn` is null in the event: fetch the GET for a fresh transaction. A burn window lapsing sends no event. Setup, signatures and retries: [Webhooks](/partner-api/v2/webhooks).
       security:
@@ -3504,7 +3646,7 @@ webhooks:
       operationId: shipmentUpdatedEvent
       summary: Shipment updated (Non-crypto model)
       description: |-
-        **We send this to your webhook URL.** Non-crypto model only — a Crypto Wallet program's shipment event is `nft_shipment.updated`. A customer shipment was created (`processing`, its first event) or moved (`shipped`, `delivered`, `cancelled`); `data.shipment` is the shipment as List a customer's shipments returns it, plus `customer`. Setup, signatures and retries: [Webhooks](/partner-api/v2/webhooks).
+        **We send this to your webhook URL.** Non-crypto model only — a Crypto Wallet program's shipment event is `nft_shipment.updated`. A customer shipment was created (`processing`, its first event) or moved (`shipped`, `delivered`, `exception`, `returned`, `cancelled`); each change sends one. `data.shipment` is the shipment as List a customer's shipments returns it, without `destination_country` and `address_removed`, plus `customer`. Setup, signatures and retries: [Webhooks](/partner-api/v2/webhooks).
       security:
         - {}
       parameters:
@@ -3539,16 +3681,26 @@ webhooks:
               created_at: '2026-11-17T16:04:02.010Z'
               data:
                 shipment:
-                  id: shp_7f3a9c21
-                  status: shipped
-                  customer: cust_4821
-                  fulfilment:
-                    status: shipped
-                    carrier: USPS
-                    service: Priority Mail
-                    tracking_number: '9400111899223456789012'
-                    tracking_url: https://tools.usps.com/go/TrackConfirmAction?tLabels=9400111899223456789012
-                    shipped_at: '2026-11-17T16:02:11.000Z'
+                  id: 80ba23e1-58ae-45d1-ba15-f88fdea1fb52
+                  status: returned
+                  customer: user-1842
+                  card_ids: [838a5e7f-dc62-4618-ad4a-cf015de20536]
+                  carrier: USPS
+                  service: Priority Mail
+                  service_token: usps_priority
+                  cost: 22.98
+                  cover_amount: 420
+                  insurance_cost: 7.14
+                  signature_cost: 0
+                  export_filing_required: false
+                  signature_required: false
+                  tracking_number: '9400111899223456789012'
+                  tracking_url: https://tools.usps.com/go/TrackConfirmAction?tLabels=9400111899223456789012
+                  created_at: '2026-11-17T15:20:02.114+00:00'
+                  status_updated_at: '2026-11-21T16:02:11+00:00'
+                  shipped_at: '2026-11-17T16:02:11+00:00'
+                  expected_delivery: '2026-11-20'
+                  delivered_at: null
       responses:
         '200': { $ref: '#/components/responses/WebhookAck' }
   reward.granted:
@@ -3855,9 +4007,10 @@ components:
         - `BAD_TOKEN_IDS`: `token_ids` isn't a list of 1-25 distinct decimal token id strings (Estimate a shipment only).
         - `BAD_HOLDER`: `holder` is not a wallet address on your mint chain.
         - `BAD_ADDRESS`: the shipping address is invalid; `fields` maps each bad field to a message.
+        - `ADDRESS_NOT_LATIN`: an address field isn't in Latin script (carriers print labels in Latin letters only; accents are fine); `fields` names each one.
         - `NOT_SHIPPABLE`: an item can't ship.
         - `PARTNER_GOODS`: the item is held by its brand partner and can't ship through CatchBack; it can still be sold back.
-        - `COUNTRY_NOT_SUPPORTED`: we don't ship to that country.
+        - `COUNTRY_NOT_SUPPORTED`: we don't ship to that country, and never to Cuba, Iran, North Korea, Russia or Syria.
         - `OVER_CUSTOMS_CAP`: the items are worth more than we can ship internationally.
 
         A refusal about particular tokens lists them in `token_ids`.
@@ -3874,6 +4027,7 @@ components:
         - `BAD_TOKEN_IDS`: `token_ids` isn't a list of 1-25 distinct decimal token id strings (Create a shipment only).
         - `BAD_HOLDER`: `holder` is not a wallet address on your mint chain.
         - `BAD_ADDRESS`: the shipping address is invalid; `fields` maps each bad field to a message.
+        - `ADDRESS_NOT_LATIN`: an address field isn't in Latin script (carriers print labels in Latin letters only; accents are fine); `fields` names each one.
         - `BAD_COVER`: `cover_amount` isn't a positive dollar amount with at most two decimals (multi-token shipments only; it is otherwise ignored).
         - `BAD_MAX_COST`: `max_cost` missing or not positive.
         - `NOT_SHIPPABLE`, `PARTNER_GOODS`, `COUNTRY_NOT_SUPPORTED`, `OVER_CUSTOMS_CAP`: as on the estimate.
@@ -3910,6 +4064,14 @@ components:
         application/json:
           schema: { $ref: '#/components/schemas/Error' }
           example: { error: This Idempotency-Key was already used for a different shipment., code: IDEMPOTENCY_KEY_REUSED }
+    ShipmentCreateUnprocessable:
+      description: |-
+        - `IDEMPOTENCY_KEY_REUSED`: the key was already used for a different shipment.
+        - `ADDRESS_INVALID`: the carrier can't find the address. The body's `address_validation` has the carrier's `messages` and any `suggested_address`; correct it and estimate again. Nothing is created or charged.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+          example: { error: The carrier could not validate this address. Correct it (or use the suggested address) and estimate again., code: ADDRESS_INVALID, address_validation: { status: invalid, messages: [Address is not present in the database.], suggested_address: null } }
     CustomerBadRequest:
       description: |-
         - `NOT_PARTNER_SETTLED`: your program pays through customer wallets; use the wallet, token and shipment operations.
@@ -3940,8 +4102,9 @@ components:
         - `BAD_CUSTOMER`: `customer` isn't 1-128 characters of `A-Za-z0-9_.:-`, or is only dots.
         - `BAD_CARD_IDS`: `card_ids` isn't a list of 1-10 distinct card ids from the vault.
         - `BAD_ADDRESS`: the address is invalid (control or invisible characters, or a US `state` that isn't a state or territory, included); `fields` maps each bad field to a message.
+        - `ADDRESS_NOT_LATIN`: an address field isn't in Latin script (carriers print labels in Latin letters only; accents are fine); `fields` names each one.
         - `PARTNER_GOODS`: an item is held by its brand partner and can't ship through CatchBack; it can still be sold back.
-        - `COUNTRY_NOT_SUPPORTED`: we don't ship to that country.
+        - `COUNTRY_NOT_SUPPORTED`: we don't ship to that country, and never to Cuba, Iran, North Korea, Russia or Syria.
         - `OVER_CUSTOMS_CAP`: a card's value couldn't be confirmed for customs. An export over $2,500 is accepted, with `export_filing_required`.
       content:
         application/json:
@@ -4146,6 +4309,8 @@ components:
         - BAD_LIMIT
         - BAD_STATUS
         - BAD_ADDRESS
+        - ADDRESS_NOT_LATIN
+        - ADDRESS_INVALID
         - BAD_CARD_IDS
         - BAD_RATE
         - BAD_PARTNER_USER_REF
@@ -4207,6 +4372,13 @@ components:
         - IDEMPOTENCY_RETRY
         - SHIPMENT_OUTCOME_UNKNOWN
         - SHIPMENT_NOT_CREATED
+        - SHIPMENT_NOT_FOUND
+        - SHIPMENT_NOT_CANCELLABLE
+        - SHIPMENT_IN_PROGRESS
+        - CANCEL_INCOMPLETE
+        - BAD_SHIPMENT_ID
+        - SIZE_REQUIRED
+        - SIZE_UNAVAILABLE
         - NOT_CREATED
         - TOO_MANY_UNPAID_ORDERS
         - SELLBACK_REFUSED
@@ -4955,7 +5127,7 @@ components:
         burn_tx: { type: [string, 'null'] }
     ShipmentAddress:
       type: object
-      description: No field may hold a control character or an invisible formatting character (zero-width, direction overrides). A US `state` must be a state or territory, as its code (`CA`) or name.
+      description: No field may hold a control character or an invisible formatting character (zero-width, direction overrides). A US `state` must be a state or territory, as its code (`CA`) or name. `name`, `address1`, `address2`, `city`, `state` and `zip` must be in Latin script, as carriers print labels (accents are fine), or it is `400 ADDRESS_NOT_LATIN`.
       required: [name, address1, city, country]
       properties:
         name: { type: string, maxLength: 100 }
@@ -5001,17 +5173,42 @@ components:
         token: { type: string, description: 'Pass it back as `rate.token`.' }
         amount: { type: number, description: 'The carrier rate (the postage).' }
         estimated_days: { type: [integer, 'null'] }
-        cover_available: { type: boolean, description: 'Always `true`: a service that can''t be insured is not offered.' }
+        cover_available: { type: boolean, description: 'Present, and always `true`, when the shipment is insured: a service that can''t be insured is not offered. Left out at $100 or less, with `insurance_premium`.' }
         insurance_premium: { type: number, description: 'The insurance premium on this rate. Present when the items are worth over $100: they are insured for their full value, up to $10,000.' }
         processing_fee: { type: number, description: 'The card processing fee: $5.99 for each token in the shipment.' }
         total: { type: number, description: 'What the holder pays: the rate, the insurance premium and the processing fee. Pass it as `max_cost`.' }
     ShippingRates:
       type: object
-      required: [rates]
+      required: [rates, address_validation]
       properties:
         rates:
           type: array
           items: { $ref: '#/components/schemas/ShippingRate' }
+        address_validation: { $ref: '#/components/schemas/AddressValidation' }
+    AddressValidation:
+      type: object
+      description: The carrier's check of the address. [Address checks and screening](/partner-api/v2/shipping#address-checks-and-screening).
+      required: [status, messages, suggested_address]
+      properties:
+        status:
+          type: string
+          enum: [valid, corrected, invalid, unverified]
+          description: '`valid`: found as sent. `corrected`: found after the carrier standardised it; `suggested_address` is what it would use, and create ships whichever you send. `invalid`: the carrier can''t find it; create refuses it with `422 ADDRESS_INVALID`. `unverified`: the check was unavailable; create ships it as sent.'
+        messages:
+          type: array
+          items: { type: string }
+          description: What the carrier said, if anything.
+        suggested_address:
+          type: [object, 'null']
+          description: 'On `corrected`: the address the carrier would use. Offer it to your customer as "did you mean". It has no `name` or `phone`: keep the ones you sent.'
+          required: [address1, address2, city, state, zip, country]
+          properties:
+            address1: { type: string }
+            address2: { type: [string, 'null'] }
+            city: { type: string }
+            state: { type: [string, 'null'] }
+            zip: { type: [string, 'null'] }
+            country: { type: string }
     TokenShipmentCreateFields:
       type: object
       required: [holder, address, rate, max_cost]
@@ -5071,8 +5268,8 @@ components:
       properties:
         status:
           type: string
-          enum: [pending, processing, shipped, delivered, cancelled, needs_review]
-          description: '`pending`: burns seen, the shipping order is being created. `processing`: being packed. `shipped`: on its way, with tracking. `delivered`. `cancelled`: by our team (rare); contact us. `needs_review`: we couldn''t create the shipment; our team resolves it.'
+          enum: [pending, processing, shipped, delivered, exception, returned, cancelled, needs_review]
+          description: '`pending`: burns seen, the shipping order is being created. `processing`: being packed (or with our team for review). `shipped`: on its way, with tracking. `delivered`. `exception`: the carrier reported a problem (a failed delivery attempt, a customs or address hold); it can still move on to `delivered` or `returned`. `returned`: the carrier is sending it back to us. `cancelled`: by our team (rare); contact us. `needs_review`: we couldn''t create the shipment; our team resolves it.'
         carrier: { type: [string, 'null'] }
         service: { type: [string, 'null'] }
         tracking_number: { type: [string, 'null'] }
@@ -5549,26 +5746,29 @@ components:
         cover_amount: { $ref: '#/components/schemas/CoverAmount' }
     CustomerShippingRate:
       type: object
-      required: [carrier, service, token, amount, estimated_days, cover_available, processing_fee, total]
+      required: [carrier, service, token, amount, estimated_days, processing_fee, total]
       properties:
         carrier: { type: string }
         service: { type: string }
         token: { type: string, description: 'Pass it back as `rate.token`.' }
         amount: { type: number, description: 'The postage. On an export with `export_filing_required`, the live carrier rate plus 15%.' }
         estimated_days: { type: [integer, 'null'] }
-        cover_available: { type: boolean, description: 'Always `true`: a service that can''t be insured is not offered.' }
+        cover_available: { type: boolean, description: 'Present, and always `true`, when the shipment is insured: a service that can''t be insured is not offered. Left out at $100 or less, with `insurance_premium`.' }
         insurance_premium: { type: number, description: 'The insurance premium on this rate. Present when the shipment is insured (`cover_amount` isn''t null).' }
+        signature_cost: { type: number, description: 'Present when `signature_required`: the carrier''s signature surcharge plus 15%, `0` where the service includes a signature. Included in `total`.' }
         processing_fee: { type: number, description: 'The card processing fee: $5.99 for each card in the shipment.' }
-        total: { type: number, description: 'What the shipment costs, and what goes on your statement: the postage, the insurance premium and the processing fee. Pass it as `max_cost`.' }
+        total: { type: number, description: 'What the shipment costs, and what goes on your statement: the postage, any `signature_cost`, the insurance premium and the processing fee. Pass it as `max_cost`. Never includes import duties or taxes: the recipient pays them on delivery.' }
     CustomerShippingRates:
       type: object
-      required: [destination_country, package_type, order_value, cover_amount, export_filing_required, rates]
+      required: [destination_country, address_validation, package_type, order_value, cover_amount, export_filing_required, signature_required, rates]
       properties:
         destination_country: { type: string }
+        address_validation: { $ref: '#/components/schemas/AddressValidation' }
         package_type: { type: string }
         order_value: { type: number, description: 'What the cards are worth, in dollars.' }
         cover_amount: { type: [number, 'null'], description: 'What the shipment is insured for: the cards'' full value, up to $10,000. Null when they are worth $100 or less (not insured).' }
         export_filing_required: { type: boolean, description: '`true` when the destination is outside the US and Canada and the cards are worth over $2,500. Only express services (UPS and DHL Express) are offered then, at the live carrier rate plus 15% on the postage, and our shipping team files the US export declaration (AES/EEI) before it ships. `false` otherwise.' }
+        signature_required: { type: boolean, description: '`true` when the parcel needs a signature on delivery: every export with `export_filing_required`. Each rate then has a `signature_cost`, and a service that can''t carry a signature is not offered.' }
         rates:
           type: array
           items: { $ref: '#/components/schemas/CustomerShippingRate' }
@@ -5585,27 +5785,34 @@ components:
           properties:
             carrier: { type: string, maxLength: 100 }
             token: { type: string, maxLength: 100 }
-        max_cost: { type: number, exclusiveMinimum: 0, maximum: 10000, description: 'The most the shipping may cost, in dollars: the estimate rate''s `total` (the postage, the insurance premium and the processing fee). If the re-quote is higher, nothing is created (`PRICE_CHANGED`).' }
+        max_cost: { type: number, exclusiveMinimum: 0, maximum: 10000, description: 'The most the shipping may cost, in dollars: the estimate rate''s `total` (the postage, any signature, the insurance premium and the processing fee). If the re-quote is higher, nothing is created (`PRICE_CHANGED`).' }
+        sizes:
+          type: object
+          additionalProperties: { type: string }
+          description: 'For a streetwear item sold by size: `{ "<card_id>": "M" }`, the size each ships in. Missing for such an item is `400 SIZE_REQUIRED`; ignored for anything else.'
         cover_amount: { $ref: '#/components/schemas/CoverAmount' }
     CustomerShipment:
       type: object
       description: A customer shipment. Never the address.
-      required: [id, status, card_ids, carrier, service, service_token, cost, cover_amount, insurance_cost, destination_country, tracking_number, tracking_url, created_at, status_updated_at, shipped_at, expected_delivery, delivered_at]
+      required: [id, status, card_ids, carrier, service, service_token, cost, cover_amount, insurance_cost, signature_cost, export_filing_required, signature_required, destination_country, tracking_number, tracking_url, created_at, status_updated_at, shipped_at, expected_delivery, delivered_at]
       properties:
-        id: { type: string, format: uuid, description: 'The shipment. In the sandbox, pass it to Mark a shipment shipped or delivered.' }
+        id: { type: string, format: uuid, description: 'The shipment. In the sandbox, pass it to Move a shipment along.' }
         status:
           type: string
-          enum: [pending, processing, shipped, delivered, cancelled, needs_review]
-          description: '`pending`: being created. `processing`: created and being packed. `shipped`: on its way, with tracking. `delivered`. `cancelled`: by our team (rare); contact us. `needs_review`: we couldn''t confirm it; our team resolves it.'
+          enum: [pending, processing, shipped, delivered, exception, returned, cancelled, needs_review]
+          description: '`pending`: being created. `processing`: created and charged; being packed, or with our team for review. `shipped`: on its way, with tracking. `delivered`. `exception`: the carrier reported a problem (a failed delivery attempt, a customs or address hold); it can still move on to `delivered` or `returned`. `returned`: the carrier is sending it back to us; we re-ship it or return the cards to the vault. `cancelled`: by you (Cancel a customer shipment) or by us; its charge comes off your statement. `needs_review`: we couldn''t confirm it; our team resolves it. [Shipment statuses](/partner-api/v2/settlement#shipment-statuses).'
         card_ids:
           type: array
           items: { type: string }
         carrier: { type: [string, 'null'] }
         service: { type: [string, 'null'] }
         service_token: { type: [string, 'null'], description: 'The rate''s `token`.' }
-        cost: { type: [number, 'null'], description: 'What went on your statement: the postage, the insurance premium and the card processing fee ($5.99 for each card).' }
+        cost: { type: [number, 'null'], description: 'What went on your statement: the postage, any signature, the insurance premium and the card processing fee ($5.99 for each card).' }
         cover_amount: { type: [number, 'null'], description: 'What the shipment is insured for: the cards'' full value, up to $10,000. Null when they are worth $100 or less (not insured).' }
         insurance_cost: { type: [number, 'null'], description: 'The insurance premium (0 when not insured).' }
+        signature_cost: { type: [number, 'null'], description: 'The signature charge in `cost` (0 when none).' }
+        export_filing_required: { type: boolean, description: '`true` for an export over $2,500 outside the US and Canada: we file the US export declaration before it ships.' }
+        signature_required: { type: boolean, description: '`true` when the parcel needs a signature on delivery (every such export).' }
         destination_country: { type: string }
         tracking_number: { type: [string, 'null'] }
         tracking_url: { type: [string, 'null'], description: 'The carrier''s own tracking page.' }
@@ -5655,9 +5862,9 @@ components:
         pack_type: { type: string, description: 'On `order`, `reward_order` and `order_refund`: the pack (on `reward_order`, the reward pack opened).' }
         idempotency_key: { type: string, description: 'On `order`, `reward_order` and `order_refund`: your own order id, the Idempotency-Key you sent (the Order''s `order_id`).' }
         shipment_id: { type: string, description: 'On `shipping` and `shipping_refund`: the customer shipment''s `id`.' }
-        reason: { type: [string, 'null'], description: 'On `order_refund` and `shipping_refund`: why.' }
+        reason: { type: [string, 'null'], description: 'On `order_refund` and `shipping_refund`: why (`partner_cancelled` for a shipment you cancelled).' }
         period: { type: [string, 'null'], description: 'On `revenue_share`: the month (`YYYY-MM`) or week (`YYYY-Www`) it is for.' }
-        note: { type: [string, 'null'], description: 'On `payment` and `adjustment`. A `payment` is positive when CatchBack paid you, negative when you paid us.' }
+        note: { type: [string, 'null'], description: 'On `payment` and `adjustment`: what it is for. A `payment` is positive when CatchBack paid you, negative when you paid us. An `adjustment` is a correction we make, such as a claim payout, the postage to return or re-ship an undeliverable parcel, or a goodwill credit.' }
     SettlementStatement:
       type: object
       required: [owed, credit_limit, available, customer_daily_limit, daily_limit, cadence, period, entries, next_cursor]

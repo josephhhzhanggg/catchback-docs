@@ -9,15 +9,16 @@ description: "Ship the physical item: estimate, pay once for 1-25 tokens in one 
 
 ## What shipping costs
 
-Every shipment, on both integration models, is made of up to three parts:
+Every shipment, on both integration models, is made of up to three parts, plus a signature on a high-value export:
 
 | Part | What it is | On each rate |
 |---|---|---|
 | Postage | The carrier's price for the box. Paid once per box, however many items are in it. | `amount` |
 | Card processing fee | **$5.99 for each item** in the box. | `processing_fee` |
 | Insurance | Every shipment worth over $100 is insured for its items' full value, up to $10,000. See [Insurance](#insurance). | `insurance_premium` |
+| Signature | Non-crypto model only: an export over $2,500 outside the US and Canada needs a signature on delivery. See [Exports over $2,500](/partner-api/v2/settlement#high-value-exports). | `signature_cost` |
 
-The estimate adds them up for you as **`total`**: that is the shipment's price. Show it to your customer, and send it as `max_cost` when you create the shipment. If the price goes up before then, nothing is charged: you get `409 PRICE_CHANGED` with the new `amount` and its parts (`shipping_cost`, `processing_fee`, and `insurance_premium` when there is cover), so you can show the new price and try again.
+The estimate adds them up for you as **`total`**: that is the shipment's price. Show it to your customer, and send it as `max_cost` when you create the shipment. If the price goes up before then, nothing is charged: you get `409 PRICE_CHANGED` with the new `amount` and its parts (`shipping_cost`, `processing_fee`, and `insurance_premium` and `signature_cost` when they apply), so you can show the new price and try again.
 
 For example, with $9.85 postage and items worth $100 or less (no insurance):
 
@@ -27,6 +28,8 @@ For example, with $9.85 postage and items worth $100 or less (no insurance):
 | 3 cards | **$27.82** ($9.85 + 3 × $5.99) |
 
 A card worth $420 at $9.85 postage and a $7.14 premium is **$22.98** ($9.85 + $7.14 + $5.99).
+
+**Import duties and taxes are not in `total`.** International shipments go out duties unpaid (DDU): the recipient pays any import duties, taxes and the carrier's clearance fees on delivery. Tell your customers before they ship; a parcel whose duties aren't paid comes back to us.
 
 Who pays depends on your model: on the Crypto Wallet model the holder pays the `total` before the box ships; on the [Non-crypto model](/partner-api/v2/settlement#ship-estimate-then-create) the `total` goes on your statement, and you charge your customer however you choose.
 
@@ -88,14 +91,74 @@ One shipment carries **1 to 25 tokens** held by one wallet, in one box, for one 
 - No field may hold a control character or an invisible formatting character (zero-width, direction overrides).
 - A US `state` must be a state or territory, as its code (`CA`) or name (`California`).
 - An invalid address is `400 BAD_ADDRESS`, with `fields` mapping each bad field to a message.
+- The fields a carrier prints must be in Latin script, and every estimate returns the carrier's check of the address: see [Address checks and screening](#address-checks-and-screening).
 - We never return the delivery address or the shipping label.
+
+## Address checks and screening
+
+These checks run on every shipment estimate and create, on both [integration models](/partner-api/v2/integration-models).
+
+### Latin script
+
+Carriers print labels in Latin letters only, so `name`, `address1`, `address2`, `city`, `state` and `zip` must be romanized. Accents are fine (`Zürich`, `José`); Hangul, Chinese, Japanese, Cyrillic, Arabic and other scripts are not. Such an address is refused before anything is quoted, with `400 ADDRESS_NOT_LATIN` and `fields` naming each field:
+
+```json
+{
+  "error": "Write the address in Latin letters (romanized), as a carrier label needs: name, address1.",
+  "code": "ADDRESS_NOT_LATIN",
+  "fields": { "name": "Use Latin letters (A-Z): carriers print labels in Latin script only", "address1": "Use Latin letters (A-Z): carriers print labels in Latin script only" }
+}
+```
+
+### Carrier validation
+
+Every estimate returns `address_validation`, the carrier's check of the address:
+
+| `status` | Meaning | On create |
+|---|---|---|
+| `valid` | Found as sent. | Ships. |
+| `corrected` | Found, after the carrier standardised it. `suggested_address` is what it would use: show it to your customer as "did you mean", and send whichever they choose. | Ships to the address you send. |
+| `invalid` | The carrier can't find it; `messages` says why. | Refused with `422 ADDRESS_INVALID`. Nothing is created or charged. |
+| `unverified` | The check was unavailable just then. | Ships as sent: it never blocks a shipment. |
+
+```json
+"address_validation": {
+  "status": "corrected",
+  "messages": ["The spelling of the city name and/or state abbreviation has been corrected to the standard spelling."],
+  "suggested_address": { "address1": "215 Clayton St", "address2": null, "city": "San Francisco", "state": "CA", "zip": "94117-1913", "country": "US" }
+}
+```
+
+`suggested_address` has no `name` or `phone`: keep the ones you sent. Outside the US, `corrected` is common: the carrier fills in the district or province (`396 Seocho-daero, Seoul 06619` comes back with `city: "Seocho-gu"`, `state: "Seoul"`). Create checks the address again, and refuses one the carrier can't find:
+
+```json
+{
+  "error": "The carrier could not validate this address. Correct it (or use the suggested address) and estimate again.",
+  "code": "ADDRESS_INVALID",
+  "address_validation": { "status": "invalid", "messages": ["Address is not present in the database."], "suggested_address": null }
+}
+```
+
+A result is kept for a week per address (case and spacing don't matter), so an estimate and its create agree.
+
+### Countries
+
+We never ship to a comprehensively sanctioned country: Cuba, Iran, North Korea, Russia or Syria. Those, and any country we don't ship to, are `400 COUNTRY_NOT_SUPPORTED`.
+
+### Recipient screening
+
+Every shipment's recipient is screened against US government restricted-party lists. A possible match is never refused at create: the shipment is created and charged as usual, and stays `processing` while our team reviews it. If it can't ship, we cancel it (`cancelled`), and its charge comes off your statement on the [Non-crypto model](/partner-api/v2/settlement#cancel-a-shipment); on the Crypto Wallet model, contact us.
+
+### In the sandbox
+
+The sandbox has no carrier check: a street (`address1`) containing `INVALID` is `invalid`; a street written all in lowercase (`1 market st`) is `corrected`, with the street and city in title case as the `suggested_address`; anything else is `valid`. A recipient `name` containing `sanctioned` (for example `Sanctioned Test Person`) is held for review, so the shipment stays `processing`.
 
 ## Insurance
 
-Insurance is not optional. Every shipment is insured for its items' full value, up to $10,000 (our insurer's cap). Items worth $100 or less are not insured: the carrier's own coverage covers that much.
+Insurance is not optional. Every shipment is insured for its items' full value, up to $10,000 (our insurer's cap). Items worth $100 or less are not insured: the carrier's own coverage covers that much, and the rate has no `insurance_premium`. On a shipment worth more than $10,000, only $10,000 is insured: the value above it is at your risk (and your customer's), so split a box of very valuable items into several shipments if you want each fully covered.
 
 - The premium is part of each rate's `total`, shown as `insurance_premium`, and is paid with the shipment.
-- Every rate offered can be insured (`cover_available` is `true`): a service that can't be insured is not offered.
+- Every rate offered can be insured (`cover_available` is `true` on every insured rate): a service that can't be insured is not offered.
 - `cover_amount` in a request is still accepted, and ignored. Only creating a customer or multi-token shipment still checks it (`400 BAD_COVER` when malformed) and compares it on a replay.
 - **In the sandbox** insurance is priced at a flat 1.7% of the insured value, rounded to cents: a $420 card's premium is $7.14.
 
@@ -142,10 +205,12 @@ If not every token was burned within the 24 hours, the shipment shows `status: "
 | `processing` | With our shipping team, being packed |
 | `shipped` | On its way: `carrier`, `service`, `tracking_number`, `tracking_url`, `shipped_at` and `expected_delivery` are set |
 | `delivered` | Delivered; `delivered_at` is set |
+| `exception` | The carrier reported a problem: a failed delivery attempt, a customs or address hold. It can still move on to `delivered` or `returned` |
+| `returned` | The carrier is sending it back to us, for example because it couldn't be delivered or the import duties weren't paid; contact us |
 | `cancelled` | Cancelled by our team (rare); contact us |
 | `needs_review` | We couldn't create the shipment; our team resolves it |
 
-`expected_delivery` is a date (`YYYY-MM-DD`), not a moment. Show your customer `tracking_url` (the carrier's own tracking page).
+`expected_delivery` is a date (`YYYY-MM-DD`), not a moment. Show your customer `tracking_url` (the carrier's own tracking page). `fulfilment.status` stays `processing` while a shipment is with our team for review (see [Recipient screening](#recipient-screening)).
 
 ## What can't ship
 
@@ -153,7 +218,7 @@ If not every token was burned within the 24 hours, the shipment shows `status: "
 |---|---|
 | `NOT_SHIPPABLE` | This item can't ship |
 | `PARTNER_GOODS` | The item is held by its brand partner and can't ship through CatchBack; it can still be sold back |
-| `COUNTRY_NOT_SUPPORTED` | We don't ship to that country |
+| `COUNTRY_NOT_SUPPORTED` | We don't ship to that country, and never to Cuba, Iran, North Korea, Russia or Syria |
 | `OVER_CUSTOMS_CAP` | The items are worth more than we can ship internationally |
 | `TOKEN_IN_SHIPMENT` | A token already has a paid shipment waiting for its burn: burn or renew that shipment instead |
 

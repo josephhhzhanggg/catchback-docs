@@ -63,9 +63,9 @@ On weekly settlement a closed week or month also has its `reconciliation`: what 
     <ResponseField name="card_id" type="string">On `sellback`: the card sold.</ResponseField>
     <ResponseField name="sellback_id" type="string">On `sellback`: the sale's `transaction_id`.</ResponseField>
     <ResponseField name="shipment_id" type="string">On `shipping` and `shipping_refund`: the customer shipment's `id`.</ResponseField>
-    <ResponseField name="reason" type="string | null">On `order_refund` and `shipping_refund`: why.</ResponseField>
+    <ResponseField name="reason" type="string | null">On `order_refund` and `shipping_refund`: why (`partner_cancelled` for a shipment you [cancelled](/partner-api/v2/endpoints/cancel-customer-shipment)).</ResponseField>
     <ResponseField name="period" type="string | null">On `revenue_share`: the month (`YYYY-MM`) or week (`YYYY-Www`) it is for.</ResponseField>
-    <ResponseField name="note" type="string | null">On `payment` and `adjustment`. A `payment` is positive when CatchBack paid you and negative when you paid us.</ResponseField>
+    <ResponseField name="note" type="string | null">On `payment` and `adjustment`: what it is for. A `payment` is positive when CatchBack paid you and negative when you paid us. An `adjustment` is a correction we make, such as a claim payout, the postage to return or re-ship an undeliverable parcel, or a goodwill credit.</ResponseField>
   </Expandable>
 </ResponseField>
 <ResponseField name="next_cursor" type="string | null">Null on the last page.</ResponseField>

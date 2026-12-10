@@ -63,6 +63,8 @@ Every wallet is checked against the US Treasury (OFAC) sanctions list of digital
 
 A match is a `403 WALLET_REFUSED` (or a payout `held`). If screening is briefly unavailable we fail closed: `503 SCREENING_UNAVAILABLE` on a request, or a payout `held` until it can be checked.
 
+Shipments are screened too, on both models: every shipment's recipient is screened against US government restricted-party lists, and we never ship to Cuba, Iran, North Korea, Russia or Syria (`400 COUNTRY_NOT_SUPPORTED`). A possible match is never refused: the shipment stays `processing` while our team reviews it, and one that can't ship is cancelled. See [Recipient screening](/partner-api/v2/shipping#recipient-screening).
+
 Your servers can call from anywhere except a country on our sanctions list, which gets a `403` `Access denied` on every endpoint.
 
 ## KYC

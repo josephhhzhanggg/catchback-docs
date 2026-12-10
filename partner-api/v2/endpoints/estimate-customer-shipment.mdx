@@ -13,7 +13,9 @@ Each rate's `total` includes the card processing fee and the insurance premium: 
 
 Every shipment is insured for its cards' full value, up to $10,000; cards worth $100 or less are not insured (the carrier's own coverage covers that). There is no insurance choice to make. See [Insurance](/partner-api/v2/shipping#insurance).
 
-An export over $2,500 (outside the US and Canada) comes back with `export_filing_required: true` and express services only. See [Exports over $2,500](/partner-api/v2/settlement#high-value-exports).
+An export over $2,500 (outside the US and Canada) comes back with `export_filing_required: true`, `signature_required: true` and express services only, each with a `signature_cost`. See [Exports over $2,500](/partner-api/v2/settlement#high-value-exports).
+
+The address must be in Latin script, and the response's `address_validation` is the carrier's check of it: see [Address checks and screening](/partner-api/v2/shipping#address-checks-and-screening).
 
 <ParamField path="customer" type="string" required>
   Your own id for the customer.
@@ -22,7 +24,7 @@ An export over $2,500 (outside the US and Canada) comes back with `export_filing
   1-10 distinct `card.id`s from the customer's [vault](/partner-api/v2/endpoints/get-customer-vault), for one box.
 </ParamField>
 <ParamField body="address" type="object" required>
-  `name`, `address1`, `city` and `country` (ISO 3166 alpha-2) are required; `address2` is optional; `state` and `zip` where the country uses them; `phone` is required outside the US. `name`, `address1`, `address2`, `city` and `state` take up to 100 characters, `zip` and `phone` up to 20. Control and invisible formatting characters are refused, and a US `state` must be a real state or territory (`CA`, or its name).
+  `name`, `address1`, `city` and `country` (ISO 3166 alpha-2) are required; `address2` is optional; `state` and `zip` where the country uses them; `phone` is required outside the US. `name`, `address1`, `address2`, `city` and `state` take up to 100 characters, `zip` and `phone` up to 20. Control and invisible formatting characters are refused, and a US `state` must be a real state or territory (`CA`, or its name). `name`, `address1`, `address2`, `city`, `state` and `zip` must be in Latin script (accents are fine): anything else is `400 ADDRESS_NOT_LATIN`.
 </ParamField>
 <ParamField body="cover_amount" type="number | null">
   Deprecated and ignored: every shipment is insured for its cards' full value. Still accepted, and never checked.
@@ -31,10 +33,19 @@ An export over $2,500 (outside the US and Canada) comes back with `export_filing
 ## Response
 
 <ResponseField name="destination_country" type="string" />
+<ResponseField name="address_validation" type="object">
+  The carrier's check of the address. See [Address checks and screening](/partner-api/v2/shipping#address-checks-and-screening).
+  <Expandable title="address_validation">
+    <ResponseField name="status" type="string">`valid` (found as sent), `corrected` (found after the carrier standardised it), `invalid` (the carrier can't find it: create refuses it with `422 ADDRESS_INVALID`) or `unverified` (the check was unavailable: create ships it as sent).</ResponseField>
+    <ResponseField name="messages" type="string[]">What the carrier said, if anything.</ResponseField>
+    <ResponseField name="suggested_address" type="object | null">On `corrected`: the address the carrier would use (`address1`, `address2`, `city`, `state`, `zip`, `country`). Offer it to your customer as "did you mean"; create accepts either.</ResponseField>
+  </Expandable>
+</ResponseField>
 <ResponseField name="package_type" type="string" />
 <ResponseField name="order_value" type="number">What the cards are worth, in dollars.</ResponseField>
 <ResponseField name="cover_amount" type="number | null">What the shipment is insured for: the cards' full value, up to $10,000. Null when they are worth $100 or less (not insured).</ResponseField>
 <ResponseField name="export_filing_required" type="boolean">`true` when the destination is outside the US and Canada and the cards are worth over $2,500. Only express services (UPS and DHL Express) are offered then, and their postage includes a 15% buffer. `false` otherwise.</ResponseField>
+<ResponseField name="signature_required" type="boolean">`true` when the parcel needs a signature on delivery: every export over $2,500 (`export_filing_required`). Each rate then has a `signature_cost`.</ResponseField>
 <ResponseField name="rates" type="object[]">
   <Expandable title="rate">
     <ResponseField name="carrier" type="string" />
@@ -42,10 +53,11 @@ An export over $2,500 (outside the US and Canada) comes back with `export_filing
     <ResponseField name="token" type="string">Pass `carrier` and `token` as `rate` to Create a customer shipment.</ResponseField>
     <ResponseField name="amount" type="number">The postage, once for the box.</ResponseField>
     <ResponseField name="estimated_days" type="integer | null" />
-    <ResponseField name="cover_available" type="boolean">Always `true`: a service that can't be insured is not offered.</ResponseField>
-    <ResponseField name="insurance_premium" type="number">The insurance premium on this rate. Present when the shipment is insured (`cover_amount` isn't null).</ResponseField>
+    <ResponseField name="cover_available" type="boolean">Present, and always `true`, when the shipment is insured: a service that can't be insured is not offered. Left out at $100 or less, with `insurance_premium`.</ResponseField>
+    <ResponseField name="insurance_premium" type="number">The insurance premium on this rate. Present when the shipment is insured (`cover_amount` isn't null); left out at $100 or less.</ResponseField>
+    <ResponseField name="signature_cost" type="number">Present when `signature_required`: the carrier's signature surcharge, plus the same 15% as the postage; `0` where the service includes a signature. Included in `total`.</ResponseField>
     <ResponseField name="processing_fee" type="number">The card processing fee: $5.99 for each card in the box.</ResponseField>
-    <ResponseField name="total" type="number">What the shipment costs, and what goes on your statement: the postage, the insurance premium and the processing fee. Pass it as `max_cost`.</ResponseField>
+    <ResponseField name="total" type="number">What the shipment costs, and what goes on your statement: the postage, any `signature_cost`, the insurance premium and the processing fee. Pass it as `max_cost`. Import duties and taxes are never in it: the recipient pays them on delivery.</ResponseField>
   </Expandable>
 </ResponseField>
 
@@ -59,8 +71,9 @@ An export over $2,500 (outside the US and Canada) comes back with `export_filing
 | `400` | `BAD_CUSTOMER` | `customer` isn't 1-128 characters of `A-Z a-z 0-9 _ . : -`, or is only dots |
 | `400` | `BAD_CARD_IDS` | `card_ids` isn't a list of 1-10 distinct card ids from the vault |
 | `400` | `BAD_ADDRESS` | The address is invalid; `fields` maps each bad field to a message |
+| `400` | `ADDRESS_NOT_LATIN` | An address field isn't in Latin script; `fields` names each one |
 | `400` | `PARTNER_GOODS` | An item is held by its brand partner and can't ship through CatchBack; it can still be sold back |
-| `400` | `COUNTRY_NOT_SUPPORTED` | We don't ship to that country |
+| `400` | `COUNTRY_NOT_SUPPORTED` | We don't ship to that country, and never to Cuba, Iran, North Korea, Russia or Syria |
 | `400` | `OVER_CUSTOMS_CAP` | A card's value couldn't be confirmed for customs. An export over $2,500 is accepted, with `export_filing_required` |
 | `403` | `CUSTOMER_BLOCKED` | This customer may not ship cards (`capability` says which block applies) |
 | `403` | `CUSTOMER_UNAVAILABLE` | This customer's account is unavailable |
@@ -87,10 +100,12 @@ curl -X POST https://sandbox.catchbackcards.com/api/partner/v2/customers/user-18
 ```json 200
 {
   "destination_country": "US",
+  "address_validation": { "status": "valid", "messages": [], "suggested_address": null },
   "package_type": "mailer",
   "order_value": 420,
   "cover_amount": 420,
   "export_filing_required": false,
+  "signature_required": false,
   "rates": [
     { "carrier": "USPS", "service": "Priority Mail", "token": "sbx_usps_priority", "amount": 9.85, "estimated_days": 3, "cover_available": true, "insurance_premium": 7.14, "processing_fee": 5.99, "total": 22.98 }
   ]
@@ -100,12 +115,14 @@ curl -X POST https://sandbox.catchbackcards.com/api/partner/v2/customers/user-18
 ```json 200 worth $100 or less
 {
   "destination_country": "US",
+  "address_validation": { "status": "valid", "messages": [], "suggested_address": null },
   "package_type": "mailer",
   "order_value": 31,
   "cover_amount": null,
   "export_filing_required": false,
+  "signature_required": false,
   "rates": [
-    { "carrier": "USPS", "service": "Priority Mail", "token": "sbx_usps_priority", "amount": 9.85, "estimated_days": 3, "cover_available": true, "processing_fee": 5.99, "total": 15.84 }
+    { "carrier": "USPS", "service": "Priority Mail", "token": "sbx_usps_priority", "amount": 9.85, "estimated_days": 3, "processing_fee": 5.99, "total": 15.84 }
   ]
 }
 ```
@@ -113,14 +130,43 @@ curl -X POST https://sandbox.catchbackcards.com/api/partner/v2/customers/user-18
 ```json 200 export over $2,500
 {
   "destination_country": "GB",
+  "address_validation": { "status": "valid", "messages": [], "suggested_address": null },
   "package_type": "box",
   "order_value": 3200,
   "cover_amount": 3200,
   "export_filing_required": true,
+  "signature_required": true,
   "rates": [
-    { "carrier": "UPS", "service": "Worldwide Express", "token": "r_4b2e", "amount": 142.6, "estimated_days": 2, "cover_available": true, "insurance_premium": 54.4, "processing_fee": 5.99, "total": 202.99 },
-    { "carrier": "DHL Express", "service": "Express Worldwide", "token": "r_8c1f", "amount": 128.34, "estimated_days": 3, "cover_available": true, "insurance_premium": 54.4, "processing_fee": 5.99, "total": 188.73 }
+    { "carrier": "UPS", "service": "Worldwide Express", "token": "r_4b2e", "amount": 142.6, "estimated_days": 2, "cover_available": true, "insurance_premium": 54.4, "signature_cost": 7.19, "processing_fee": 5.99, "total": 210.18 },
+    { "carrier": "DHL Express", "service": "Express Worldwide", "token": "r_8c1f", "amount": 128.34, "estimated_days": 3, "cover_available": true, "insurance_premium": 54.4, "signature_cost": 0, "processing_fee": 5.99, "total": 188.73 }
   ]
+}
+```
+
+```json 200 corrected address
+{
+  "destination_country": "US",
+  "address_validation": {
+    "status": "corrected",
+    "messages": ["The spelling of the city name and/or state abbreviation has been corrected to the standard spelling."],
+    "suggested_address": { "address1": "215 Clayton St", "address2": null, "city": "San Francisco", "state": "CA", "zip": "94117-1913", "country": "US" }
+  },
+  "package_type": "mailer",
+  "order_value": 31,
+  "cover_amount": null,
+  "export_filing_required": false,
+  "signature_required": false,
+  "rates": [
+    { "carrier": "USPS", "service": "Priority Mail", "token": "usps_priority", "amount": 9.85, "estimated_days": 3, "processing_fee": 5.99, "total": 15.84 }
+  ]
+}
+```
+
+```json 400 not Latin script
+{
+  "error": "Write the address in Latin letters (romanized), as a carrier label needs: name, address1.",
+  "code": "ADDRESS_NOT_LATIN",
+  "fields": { "name": "Use Latin letters (A-Z): carriers print labels in Latin script only", "address1": "Use Latin letters (A-Z): carriers print labels in Latin script only" }
 }
 ```
 </ResponseExample>
