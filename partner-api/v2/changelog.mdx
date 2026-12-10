@@ -5,6 +5,12 @@ description: "What changed in Partner API v2, newest first."
 
 Changes to `v2` are additive: a response can gain fields, an enum can gain values, and a new endpoint can appear, so build your parser to ignore what it doesn't know. Dates are US Pacific time.
 
+<Update label="December 10, 2026" description="Sell-back pinned to a pull, ship-by date">
+  - **Sell-back by pull.** [Get a customer's vault](/partner-api/v2/endpoints/get-customer-vault) and [Get a customer's card](/partner-api/v2/endpoints/get-customer-card) now carry `unit_id`, the order (or multi-pack unit) that pulled the card, and [Sell back a customer's card](/partner-api/v2/endpoints/sell-back-customer-card) takes it as an optional `unit_id`. A sold card returns to the pack pool and the same customer can pull it again; with `unit_id`, a late retry of the first sale returns that sale instead of selling the newer pull. New codes: `PULL_NOT_HELD` (409), `BAD_UNIT_ID` (400). Without `unit_id`, nothing changes.
+  - **We ship within 3 business days**, US Pacific weekdays not counting US federal holidays. A customer shipment waiting for its label carries `ship_by`, that last day.
+  - **A shipment our team resolves as never sent is `cancelled`.** One held at `needs_review` that our team finds never went through now moves to `cancelled` with a `shipment.updated` webhook, stays in the list, and is off your statement; a retry under its key returns it `cancelled`. Ship the cards again under a new key.
+</Update>
+
 <Update label="December 10, 2026" description="Shared leaderboard">
   - **New: a shared leaderboard.** CatchBack can set a Non-crypto program to share CatchBack's own monthly leaderboard, so its customers rank beside CatchBack's players and compete for the same prizes. [Get your leaderboard](/partner-api/v2/endpoints/get-leaderboard) then returns that board, with rewards on or off: a Pacific month, ranked on dollars paid for packs opened, your customers by your id and everyone else by `username`, and each place's `prize`. A prize your customer wins is credited to your statement as an `adjustment` entry for you to pay them. See [Shared leaderboard](/partner-api/v2/rewards#shared-leaderboard).
   - `GET /leaderboard` now carries `board`: `own` or `shared`.

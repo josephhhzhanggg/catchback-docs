@@ -14,6 +14,8 @@ To pay exactly what your customer saw, read the card right before they confirm a
 
 A card sells once: a retry returns the first sale with `status: "already_sold"` and never sells or credits again, so this endpoint needs no `Idempotency-Key`. Retries sent at the same moment get the same answer: one sells, the rest return `already_sold`.
 
+Send the vault card's `unit_id` as `unit_id` to pin the sale to that pull. A sold card goes back into the pack pool and the same customer can pull it again; without `unit_id` a retry that arrives after such a re-pull would sell the new pull, with it the retry returns the first sale. A pull that was never sold but has been replaced by a newer pull of the same card is `409 PULL_NOT_HELD`.
+
 <ParamField path="customer" type="string" required>
   Your own id for the customer.
 </ParamField>
