@@ -5,6 +5,11 @@ description: "What changed in Partner API v2, newest first."
 
 Changes to `v2` are additive: a response can gain fields, an enum can gain values, and a new endpoint can appear, so build your parser to ignore what it doesn't know. Dates are US Pacific time.
 
+<Update label="December 10, 2026" description="Shared leaderboard">
+  - **New: a shared leaderboard.** CatchBack can set a Non-crypto program to share CatchBack's own monthly leaderboard, so its customers rank beside CatchBack's players and compete for the same prizes. [Get your leaderboard](/partner-api/v2/endpoints/get-leaderboard) then returns that board, with rewards on or off: a Pacific month, ranked on dollars paid for packs opened, your customers by your id and everyone else by `username`, and each place's `prize`. A prize your customer wins is credited to your statement as an `adjustment` entry for you to pay them. See [Shared leaderboard](/partner-api/v2/rewards#shared-leaderboard).
+  - `GET /leaderboard` now carries `board`: `own` or `shared`.
+</Update>
+
 <Update label="December 10, 2026" description="Address checks, cancelling a shipment, signatures and returns">
   - **New: [Cancel a customer shipment](/partner-api/v2/endpoints/cancel-customer-shipment)**, `POST /customers/{customer}/shipments/{id}/cancel` (Non-crypto model, no body). Until its label is bought, it puts the cards back in the vault and takes the whole charge off your statement as a `shipping_refund` entry (`reason: "partner_cancelled"`); the response carries `refunded`. A repeat answers `idempotent_replay: true` and refunds nothing more. New codes: `SHIPMENT_NOT_CANCELLABLE` (label bought, shipped, or with our team for review), `SHIPMENT_IN_PROGRESS`, `CANCEL_INCOMPLETE`, `SHIPMENT_NOT_FOUND`, `BAD_SHIPMENT_ID`. MCP tool: `cancel_customer_shipment`.
   - **Addresses must be in Latin script**, on both models: `name`, `address1`, `address2`, `city`, `state` and `zip` (accents are fine). Anything else is refused on every estimate and create with `400 ADDRESS_NOT_LATIN`, with `fields`. See [Address checks and screening](/partner-api/v2/shipping#address-checks-and-screening).
