@@ -129,6 +129,8 @@ The errors every endpoint can return before it does anything else (`401`, `403`,
 | `CARDS_NOT_SHIPPABLE` | `409` | customer shipments | A card was pulled into this vault but can't ship now: sold back, already shipping, listed or on hold. On estimate and create, `cards` gives each one's `reason`; at the last step it means a card left the vault meanwhile. Nothing is charged |
 | `BAD_MIN_PAYOUT` | `400` | customer sell-back | `min_payout` isn't a non-negative number |
 | `BAD_EXPECTED_PAYOUT` | `400` | customer sell-back | `expected_payout` isn't a non-negative number, or was sent together with `min_payout` |
+| `BAD_UNIT_ID` | `400` | customer sell-back | `unit_id` isn't an order or unit id |
+| `PULL_NOT_HELD` | `409` | customer sell-back | The `unit_id` names a pull that was never sold but has been replaced by a newer pull of the same card; sell the newer one (its `unit_id` is in the vault) |
 | `BAD_CARD_IDS` | `400` | customer shipments | `card_ids` isn't 1-10 distinct card ids from the vault |
 | `BAD_RATE` | `400` | customer shipments | `rate` is missing or isn't an object with string `carrier` and `token`. A well-formed rate the carrier doesn't offer is `409 RATE_UNAVAILABLE` |
 | `IDEMPOTENCY_IN_PROGRESS` | `409` | customer shipments | A shipment with this `Idempotency-Key` is still being created, or is `needs_review` (with our team); carries `shipment_id`. Retry it shortly with the same key, never under a new one |

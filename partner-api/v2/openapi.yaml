@@ -1921,6 +1921,7 @@ paths:
                       render_image: https://images.catchbackcards.com/render.png
                       image_url: https://images.catchbackcards.com/render.png
                     order_id: acme-ord-7f3a91
+                    unit_id: 9c4e1a7b-2d3f-4e5a-8b6c-0d1e2f3a4b5c
                     pulled_at: '2026-11-24T18:02:11.317Z'
                     value_at_pull: 31
                     sellback: { amount: 31, rate: 1, fresh: true, fresh_until: '2026-11-24T18:07:11.317Z', locked_until: '2026-12-01T18:02:11.317Z' }
@@ -2064,6 +2065,7 @@ paths:
             - `BAD_CATEGORY`: `category` isn't one of the catalogs.
             - `BAD_MIN_PAYOUT`: `min_payout` isn't a non-negative number.
             - `BAD_EXPECTED_PAYOUT`: `expected_payout` isn't a non-negative number, or was sent together with `min_payout`.
+            - `BAD_UNIT_ID`: `unit_id` isn't an order or unit id.
             - `SELLBACK_REFUSED`: the sale itself was refused, for example a card that was shipped or is on its way out. The message says why. Nothing is sold.
           content:
             application/json:
@@ -2074,13 +2076,13 @@ paths:
         '404':
           description: |-
             - `CUSTOMER_NOT_FOUND`: no customer with that id has bought from your program.
-            - `CARD_NOT_IN_VAULT`: your program didn't pull that card into this customer's vault.
+            - `CARD_NOT_IN_VAULT`: your program didn't pull that card into this customer's vault (or the `unit_id` sent didn't pull it).
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
               example: { error: That card was not pulled into this customer's vault by this program., code: CARD_NOT_IN_VAULT }
         '409':
-          description: '`PRICE_CHANGED`: the current offer isn''t `expected_payout` (lower or higher), or is below `min_payout`; the body has the current `payout_amount` and `payout_rate`. Nothing is sold: show the new amount and ask your customer again. The sale''s own refusals keep their status and `code`: `409` `CARD_IN_BATTLE`, `CARD_LISTED_ON_MARKETPLACE`, `SHOP_PURCHASE_NOT_SELLABLE` or `GOODS_NOT_SELLABLE`, `403` `NO_PURCHASE_RECORD` (a sealed item with no purchase record), and `SELLBACK_REFUSED` (usually `400`) for any other.'
+          description: '`PULL_NOT_HELD`: the `unit_id` sent names a pull that was never sold but has since been replaced by a newer pull of the same card; sell that one instead (its `unit_id` is in the vault). `PRICE_CHANGED`: the current offer isn''t `expected_payout` (lower or higher), or is below `min_payout`; the body has the current `payout_amount` and `payout_rate`. Nothing is sold: show the new amount and ask your customer again. The sale''s own refusals keep their status and `code`: `409` `CARD_IN_BATTLE`, `CARD_LISTED_ON_MARKETPLACE`, `SHOP_PURCHASE_NOT_SELLABLE` or `GOODS_NOT_SELLABLE`, `403` `NO_PURCHASE_RECORD` (a sealed item with no purchase record), and `SELLBACK_REFUSED` (usually `400`) for any other.'
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
@@ -4365,6 +4367,8 @@ components:
         - BAD_CARD
         - BAD_MIN_PAYOUT
         - BAD_EXPECTED_PAYOUT
+        - BAD_UNIT_ID
+        - PULL_NOT_HELD
         - CARD_NOT_IN_VAULT
         - CARDS_NOT_IN_VAULT
         - CARDS_NOT_SHIPPABLE
@@ -5676,7 +5680,7 @@ components:
       examples: [user-1842]
     VaultCard:
       type: object
-      required: [card, order_id, pulled_at, value_at_pull, sellback]
+      required: [card, order_id, unit_id, pulled_at, value_at_pull, sellback]
       properties:
         card:
           description: 'The card as our catalog has it at this moment, read on every call: `id` (pass it as `card_id` to read, sell back or ship it), `category`, `name` (the name the card was pulled as), grade, cert, images, its current `market_value` and `market_value_last_updated`, and the other catalog fields it has. Values can change at any time.'
@@ -5685,6 +5689,7 @@ components:
             - type: object
               required: [name, market_value]
         order_id: { type: string, description: 'The `order_id` (your `Idempotency-Key`) of the order that pulled it.' }
+        unit_id: { type: string, format: uuid, description: 'The `id` of the order, or of the multi-pack unit, that pulled it. Send it as a sell-back''s `unit_id`.' }
         pulled_at: { type: string, format: date-time }
         value_at_pull: { type: number, description: 'The card''s value when it was pulled, in dollars. Never changes; `card.market_value` is today''s.' }
         sellback: { $ref: '#/components/schemas/VaultSellback' }
@@ -5715,6 +5720,7 @@ components:
         category: { $ref: '#/components/schemas/ItemCategory', description: 'The card''s `category` from the vault. Only needed when the customer holds two cards with the same id in different catalogs; without it, the one from the newest order is sold.' }
         expected_payout: { type: number, minimum: 0, description: 'The exact payout to accept, in dollars: the `sellback.amount` of a read made right before, as shown to your customer. A different current offer, lower or higher, is refused with `PRICE_CHANGED` and nothing is sold. Not with `min_payout` (`BAD_EXPECTED_PAYOUT`).' }
         min_payout: { type: number, minimum: 0, description: 'The least to accept, in dollars. A lower current offer is refused with `PRICE_CHANGED` and nothing is sold; a higher one sells at the higher amount. Prefer `expected_payout`. Not with `expected_payout`.' }
+        unit_id: { type: string, format: uuid, description: 'The vault card''s `unit_id`: pins the sale to that pull. A sold card returns to the pack pool and can be pulled again; with `unit_id` a late retry of the first sale returns it (`already_sold`) instead of selling the newer pull. A pull replaced by a newer pull of the same card and never sold is `409 PULL_NOT_HELD`. Recommended.' }
     CustomerSellbackResponse:
       type: object
       required: [sellback]
@@ -5817,6 +5823,7 @@ components:
         tracking_number: { type: [string, 'null'] }
         tracking_url: { type: [string, 'null'], description: 'The carrier''s own tracking page.' }
         created_at: { type: string, format: date-time, description: 'ISO 8601 in UTC, written with a `+00:00` offset rather than `Z`, as are `status_updated_at`, `shipped_at` and `delivered_at`. Parse them as dates rather than comparing them as text.' }
+        ship_by: { type: [string, 'null'], description: 'While `processing`: the last day it ships by, `YYYY-MM-DD`, 3 business days after the day it was placed (US Pacific time, weekdays, not counting US federal holidays). Null otherwise.' }
         status_updated_at: { type: [string, 'null'], format: date-time }
         shipped_at: { type: [string, 'null'], format: date-time }
         expected_delivery: { type: [string, 'null'], description: 'A date, not a moment.' }
