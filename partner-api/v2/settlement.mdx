@@ -140,8 +140,8 @@ Sells the card at its current offer and credits the payout to your statement; no
 
 ## Ship: estimate, then create
 
-1. [`POST /customers/{customer}/shipments/estimate`](#ship-estimate-then-create) with 1-10 `card_ids` (from the vault, one box) and an `address` returns `rates`, each with a `carrier`, `service`, `token`, `amount` (the postage), `processing_fee` ($5.99 for each card) and `total`, the shipment's price. Add `cover_amount` to price shipping insurance: each rate then also has an `insurance_premium`, included in `total` (`total` is `null` where a service has no cover). See [What shipping costs](/partner-api/v2/shipping#what-shipping-costs).
-2. `POST /customers/{customer}/shipments` with the same `card_ids` and `address`, the chosen `rate: { carrier, token }`, and `max_cost` (that rate's `total`), plus an `Idempotency-Key` (shipment keys are per program: the same key for another customer is `422 IDEMPOTENCY_KEY_REUSED`). The shipment's `total` (postage, card processing fee and any cover) goes on your statement as one `shipping` entry; past your credit limit it is refused with `402 CREDIT_LIMIT` (with `owed`, `credit_limit` and `shipment_total`). There is no daily limit on shipments. The response is the shipment, with its `id`.
+1. [`POST /customers/{customer}/shipments/estimate`](#ship-estimate-then-create) with 1-10 `card_ids` (from the vault, one box) and an `address` returns `rates`, each with a `carrier`, `service`, `token`, `amount` (the postage), `insurance_premium`, `processing_fee` ($5.99 for each card) and `total`, the shipment's price. Every shipment is insured for the cards' full value, up to $10,000, so there is no insurance choice to make: the response's `cover_amount` is what it is insured for, null when the cards are worth $100 or less (not insured, and no `insurance_premium`). See [What shipping costs](/partner-api/v2/shipping#what-shipping-costs) and [Insurance](/partner-api/v2/shipping#insurance).
+2. `POST /customers/{customer}/shipments` with the same `card_ids` and `address`, the chosen `rate: { carrier, token }`, and `max_cost` (that rate's `total`), plus an `Idempotency-Key` (shipment keys are per program: the same key for another customer is `422 IDEMPOTENCY_KEY_REUSED`). The shipment's `total` (postage, insurance premium and card processing fee) goes on your statement as one `shipping` entry; past your credit limit it is refused with `402 CREDIT_LIMIT` (with `owed`, `credit_limit` and `shipment_total`). There is no daily limit on shipments. The response is the shipment, with its `id`.
 3. Follow it with [`shipment.updated`](/partner-api/v2/webhooks#events) or `GET /customers/{customer}/shipments` (the customer's latest 100, newest first). `status` moves `processing` → `shipped` (with `carrier` and `tracking_number`) → `delivered`. The first webhook, at `processing`, comes when the shipment is created.
    A shipment's times (`created_at`, `status_updated_at`, `shipped_at`, `delivered_at`) are ISO 8601 in UTC, written with a `+00:00` offset (`2026-12-09T18:43:42.613+00:00`) where most other times in this API end in `Z`. Both are the same instant: parse them as dates rather than comparing them as text.
 
@@ -152,7 +152,13 @@ A rate that rose above `max_cost` since the estimate is refused with `PRICE_CHAN
 
 A shipment that doesn't go through is taken off your statement.
 
-**Who pays for shipping:** we never charge your customer. The shipment's `total` is added to what you owe us, and you charge your customer for shipping however you choose, in your own app. For example, one card at $9.85 postage adds **$15.84** to your statement ($9.85 + $5.99); a box of three adds $27.82.
+**Who pays for shipping:** we never charge your customer. The shipment's `total` is added to what you owe us, and you charge your customer for shipping however you choose, in your own app. For example, one card worth $100 or less at $9.85 postage adds **$15.84** to your statement ($9.85 + $5.99); a box of three such cards adds $27.82. A card worth $420 adds its insurance premium too: $22.98 with a $7.14 premium ($9.85 + $7.14 + $5.99).
+
+### High-value exports
+
+A shipment outside the US and Canada worth over $2,500 is accepted. Its estimate has `export_filing_required: true` (it is `false` otherwise), and it is offered express services only (UPS and DHL Express). Our shipping team files the US export declaration (AES/EEI) before it ships. The final label can differ slightly from the quote, so these rates are the live carrier rate plus 15% on the postage (`amount`) to cover that. Nothing else changes for you: pass the rate's `total` as `max_cost` as usual. Canada is exempt at any value.
+
+`OVER_CUSTOMS_CAP` on this model means only that a card's value couldn't be confirmed for customs.
 
 ## Your statement: `GET /settlement`
 
@@ -243,4 +249,4 @@ When CatchBack turns rewards on for your program, your customers earn XP on the 
 
 ## In the sandbox
 
-Get started's guide for this model runs every step against the sandbox: an order for a test customer, the vault, a sell-back, the statement, and a shipment. In the sandbox you play our shipping team with `POST /sandbox/shipments/{id}` and `{"status":"shipped"}` or `{"status":"delivered"}`, using the shipment's `id`. The sandbox's one shipping rate has no insurance, so leave `cover_amount` out there.
+Get started's guide for this model runs every step against the sandbox: an order for a test customer, the vault, a sell-back, the statement, and a shipment. In the sandbox you play our shipping team with `POST /sandbox/shipments/{id}` and `{"status":"shipped"}` or `{"status":"delivered"}`, using the shipment's `id`. The sandbox prices insurance at a flat 1.7% of the insured value, so a $420 card's shipment is $22.98 ($9.85 + $7.14 + $5.99).

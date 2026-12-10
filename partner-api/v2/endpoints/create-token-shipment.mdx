@@ -35,11 +35,11 @@ The same as [Create a shipment](/partner-api/v2/endpoints/create-shipment), for 
   `"signature"`: one tap, pay and burn together (the default where your program supports it; `409 SIGNATURE_PAYMENT_UNAVAILABLE` where it doesn't). `"checkout"`: pay first through the returned `payment`, then burn.
 </ParamField>
 <ParamField body="max_cost" type="number" required>
-  The most the holder will pay for shipping, in dollars: pass the chosen rate's `total` from the estimate (the postage, the card processing fee and any cover premium).
+  The most the holder will pay for shipping, in dollars: pass the chosen rate's `total` from the estimate (the postage, the insurance premium and the card processing fee).
   If the shipment now costs more, nothing is created and you get `PRICE_CHANGED` with the current `amount` and its `processing_fee`.
 </ParamField>
 <ParamField body="cover_amount" type="number | null">
-  Shipping insurance cover in dollars.
+  Deprecated and ignored: every shipment is insured for its item's full value, up to $10,000 (none at $100 or less). Still accepted, and never checked or compared on a replay.
 </ParamField>
 
 ## Response
@@ -47,7 +47,7 @@ The same as [Create a shipment](/partner-api/v2/endpoints/create-shipment), for 
 **201** (200 with `"idempotent_replay": true` on a replay).
 
 <ResponseField name="quote" type="object">
-  The shipment: `quote_id`, `token_id`, `status`, `shipping_cost` (what the holder pays: the postage, the $5.99 card processing fee and any cover premium), `holder`, `expires_at`, `paid_at`, `payment_refund_due`, `payment_method` (`signature` or `checkout`) and `burn` (null until paid). On a one-tap shipment `expires_at` is the end of the 30 minutes to sign.
+  The shipment: `quote_id`, `token_id`, `status`, `shipping_cost` (what the holder pays: the postage, the insurance premium and the $5.99 card processing fee), `holder`, `expires_at`, `paid_at`, `payment_refund_due`, `payment_method` (`signature` or `checkout`) and `burn` (null until paid). On a one-tap shipment `expires_at` is the end of the 30 minutes to sign.
 </ResponseField>
 <ResponseField name="payment" type="object | null">
   `method` says which. `"checkout"`: a Payment Intent, as for [Create a shipment](/partner-api/v2/endpoints/create-shipment). `"signature"`: `amount` (the `shipping_cost`), `token` (the stablecoin) and `sign` (the typed data the holder signs). `null` on a replay once paid, or once a one-tap shipment's 30 minutes to sign have passed.

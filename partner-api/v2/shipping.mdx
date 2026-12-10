@@ -15,16 +15,18 @@ Every shipment, on both integration models, is made of up to three parts:
 |---|---|---|
 | Postage | The carrier's price for the box. Paid once per box, however many items are in it. | `amount` |
 | Card processing fee | **$5.99 for each item** in the box. | `processing_fee` |
-| Insurance (optional) | Only when you send `cover_amount`. | `insurance_premium` |
+| Insurance | Every shipment worth over $100 is insured for its items' full value, up to $10,000. See [Insurance](#insurance). | `insurance_premium` |
 
 The estimate adds them up for you as **`total`**: that is the shipment's price. Show it to your customer, and send it as `max_cost` when you create the shipment. If the price goes up before then, nothing is charged: you get `409 PRICE_CHANGED` with the new `amount` and its parts (`shipping_cost`, `processing_fee`, and `insurance_premium` when there is cover), so you can show the new price and try again.
 
-For example, with $9.85 postage and no insurance:
+For example, with $9.85 postage and items worth $100 or less (no insurance):
 
 | Box | Price (`total`) |
 |---|---|
 | 1 card | **$15.84** ($9.85 + $5.99) |
 | 3 cards | **$27.82** ($9.85 + 3 × $5.99) |
+
+A card worth $420 at $9.85 postage and a $7.14 premium is **$22.98** ($9.85 + $7.14 + $5.99).
 
 Who pays depends on your model: on the Crypto Wallet model the holder pays the `total` before the box ships; on the [Non-crypto model](/partner-api/v2/settlement#ship-estimate-then-create) the `total` goes on your statement, and you charge your customer however you choose.
 
@@ -66,7 +68,7 @@ One shipment carries **1 to 25 tokens** held by one wallet, in one box, for one 
 
 <Steps>
   <Step title="Estimate">
-    [`POST /shipments/estimate`](/partner-api/v2/endpoints/estimate-shipment) with `token_ids`, `holder`, `address` and an optional `cover_amount` returns carrier `rates`. It charges nothing and stores nothing. `amount` is the postage, `processing_fee` the card processing fee ($5.99 for each token), and `total` what the holder pays: the postage, the fee and any cover premium. See [What shipping costs](#what-shipping-costs).
+    [`POST /shipments/estimate`](/partner-api/v2/endpoints/estimate-shipment) with `token_ids`, `holder` and `address` returns carrier `rates`. It charges nothing and stores nothing. `amount` is the postage, `processing_fee` the card processing fee ($5.99 for each token), and `insurance_premium` the insurance; `total` is what the holder pays: the postage, the fee and the premium. See [What shipping costs](#what-shipping-costs).
   </Step>
   <Step title="Create and pay">
     [`POST /shipments`](/partner-api/v2/endpoints/create-shipment) with the chosen `rate` and `max_cost` (pass the estimate's `total`). We re-quote the rate for all the tokens together and return the `shipment` and its `payment`. Pay it exactly like an order ([Payments](/partner-api/v2/payments)). An unpaid shipment never expires: it stays `awaiting_payment` and can be paid at any time. Its `expires_at` (24 hours from creation) doesn't apply until it is paid; paying it starts a fresh 24-hour burn window.
@@ -90,7 +92,12 @@ One shipment carries **1 to 25 tokens** held by one wallet, in one box, for one 
 
 ## Insurance
 
-`cover_amount` (optional) is shipping insurance cover in dollars, within the range the items allow. Items worth $100 or less can't be insured (`min_cover` is 100, `max_cover` null). Outside the range, `400 COVER_NOT_ALLOWED` gives `order_value`, `min_cover` and `max_cover` (`max_cover` is null when the items can't be insured). A service with no cover option answers `409 COVER_UNAVAILABLE` on create: choose another rate or leave `cover_amount` out. **The sandbox has no insurance:** its one rate has no cover option, so leave `cover_amount` out there.
+Insurance is not optional. Every shipment is insured for its items' full value, up to $10,000 (our insurer's cap). Items worth $100 or less are not insured: the carrier's own coverage covers that much.
+
+- The premium is part of each rate's `total`, shown as `insurance_premium`, and is paid with the shipment.
+- Every rate offered can be insured (`cover_available` is `true`): a service that can't be insured is not offered.
+- `cover_amount` in a request is still accepted, and ignored. Only creating a customer or multi-token shipment still checks it (`400 BAD_COVER` when malformed) and compares it on a replay.
+- **In the sandbox** insurance is priced at a flat 1.7% of the insured value, rounded to cents: a $420 card's premium is $7.14.
 
 ## Burning
 

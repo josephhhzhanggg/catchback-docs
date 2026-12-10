@@ -18,13 +18,13 @@ The same as [Estimate a shipment](/partner-api/v2/endpoints/estimate-shipment), 
   As for [Estimate a shipment](/partner-api/v2/endpoints/estimate-shipment).
 </ParamField>
 <ParamField body="cover_amount" type="number | null">
-  Shipping insurance cover in dollars, within the range the item allows.
+  Deprecated and ignored: every shipment is insured for its item's full value, up to $10,000 (none at $100 or less). Still accepted, and never checked.
 </ParamField>
 
 ## Response
 
 <ResponseField name="rates" type="object[]">
-  `carrier`, `service`, `token`, `amount` (the carrier rate), `estimated_days`, `processing_fee` (the card processing fee, $5.99) and `total` (what the holder pays: the rate, any cover premium and the processing fee).
+  `carrier`, `service`, `token`, `amount` (the carrier rate), `estimated_days`, `cover_available` (always `true`), `insurance_premium` (when the item is worth over $100: it is insured for its full value, up to $10,000), `processing_fee` (the card processing fee, $5.99) and `total` (what the holder pays: the rate, the insurance premium and the processing fee).
   Pass `total` as `max_cost` to [Create a one-token shipment](/partner-api/v2/endpoints/create-token-shipment).
 </ResponseField>
 
@@ -36,8 +36,6 @@ The same as [Estimate a shipment](/partner-api/v2/endpoints/estimate-shipment), 
 | `400` | `BAD_JSON` | The body isn't JSON |
 | `400` | `BAD_HOLDER` | `holder` is not a wallet address on your mint chain |
 | `400` | `BAD_ADDRESS` | The shipping address is invalid; `fields` maps each bad field to a message |
-| `400` | `BAD_COVER` | `cover_amount` isn't a positive dollar amount with at most two decimals |
-| `400` | `COVER_NOT_ALLOWED` | `cover_amount` is outside what the item can be insured for; the body has `order_value`, `min_cover` and `max_cover` |
 | `400` | `NOT_SHIPPABLE` | This item can't ship |
 | `400` | `PARTNER_GOODS` | The item is held by its brand partner and can't ship through CatchBack; it can still be sold back |
 | `400` | `COUNTRY_NOT_SUPPORTED` | We don't ship to that country |
@@ -64,7 +62,7 @@ curl -X POST https://sandbox.catchbackcards.com/api/partner/v2/tokens/8126457398
 ```json 200
 {
   "rates": [
-    { "carrier": "USPS", "service": "Priority Mail", "token": "usps_priority", "amount": 9.85, "estimated_days": 3, "processing_fee": 5.99, "total": 15.84 }
+    { "carrier": "USPS", "service": "Priority Mail", "token": "usps_priority", "amount": 9.85, "estimated_days": 3, "cover_available": true, "processing_fee": 5.99, "total": 15.84 }
   ]
 }
 ```

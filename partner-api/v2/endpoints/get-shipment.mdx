@@ -20,7 +20,7 @@ This response never includes the `payment` object: replay the create POST to get
   <Expandable title="shipment">
     <ResponseField name="shipment_id" type="string">Multi-token shipments only.</ResponseField>
     <ResponseField name="status" type="string">`awaiting_payment`, `ready`, `expired`, `redeemed` or `partially_redeemed` (multi-token only).</ResponseField>
-    <ResponseField name="shipping_cost" type="number">What the holder pays: the postage, the card processing fee ($5.99 for each token) and any cover premium.</ResponseField>
+    <ResponseField name="shipping_cost" type="number">What the holder pays: the postage, the insurance premium and the card processing fee ($5.99 for each token).</ResponseField>
     <ResponseField name="holder" type="string">Every burn must come from this wallet.</ResponseField>
     <ResponseField name="expires_at" type="string">The end of the burn window: 24 hours from payment, shared by every token. A one-tap shipment: the end of its 30 minutes to sign.</ResponseField>
     <ResponseField name="paid_at" type="string | null" />

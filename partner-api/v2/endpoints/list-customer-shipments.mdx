@@ -18,7 +18,7 @@ The customer's latest 100 shipments, newest first, each in the shape [Create a c
 
 <ResponseField name="customer" type="string">The id you asked for.</ResponseField>
 <ResponseField name="shipments" type="object[]">
-  Up to 100, newest first: `id`, `status` (`pending`, `processing`, `shipped`, `delivered`, `cancelled` or `needs_review`), `card_ids`, `carrier`, `service`, `service_token`, `cost` (what went on your statement: the postage, the card processing fee and any cover premium), `cover_amount`, `insurance_cost`, `destination_country`, `tracking_number`, `tracking_url`, `created_at`, `status_updated_at`, `shipped_at`, `expected_delivery` (a `YYYY-MM-DD` date) and `delivered_at`, plus `needs_review: true` or `address_removed: true` when they apply. The four times are ISO 8601 in UTC, written with a `+00:00` offset rather than `Z`.
+  Up to 100, newest first: `id`, `status` (`pending`, `processing`, `shipped`, `delivered`, `cancelled` or `needs_review`), `card_ids`, `carrier`, `service`, `service_token`, `cost` (what went on your statement: the postage, the insurance premium and the card processing fee), `cover_amount` (what it is insured for, null at $100 or less), `insurance_cost` (the premium, 0 when not insured), `destination_country`, `tracking_number`, `tracking_url`, `created_at`, `status_updated_at`, `shipped_at`, `expected_delivery` (a `YYYY-MM-DD` date) and `delivered_at`, plus `needs_review: true` or `address_removed: true` when they apply. The four times are ISO 8601 in UTC, written with a `+00:00` offset rather than `Z`.
 </ResponseField>
 
 ## Errors
@@ -46,11 +46,11 @@ curl https://sandbox.catchbackcards.com/api/partner/v2/customers/user-1842/shipm
       "status": "shipped",
       "card_ids": ["838a5e7f-dc62-4618-ad4a-cf015de20536"],
       "carrier": "USPS",
-      "service": "Ground Advantage",
-      "service_token": "r_9f3c",
-      "cost": 13.49,
-      "cover_amount": null,
-      "insurance_cost": 0,
+      "service": "Priority Mail",
+      "service_token": "sbx_usps_priority",
+      "cost": 22.98,
+      "cover_amount": 420,
+      "insurance_cost": 7.14,
       "destination_country": "US",
       "tracking_number": "9400111899223344556677",
       "tracking_url": "https://tools.usps.com/go/TrackConfirmAction?tRef=fullpage&tLc=2&text28777=&tLabels=9400111899223344556677",
