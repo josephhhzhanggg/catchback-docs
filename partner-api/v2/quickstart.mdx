@@ -191,7 +191,7 @@ curl -X POST "$CATCHBACK_BASE_URL/api/partner/v2/customers/$CUSTOMER/shipments" 
   -d '{"card_ids":["SECOND_CARD_ID"],"address":{"name":"Alice Tester","address1":"1 Market St","city":"San Francisco","state":"CA","zip":"94105","country":"US","phone":"4155550100"},"rate":{"carrier":"USPS","token":"sbx_usps_priority"},"max_cost":TOTAL_FROM_ESTIMATE}'
 ```
 
-**5. Play our shipping team**, then read the tracking:
+**5. Play our shipping team**, then read the tracking (left alone, the sandbox marks it shipped about an hour after it was created, and delivered about three hours later):
 
 ```bash
 curl -X POST "$CATCHBACK_BASE_URL/api/partner/v2/sandbox/shipments/SHIPMENT_ID" \
@@ -235,7 +235,7 @@ Some refusals can be reached on purpose: an OFAC-listed address (for example `0x
 |---|---|
 | [`POST /sandbox/payments/{intentId}`](/partner-api/v2/endpoints/sandbox-pay) | Pays an order's or a shipment's sandbox intent, exactly as a settled payment would |
 | [`POST /sandbox/tick`](/partner-api/v2/endpoints/sandbox-tick) | Runs one pass of the background work (open, mint, watch the chain, pay out, ship) and delivers the webhooks it produced |
-| [`POST /sandbox/shipments/{id}`](/partner-api/v2/endpoints/sandbox-ship) | Plays our shipping team: marks a burned shipment (or, on the non-crypto model, a created one) `shipped`, then `delivered` |
+| [`POST /sandbox/shipments/{id}`](/partner-api/v2/endpoints/sandbox-ship) | Plays our shipping team: marks a burned shipment (or, on the non-crypto model, a created one) `shipped`, then `delivered`. Shipments also move along on their own (about 1 hour to `shipped`, 3 more to `delivered`) |
 
 ## A full run (TypeScript + viem)
 
