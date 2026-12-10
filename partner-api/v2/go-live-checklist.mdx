@@ -20,7 +20,7 @@ Items marked **Crypto Wallet model** or **Non-crypto model** apply only to that 
 - [ ] **Non-crypto model:** every order sends `customer` as your own stable id for the user (never personal data), and never a wallet field ([Non-crypto model](/partner-api/v2/settlement)).
 - [ ] **Non-crypto model:** you charge your user before or as you order, and credit them when a sell-back is credited to your statement.
 - [ ] **Non-crypto model:** you handle `CREDIT_LIMIT` (402), `CUSTOMER_DAILY_LIMIT` and `DAILY_LIMIT` (429, wait `retry_after_seconds`) and `CUSTOMER_BLOCKED`, and you watch `available` on [`GET /settlement`](/partner-api/v2/settlement).
-- [ ] **Non-crypto model:** shipping sends 1-10 vault cards, a phone number outside the US, and `max_cost` (the rate's `total` with `cover_amount`, else its `amount`).
+- [ ] **Non-crypto model:** shipping sends 1-10 vault cards, a phone number outside the US, and `max_cost` (the rate's `total`, which includes the insurance premium and the processing fee; never its `amount`).
 - [ ] **Non-crypto model:** someone on your team reads the monthly statement and settles it as agreed with us.
 - [ ] You registered a webhook, stored its secret, verify every signature (constant-time, 300 s tolerance), answer 2xx within 5 seconds, dedupe on the event `id`, and checked it with `POST /webhooks/{id}/test` ([Webhooks](/partner-api/v2/webhooks)).
 - [ ] You poll as described in [Webhooks](/partner-api/v2/webhooks#polling-the-fallback) where you have no webhook or missed events, and stop at the final statuses.

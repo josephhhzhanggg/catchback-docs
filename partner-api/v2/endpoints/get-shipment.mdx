@@ -20,7 +20,7 @@ This response never includes the `payment` object: replay the create POST to get
   <Expandable title="shipment">
     <ResponseField name="shipment_id" type="string">Multi-token shipments only.</ResponseField>
     <ResponseField name="status" type="string">`awaiting_payment`, `ready`, `expired`, `redeemed` or `partially_redeemed` (multi-token only).</ResponseField>
-    <ResponseField name="shipping_cost" type="number">What the holder pays: the postage, the card processing fee ($5.99 for each token) and any cover premium.</ResponseField>
+    <ResponseField name="shipping_cost" type="number">What the holder pays: the postage, the insurance premium and the card processing fee ($5.99 for each token).</ResponseField>
     <ResponseField name="holder" type="string">Every burn must come from this wallet.</ResponseField>
     <ResponseField name="expires_at" type="string">The end of the burn window: 24 hours from payment, shared by every token. A one-tap shipment: the end of its 30 minutes to sign.</ResponseField>
     <ResponseField name="paid_at" type="string | null" />
@@ -35,7 +35,7 @@ This response never includes the `payment` object: replay the create POST to get
       What the holder burns with, while the token is `ready`. **EVM:** `{ "quote": { ...the Quote tuple, "kind": 2, "amount": "0" }, "signature": "0x..." }`: call `burnWithQuote` exactly as for a [sell-back](/partner-api/v2/sell-back#evm-burn-with-the-signed-quote). **Solana:** `{ "transaction": "<base64>", "vault": "...", "last_valid_block_height": ... }`: each GET builds a fresh transaction, so fetch it right before signing.
     </ResponseField>
     <ResponseField name="fulfilment" type="object | null">
-      Null until every burn is seen. Then `status` (`pending`, `processing`, `shipped`, `delivered`, `cancelled` or `needs_review`), `carrier`, `service`, `tracking_number`, `tracking_url` (the carrier's own tracking page), `shipped_at`, `expected_delivery` (a `YYYY-MM-DD` date), `delivered_at` and `created_at`.
+      Null until every burn is seen. Then `status` (`pending`, `processing`, `shipped`, `delivered`, `exception`, `returned`, `cancelled` or `needs_review`; see [Statuses](/partner-api/v2/shipping#statuses)), `carrier`, `service`, `tracking_number`, `tracking_url` (the carrier's own tracking page), `shipped_at`, `expected_delivery` (a `YYYY-MM-DD` date), `delivered_at` and `created_at`.
     </ResponseField>
   </Expandable>
 </ResponseField>

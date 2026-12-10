@@ -140,9 +140,9 @@ Sells the card at its current offer and credits the payout to your statement; no
 
 ## Ship: estimate, then create
 
-1. [`POST /customers/{customer}/shipments/estimate`](#ship-estimate-then-create) with 1-10 `card_ids` (from the vault, one box) and an `address` returns `rates`, each with a `carrier`, `service`, `token`, `amount` (the postage), `processing_fee` ($5.99 for each card) and `total`, the shipment's price. Add `cover_amount` to price shipping insurance: each rate then also has an `insurance_premium`, included in `total` (`total` is `null` where a service has no cover). See [What shipping costs](/partner-api/v2/shipping#what-shipping-costs).
-2. `POST /customers/{customer}/shipments` with the same `card_ids` and `address`, the chosen `rate: { carrier, token }`, and `max_cost` (that rate's `total`), plus an `Idempotency-Key` (shipment keys are per program: the same key for another customer is `422 IDEMPOTENCY_KEY_REUSED`). The shipment's `total` (postage, card processing fee and any cover) goes on your statement as one `shipping` entry; past your credit limit it is refused with `402 CREDIT_LIMIT` (with `owed`, `credit_limit` and `shipment_total`). There is no daily limit on shipments. The response is the shipment, with its `id`.
-3. Follow it with [`shipment.updated`](/partner-api/v2/webhooks#events) or `GET /customers/{customer}/shipments` (the customer's latest 100, newest first). `status` moves `processing` → `shipped` (with `carrier` and `tracking_number`) → `delivered`. The first webhook, at `processing`, comes when the shipment is created.
+1. [`POST /customers/{customer}/shipments/estimate`](#ship-estimate-then-create) with 1-10 `card_ids` (from the vault, one box) and an `address` returns `rates`, each with a `carrier`, `service`, `token`, `amount` (the postage), `insurance_premium`, `processing_fee` ($5.99 for each card) and `total`, the shipment's price. Every shipment is insured for the cards' full value, up to $10,000, so there is no insurance choice to make: the response's `cover_amount` is what it is insured for, null when the cards are worth $100 or less (not insured, and no `insurance_premium`). It also returns `address_validation`, the carrier's check of the address (`valid`, `corrected` with a "did you mean" `suggested_address`, `invalid` or `unverified`); the address must be in Latin script. See [What shipping costs](/partner-api/v2/shipping#what-shipping-costs), [Insurance](/partner-api/v2/shipping#insurance) and [Address checks and screening](/partner-api/v2/shipping#address-checks-and-screening).
+2. `POST /customers/{customer}/shipments` with the same `card_ids` and `address` (or the `suggested_address`, if your customer chose it), the chosen `rate: { carrier, token }`, `max_cost` (that rate's `total`) and, for a streetwear item sold by size, `sizes: { "<card_id>": "M" }`, plus an `Idempotency-Key` (shipment keys are per program: the same key for another customer is `422 IDEMPOTENCY_KEY_REUSED`). An address the carrier can't find is refused with `422 ADDRESS_INVALID`, and nothing is charged. The shipment's `total` (postage, any signature, insurance premium and card processing fee) goes on your statement as one `shipping` entry; past your credit limit it is refused with `402 CREDIT_LIMIT` (with `owed`, `credit_limit` and `shipment_total`). There is no daily limit on shipments. The response is the shipment, with its `id`.
+3. Follow it with [`shipment.updated`](/partner-api/v2/webhooks#events) or `GET /customers/{customer}/shipments` (the customer's latest 100, newest first). `status` moves `processing` → `shipped` (with `carrier` and `tracking_number`) → `delivered`, or to `exception` or `returned` ([Shipment statuses](#shipment-statuses)). The first webhook, at `processing`, comes when the shipment is created, and each change after it sends another. Every shipment also carries `export_filing_required`, `signature_required` and `signature_cost`.
    A shipment's times (`created_at`, `status_updated_at`, `shipped_at`, `delivered_at`) are ISO 8601 in UTC, written with a `+00:00` offset (`2026-12-09T18:43:42.613+00:00`) where most other times in this API end in `Z`. Both are the same instant: parse them as dates rather than comparing them as text.
 
 A rate that rose above `max_cost` since the estimate is refused with `PRICE_CHANGED`. A card refusal has one of two codes:
@@ -152,7 +152,53 @@ A rate that rose above `max_cost` since the estimate is refused with `PRICE_CHAN
 
 A shipment that doesn't go through is taken off your statement.
 
-**Who pays for shipping:** we never charge your customer. The shipment's `total` is added to what you owe us, and you charge your customer for shipping however you choose, in your own app. For example, one card at $9.85 postage adds **$15.84** to your statement ($9.85 + $5.99); a box of three adds $27.82.
+**Limits of one shipment.** A box holds at most 10 cards: send more as several shipments, each paying its own postage, insurance premium and processing fees. Every shipment is insured for its cards' full value up to $10,000 (none at $100 or less); for a shipment worth more than $10,000, the value above $10,000 is at your risk.
+
+**Who pays for shipping:** we never charge your customer. The shipment's `total` is added to what you owe us, and you charge your customer for shipping however you choose, in your own app. For example, one card worth $100 or less at $9.85 postage adds **$15.84** to your statement ($9.85 + $5.99); a box of three such cards adds $27.82. A card worth $420 adds its insurance premium too: $22.98 with a $7.14 premium ($9.85 + $7.14 + $5.99).
+
+### High-value exports
+
+A shipment outside the US and Canada worth over $2,500 is accepted. Its estimate has `export_filing_required: true` (it is `false` otherwise), and it is offered express services only (UPS and DHL Express). Our shipping team files the US export declaration (AES/EEI) before it ships. The final label can differ slightly from the quote, so these rates are the live carrier rate plus 15% on the postage (`amount`) to cover that. Nothing else changes for you: pass the rate's `total` as `max_cost` as usual. Canada is exempt at any value.
+
+Such a parcel also needs a signature on delivery: the estimate has `signature_required: true`, and each rate a `signature_cost`, the carrier's signature surcharge with the same 15% added (`0` where the service includes a signature). It is included in the rate's `total`, and a service that can't carry the signature (or the insurance) is not offered. The shipment keeps `signature_required` and `signature_cost`, and its `cost` includes the signature.
+
+`OVER_CUSTOMS_CAP` on this model means only that a card's value couldn't be confirmed for customs.
+
+### Shipment statuses
+
+| `status` | Meaning |
+|---|---|
+| `pending` | Being created (only seen if you read it mid-create). |
+| `processing` | Created and charged; we're packing it. It also stays here while our team reviews the shipment ([recipient screening](/partner-api/v2/shipping#recipient-screening)). |
+| `shipped` | The carrier has it: `carrier`, `tracking_number` and `tracking_url` are set. |
+| `delivered` | The carrier marked it delivered (`delivered_at`). |
+| `exception` | The carrier reported a problem: a failed delivery attempt, a customs or address hold. It can still move on to `delivered` or `returned`. |
+| `returned` | The carrier is sending it back to us. We re-ship it or return the cards to the customer's vault ([below](#duties-undeliverable-parcels-and-returns)). |
+| `cancelled` | You [cancelled it](#cancel-a-shipment), or we did (it couldn't ship, or you asked us to). Its charge comes off your statement. |
+| `needs_review` | We couldn't confirm it went through (after `SHIPMENT_OUTCOME_UNKNOWN`). It is with our team; retry only with the same `Idempotency-Key`. |
+
+Each change sends a [`shipment.updated`](/partner-api/v2/webhooks#events) webhook. In the sandbox, [`POST /sandbox/shipments/{id}`](/partner-api/v2/endpoints/sandbox-ship) plays the carrier: `shipped`, then `delivered`, `exception` or `returned`.
+
+### Duties, undeliverable parcels and returns
+
+Shipments go out duties unpaid (DDU): the recipient pays any import duties, taxes and the carrier's clearance fees on delivery, and none of them are in `total`. Tell your customers before they ship.
+
+A parcel the carrier can't deliver (a wrong address, refused, or duties not paid) comes back to us, and the shipment shows `returned`. Once it is back we either ship it again, to the same or a corrected address, with a new `tracking_number` (the shipment goes back to `shipped`), or return the cards to the customer's vault, as you and we agree. The recipient pays for a return and a re-ship: the return postage and the new label are charged to your statement as `adjustment` entries, each with a `note`, and you recover them from your customer.
+
+### Cancel a shipment
+
+[`POST /customers/{customer}/shipments/{id}/cancel`](/partner-api/v2/endpoints/cancel-customer-shipment), no body. Until we buy the shipment's label, this cancels it: its cards go back to the customer's vault, its whole charge (postage, any signature, insurance premium and processing fee) comes off your statement as one `shipping_refund` entry (`reason: "partner_cancelled"`), and a `shipment.updated` webhook goes out at `cancelled`. The `200` body is the shipment at `cancelled`, with `refunded`, the amount taken off your statement:
+
+```json
+{ "id": "80ba23e1-58ae-45d1-ba15-f88fdea1fb52", "status": "cancelled", "card_ids": ["838a5e7f-…"], "cost": 22.98, "tracking_number": null, "…": "…", "refunded": 22.98 }
+```
+
+- A repeat answers the same shipment with `idempotent_replay: true` and refunds nothing more, so it is safe to retry.
+- Once the label is bought, the shipment has shipped, or it is with our team for review, it is refused with `409 SHIPMENT_NOT_CANCELLABLE`: contact us.
+- `409 SHIPMENT_IN_PROGRESS`: it is still being created; retry shortly.
+- `503 CANCEL_INCOMPLETE`: it is cancelled and off your statement, but its cards are not back in the vault yet. Retry the same call to finish.
+
+If we cancel a shipment ourselves (it can't ship, or you asked us to), the same happens: you get `shipment.updated` at `cancelled`, and its charge comes off your statement once no label is live.
 
 ## Your statement: `GET /settlement`
 
@@ -182,7 +228,7 @@ Either kind of period works on either cadence.
 ```
 
 A week's period carries `week` (`"2026-W49"`) where a month's carries `month`.
-A positive `amount` adds to what you owe, a negative one takes from it. The kinds are `order`, `reward_order` (a customer's [reward pack](/partner-api/v2/rewards) you opened, with its `pack_type`), `order_refund`, `shipping`, `shipping_refund`, `sellback`, `revenue_share`, `payment` and `adjustment`. Page with `limit` (up to 100, default 50) and `cursor`. Your manager's **Statement** page shows the same, with a CSV export.
+A positive `amount` adds to what you owe, a negative one takes from it. The kinds are `order`, `reward_order` (a customer's [reward pack](/partner-api/v2/rewards) you opened, with its `pack_type`), `order_refund`, `shipping`, `shipping_refund` (with its `reason`: `partner_cancelled` for a shipment you [cancelled](#cancel-a-shipment)), `sellback`, `revenue_share`, `payment` and `adjustment`. An `adjustment` is a correction we make, always with a `note` saying what it is for: a claim payout, the postage to return or re-ship an undeliverable parcel, or a goodwill credit. Page with `limit` (up to 100, default 50) and `cursor`. Your manager's **Statement** page shows the same, with a CSV export.
 
 Your credit limit, daily limits and settlement cadence are set by CatchBack; ask your contact to change them.
 
@@ -243,4 +289,4 @@ When CatchBack turns rewards on for your program, your customers earn XP on the 
 
 ## In the sandbox
 
-Get started's guide for this model runs every step against the sandbox: an order for a test customer, the vault, a sell-back, the statement, and a shipment. In the sandbox you play our shipping team with `POST /sandbox/shipments/{id}` and `{"status":"shipped"}` or `{"status":"delivered"}`, using the shipment's `id`. The sandbox's one shipping rate has no insurance, so leave `cover_amount` out there.
+Get started's guide for this model runs every step against the sandbox: an order for a test customer, the vault, a sell-back, the statement, and a shipment. In the sandbox you play our shipping team and the carrier with `POST /sandbox/shipments/{id}` and `{"status":"shipped"}`, then `"delivered"`, `"exception"` or `"returned"`, using the shipment's `id`. The sandbox prices insurance at a flat 1.7% of the insured value, so a $420 card's shipment is $22.98 ($9.85 + $7.14 + $5.99). An export over $2,500 is quoted one UPS rate, with a signature at $6.25 before the 15% ($7.19). The sandbox has no carrier address check: a street containing `INVALID` is `invalid`, a street written all in lowercase is `corrected`, and a recipient name containing `sanctioned` is held for review, staying `processing` ([details](/partner-api/v2/shipping#in-the-sandbox)).

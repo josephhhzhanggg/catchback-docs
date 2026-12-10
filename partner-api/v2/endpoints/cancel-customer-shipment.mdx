@@ -1,0 +1,85 @@
+---
+title: "Cancel a customer shipment"
+api: "POST /api/partner/v2/customers/{customer}/shipments/{id}/cancel"
+description: "Non-crypto model: cancel a shipment before its label is bought. Its cards go back to the vault and its charge comes off your statement."
+---
+
+Scope: `nft:orders`
+
+For [Non-crypto model](/partner-api/v2/settlement) programs only; a Crypto Wallet program gets `400 NOT_PARTNER_SETTLED` (contact CatchBack support to cancel a wallet shipment).
+
+No body. Until we buy the shipment's label, this cancels it:
+
+- its cards go back to the customer's vault;
+- its whole charge (the postage, any signature, the insurance premium and the processing fee) comes off your statement as one `shipping_refund` entry, with `reason: "partner_cancelled"`;
+- a [`shipment.updated`](/partner-api/v2/webhooks#events) webhook goes out at `cancelled`.
+
+Once the label is bought, the shipment has shipped, or it is with our team for review, it can't be cancelled here (`409 SHIPMENT_NOT_CANCELLABLE`): contact us.
+
+The call is safe to retry. A repeat answers the same cancelled shipment with `idempotent_replay: true` and refunds nothing more, so no `Idempotency-Key` is needed.
+
+<ParamField path="customer" type="string" required>
+  Your own id for the customer.
+</ParamField>
+<ParamField path="id" type="string" required>
+  The shipment's `id`, from [Create a customer shipment](/partner-api/v2/endpoints/create-customer-shipment) or [List a customer's shipments](/partner-api/v2/endpoints/list-customer-shipments).
+</ParamField>
+
+## Response
+
+**200**: the shipment, in the shape [List a customer's shipments](/partner-api/v2/endpoints/list-customer-shipments) returns, with `status: "cancelled"`, plus:
+
+<ResponseField name="refunded" type="number">The amount taken off your statement, in dollars: the shipment's `cost`. A repeat shows the same amount; nothing more is refunded.</ResponseField>
+<ResponseField name="idempotent_replay" type="boolean">Present and `true` when the shipment was already cancelled.</ResponseField>
+
+## Errors
+
+| Status | Code | When |
+|---|---|---|
+| `400` | `NOT_PARTNER_SETTLED` | Your program pays through customer wallets |
+| `400` | `BAD_CUSTOMER` | `customer` isn't 1-128 characters of `A-Z a-z 0-9 _ . : -`, or is only dots |
+| `400` | `BAD_SHIPMENT_ID` | `id` isn't a shipment id (a UUID) |
+| `404` | `CUSTOMER_NOT_FOUND` | No customer with that id has bought from your program |
+| `404` | `SHIPMENT_NOT_FOUND` | No shipment with that id for this customer |
+| `409` | `SHIPMENT_NOT_CANCELLABLE` | Its label has been bought, it has shipped, or it is with our team for review. Nothing changes; contact us |
+| `409` | `SHIPMENT_IN_PROGRESS` | It is still being created; retry the cancel shortly |
+| `503` | `CANCEL_INCOMPLETE` | It is cancelled and its charge is off your statement, but its cards are not back in the vault yet. Retry the same call to finish (`shipment_id` names it) |
+
+<RequestExample>
+```bash cURL
+curl -X POST https://sandbox.catchbackcards.com/api/partner/v2/customers/user-1842/shipments/80ba23e1-58ae-45d1-ba15-f88fdea1fb52/cancel \
+  -H "Authorization: Bearer $CATCHBACK_KEY"
+```
+</RequestExample>
+
+<ResponseExample>
+```json 200
+{
+  "id": "80ba23e1-58ae-45d1-ba15-f88fdea1fb52",
+  "status": "cancelled",
+  "card_ids": ["838a5e7f-dc62-4618-ad4a-cf015de20536"],
+  "carrier": "USPS",
+  "service": "Priority Mail",
+  "service_token": "sbx_usps_priority",
+  "cost": 22.98,
+  "cover_amount": 420,
+  "insurance_cost": 7.14,
+  "signature_cost": 0,
+  "export_filing_required": false,
+  "signature_required": false,
+  "destination_country": "US",
+  "tracking_number": null,
+  "tracking_url": null,
+  "created_at": "2026-11-24T18:20:02.114+00:00",
+  "status_updated_at": "2026-11-24T18:31:40.208+00:00",
+  "shipped_at": null,
+  "expected_delivery": null,
+  "delivered_at": null,
+  "refunded": 22.98
+}
+```
+
+```json 409
+{ "error": "This shipment can no longer be cancelled: its label has been bought or it has shipped.", "code": "SHIPMENT_NOT_CANCELLABLE" }
+```
+</ResponseExample>

@@ -28,10 +28,10 @@ One box for 1-25 tokens: we re-quote the chosen rate for all the tokens together
   `{ "carrier": "...", "token": "..." }` from an estimate's `rates`.
 </ParamField>
 <ParamField body="max_cost" type="number" required>
-  The most the holder will pay for shipping, in dollars: pass the chosen rate's `total` from the estimate (the postage, the card processing fee and any cover premium). If the shipment now costs more, nothing is created and you get `PRICE_CHANGED` with the current `amount` and its `processing_fee`.
+  The most the holder will pay for shipping, in dollars: pass the chosen rate's `total` from the estimate (the postage, the insurance premium and the card processing fee). If the shipment now costs more, nothing is created and you get `PRICE_CHANGED` with the current `amount` and its `processing_fee`.
 </ParamField>
 <ParamField body="cover_amount" type="number | null">
-  Shipping insurance cover in dollars, as for the estimate.
+  Deprecated and ignored: every shipment is insured for its items' full value, up to $10,000 (none at $100 or less). Still accepted, and compared on a replay; a malformed value is `400 BAD_COVER`.
 </ParamField>
 
 ## Response
@@ -42,7 +42,7 @@ One box for 1-25 tokens: we re-quote the chosen rate for all the tokens together
   <Expandable title="shipment">
     <ResponseField name="shipment_id" type="string">Names the whole box.</ResponseField>
     <ResponseField name="status" type="string">`awaiting_payment`. See [Shipping statuses](/partner-api/v2/shipping#statuses).</ResponseField>
-    <ResponseField name="shipping_cost" type="number">What the holder pays: the postage, the card processing fee ($5.99 for each token) and any cover premium. The `payment` is for this amount.</ResponseField>
+    <ResponseField name="shipping_cost" type="number">What the holder pays: the postage, the insurance premium and the card processing fee ($5.99 for each token). The `payment` is for this amount.</ResponseField>
     <ResponseField name="holder" type="string" />
     <ResponseField name="expires_at" type="string">The burn window's end, set to 24 hours from payment once paid. While unpaid it shows 24 hours from creation, which doesn't apply: the shipment stays payable.</ResponseField>
     <ResponseField name="paid_at" type="string | null" />
@@ -70,12 +70,12 @@ A refusal about particular tokens lists them in `token_ids`.
 | `400` | `BAD_TOKEN_IDS` | `token_ids` isn't a list of 1-25 distinct decimal token ids |
 | `400` | `BAD_HOLDER` | `holder` is not a wallet address on your mint chain |
 | `400` | `BAD_ADDRESS` | The shipping address is invalid; `fields` maps each bad field to a message |
+| `400` | `ADDRESS_NOT_LATIN` | An address field isn't in Latin script; `fields` names each one |
 | `400` | `BAD_COVER` | `cover_amount` isn't a positive dollar amount with at most two decimals |
-| `400` | `COVER_NOT_ALLOWED` | `cover_amount` is outside what the items can be insured for; the body has `order_value`, `min_cover` and `max_cover` |
 | `400` | `BAD_MAX_COST` | `max_cost` missing or not positive |
 | `400` | `NOT_SHIPPABLE` | An item can't ship |
 | `400` | `PARTNER_GOODS` | An item is held by its brand partner and can't ship through CatchBack; it can still be sold back |
-| `400` | `COUNTRY_NOT_SUPPORTED` | We don't ship to that country |
+| `400` | `COUNTRY_NOT_SUPPORTED` | We don't ship to that country, and never to Cuba, Iran, North Korea, Russia or Syria |
 | `400` | `OVER_CUSTOMS_CAP` | The items are worth more than we can ship internationally |
 | `403` | `NOT_HOLDER` | `holder` doesn't hold these tokens on chain right now |
 | `403` | `WALLET_REFUSED` | The holder failed sanctions screening |
@@ -84,8 +84,8 @@ A refusal about particular tokens lists them in `token_ids`.
 | `409` | `TOKEN_BURNED` | The chain shows a token burned before our record caught up |
 | `409` | `TOKEN_IN_SHIPMENT` | A token already has a paid shipment waiting for its burn. Burn or renew that shipment instead |
 | `409` | `RATE_UNAVAILABLE` | The carrier no longer offers that rate; estimate again |
-| `409` | `COVER_UNAVAILABLE` | The chosen service has no cover option; choose another rate or leave `cover_amount` out |
-| `409` | `PRICE_CHANGED` | The shipping cost is now above `max_cost`; the body has the current `amount` (the postage, the processing fee and any cover premium) and its `processing_fee` |
+| `409` | `PRICE_CHANGED` | The shipping cost is now above `max_cost`; the body has the current `amount` (the postage, the insurance premium and the processing fee) and its `processing_fee` |
+| `422` | `ADDRESS_INVALID` | The carrier can't find the address; the body's `address_validation` has its `messages` and any `suggested_address`. Correct it and estimate again. Nothing is created or charged ([Address checks](/partner-api/v2/shipping#address-checks-and-screening)) |
 | `422` | `IDEMPOTENCY_KEY_REUSED` | The key was already used in your program for a different shipment, one-token or multi-token |
 | `503` | `CHAIN_UNAVAILABLE` | We couldn't read the tokens' owner from the chain; retry shortly |
 | `503` | `SCREENING_UNAVAILABLE` | Wallet screening is briefly unavailable; retry shortly |
@@ -101,8 +101,7 @@ curl -X POST https://sandbox.catchbackcards.com/api/partner/v2/shipments \
     "holder": "0x8f3c...e21a",
     "address": { "name": "Alice Tester", "address1": "1 Market St", "city": "San Francisco", "state": "CA", "zip": "94105", "country": "US", "phone": "4155550100" },
     "rate": { "carrier": "USPS", "token": "usps_priority" },
-    "max_cost": 21.83,
-    "cover_amount": null
+    "max_cost": 21.83
   }'
 ```
 </RequestExample>
