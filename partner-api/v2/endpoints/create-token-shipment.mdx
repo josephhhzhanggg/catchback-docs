@@ -38,6 +38,9 @@ The same as [Create a shipment](/partner-api/v2/endpoints/create-shipment), for 
   The most the holder will pay for shipping, in dollars: pass the chosen rate's `total` from the estimate (the postage, the insurance premium and the card processing fee).
   If the shipment now costs more, nothing is created and you get `PRICE_CHANGED` with the current `amount` and its `processing_fee`.
 </ParamField>
+<ParamField body="sizes" type="object">
+  For a streetwear item sold by size: `{ "<card_id>": "M" }`, the size to ship each one in, keyed by the item's `card_id` (the order's `pull.card_id`, not the token id). Sizes are `XS`, `S`, `M`, `L`, `XL` or `XXL`, exactly as written. Without one it is refused with `400 SIZE_REQUIRED`, listing each item's `sizes_in_stock`; a size out of stock is `409 SIZE_UNAVAILABLE`. A key that isn't a card id, any other size or more than 10 entries is `400 BAD_SIZES`. Ignored for anything not sold by size.
+</ParamField>
 <ParamField body="cover_amount" type="number | null">
   Deprecated and ignored: every shipment is insured for its item's full value, up to $10,000 (none at $100 or less). Still accepted, and never checked or compared on a replay.
 </ParamField>

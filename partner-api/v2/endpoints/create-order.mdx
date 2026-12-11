@@ -137,6 +137,7 @@ If the chosen odds stop selling before the payment settles, the pack isn't opene
 | `409` | `ODDS_UNAVAILABLE` | Those odds aren't selling right now (this is also how a sold-out pack answers); `odds` echoes the choice and `reason` says why: `Out of stock`, `Odds maintenance in progress` or `Not available right now`. Nothing is created |
 | `409` | `CUSTOM_CARDS_UNAVAILABLE` | A custom pack's card was pulled or sold since you priced it; `unavailable` lists them. Nothing is created |
 | `409` | `PRICE_CHANGED` | The pack (a catalog pack's price after any discount code, or a custom pack's live price) now costs more than `max_price`; the body has the new `price` and your `max_price`. Nothing is created, so the same `Idempotency-Key` can be retried with a new `max_price` |
+| `409` | `TERMS_CHANGED` | Your pricing profile changed while the order was being placed. Nothing was written: send the same request again, with the same `Idempotency-Key` |
 | `422` | `IDEMPOTENCY_KEY_REUSED` | The key was already used for a different order |
 | `429` | `TOO_MANY_UNPAID_ORDERS` | Crypto Wallet model: this wallet has too many unpaid packs in your program. The body has `unpaid_packs`, `limit` and `retry_after_seconds`. Have it pay one, or wait |
 | `429` | `CUSTOMER_DAILY_LIMIT` | Non-crypto model: this customer has spent their limit for the UTC day. The body has `spent_today`, `limit`, `order_total` and `retry_after_seconds` |

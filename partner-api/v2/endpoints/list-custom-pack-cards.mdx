@@ -9,7 +9,7 @@ Scope: `nft:orders`
 The cards a customer can put in a [custom pack](/partner-api/v2/custom-packs): the cards our own custom pack builder offers, one category per call, by value (highest first unless you send `sort=value_asc`), paged with `cursor`. A card listed here can still be pulled or sold before your order, so [Price a custom pack](/partner-api/v2/endpoints/price-custom-pack) and [Create an order](/partner-api/v2/endpoints/create-order) check every card again.
 
 <ParamField query="category" type="string" default="pokemon">
-  `pokemon`, `onepiece`, `sports`, `riftbound` or `watches`. Streetwear, jewelry and raw singles can't go in a custom pack.
+  `pokemon`, `onepiece`, `sports`, `riftbound`, `watches` or `goods` (CatchBack's own streetwear; each comes with `brand` and `goods_category`, and ships in the size your customer picks, see `sizes` on [Create a customer shipment](/partner-api/v2/endpoints/create-customer-shipment)). Jewelry, goods held by a brand partner and raw singles can't go in a custom pack.
 </ParamField>
 <ParamField query="q" type="string">
   Part of the card name, up to 100 characters.

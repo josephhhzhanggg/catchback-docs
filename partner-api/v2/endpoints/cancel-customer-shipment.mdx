@@ -4,7 +4,7 @@ api: "POST /api/partner/v2/customers/{customer}/shipments/{id}/cancel"
 description: "Non-crypto model: cancel a shipment before its label is bought. Its cards go back to the vault and its charge comes off your statement."
 ---
 
-Scope: `nft:orders`
+Scope: `nft:orders` · Rate limit: 30 a minute, shared with [Create an order](/partner-api/v2/endpoints/create-order), [Sell back a customer's card](/partner-api/v2/endpoints/sell-back-customer-card) and [Create a customer shipment](/partner-api/v2/endpoints/create-customer-shipment)
 
 For [Non-crypto model](/partner-api/v2/settlement) programs only; a Crypto Wallet program gets `400 NOT_PARTNER_SETTLED` (contact CatchBack support to cancel a wallet shipment).
 

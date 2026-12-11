@@ -68,6 +68,7 @@ A retry answers with the first sale as it was, whatever `expected_payout` or `mi
 | `400` | `BAD_CUSTOMER` | `customer` isn't 1-128 characters of `A-Z a-z 0-9 _ . : -`, or is only dots, or starts with `pool:` |
 | `400` | `BAD_CARD` | `card_id` isn't 1-128 characters of `A-Z a-z 0-9 _ . : -` (a well-formed id not in the vault is `CARD_NOT_IN_VAULT`) |
 | `400` | `BAD_JSON` | The body isn't JSON |
+| `400` | `BAD_UNIT_ID` | `unit_id` isn't an order or unit id |
 | `400` | `BAD_CATEGORY` | `category` isn't one of the catalogs |
 | `400` | `BAD_MIN_PAYOUT` | `min_payout` isn't a non-negative number |
 | `400` | `BAD_EXPECTED_PAYOUT` | `expected_payout` isn't a non-negative number, or was sent together with `min_payout` |
