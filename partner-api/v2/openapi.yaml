@@ -2754,7 +2754,7 @@ paths:
       description: |-
         One webhook per key. The first call registers it and answers `201` with the signing secret: **the secret is shown once; store it.** Calling again changes the URL and answers `200` with `secret: null` (the secret stays the same). To get a new secret, delete the webhook and register again.
 
-        The URL must be a public `https://` URL on port 443, with a hostname (not an IP address) and no login in it, up to 2048 characters. The sandbox has the same rule. Events: `order.updated`, `sellback.updated`, `shipment.updated`, `reward.granted` (Non-crypto model with rewards on) on a Non-crypto program, `nft_order.updated`, `sellback.updated`, `nft_shipment.updated` on a Crypto Wallet one, and `ping` from Test a webhook. There is no list of events to pick: the body takes only `url`, and the webhook receives every event type of your model, including `sellback.updated`.
+        The URL must be a public `https://` URL on port 443, with a hostname (not an IP address) and no login in it, up to 2048 characters. The sandbox has the same rule. Events: `order.updated`, `sellback.updated`, `shipment.updated`, `reward.granted` (Non-crypto model with rewards on) on a Non-crypto program, `nft_order.updated`, `sellback.updated`, `nft_shipment.updated` on a Crypto Wallet one, `pricing_profile.changed` on both, and `ping` from Test a webhook. There is no list of events to pick: the body takes only `url`, and the webhook receives every event type of your model, including `sellback.updated`.
       requestBody:
         required: true
         content:
@@ -3759,6 +3759,59 @@ webhooks:
                   order_id: null
                   granted_at: '2026-12-03T18:02:11.000Z'
                   opened_at: null
+      responses:
+        '200': { $ref: '#/components/responses/WebhookAck' }
+  pricing_profile.changed:
+    post:
+      tags: [Webhook events]
+      operationId: pricingProfileChangedEvent
+      summary: Pricing profile changed
+      description: |-
+        **We send this to your webhook URL**, on both models, when your program's active pricing profile changes: by you (your portal or the API) or by CatchBack. Orders placed from then on are priced on the new profile; orders already placed keep theirs.
+
+        Setup, signatures and retries: [Webhooks](/partner-api/v2/webhooks).
+      security:
+        - {}
+      parameters:
+        - $ref: '#/components/parameters/WebhookSignature'
+        - $ref: '#/components/parameters/WebhookEvent'
+        - $ref: '#/components/parameters/WebhookEventId'
+        - $ref: '#/components/parameters/WebhookAttempt'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: '#/components/schemas/WebhookEnvelope'
+                - type: object
+                  properties:
+                    type: { const: pricing_profile.changed }
+                    data:
+                      type: object
+                      required: [pricing_profile, previous_profile, changed_by, changed_at]
+                      properties:
+                        pricing_profile:
+                          type: [object, 'null']
+                          description: The profile now active. Null when the program is back on CatchBack's standard terms.
+                          properties:
+                            key: { type: string, description: 'The profile''s key.' }
+                            name: { type: string }
+                            card_value_pct: { type: number, description: 'The cards'' expected value, as a percentage of the pack price.' }
+                            sell_back_pct: { type: number, description: 'The sell-back rate inside the window, as a percentage.' }
+                            sell_back_window_minutes: { type: [integer, 'null'], description: 'How long that rate lasts after a pull. Null when it has no expiry.' }
+                        previous_profile: { type: [string, 'null'], description: 'The previous profile''s key. Null when the program was on standard terms.' }
+                        changed_by: { type: string, enum: [partner, catchback] }
+                        changed_at: { type: string, format: date-time }
+            example:
+              id: evt_8c1e3a5b7d9f1a3c5e7b9d1f3a5c7e9b
+              type: pricing_profile.changed
+              created_at: '2026-12-10T18:02:11.000Z'
+              data:
+                pricing_profile: { key: prof_6bc7cb7476bf, name: 'Card value 93%, 100% sell-back for 24 hours', card_value_pct: 93, sell_back_pct: 100, sell_back_window_minutes: 1440 }
+                previous_profile: prof_2a4c6e8f0b1d
+                changed_by: partner
+                changed_at: '2026-12-10T18:02:11.000Z'
       responses:
         '200': { $ref: '#/components/responses/WebhookAck' }
   ping:
@@ -5437,7 +5490,7 @@ components:
       required: [id, type, created_at, data]
       properties:
         id: { type: string, description: 'Dedupe on it: a retry carries the same `id` and the same body.' }
-        type: { type: string, enum: [nft_order.updated, order.updated, sellback.updated, nft_shipment.updated, shipment.updated, reward.granted, ping] }
+        type: { type: string, enum: [nft_order.updated, order.updated, sellback.updated, nft_shipment.updated, shipment.updated, reward.granted, pricing_profile.changed, ping] }
         created_at: { type: string, format: date-time, description: 'When the change happened.' }
         data: { type: object, additionalProperties: true, description: 'The current state, not a diff.' }
     Key:
