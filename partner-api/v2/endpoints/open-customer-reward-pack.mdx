@@ -46,9 +46,10 @@ If the order is accepted but the pack then can't open, the order ends `refunded`
 | `403` | `CUSTOMER_BLOCKED` | The customer can't open packs (self-excluded or banned). The pack stays unopened. Don't retry |
 | `403` | `PROGRAM_INACTIVE` | Your program is not live |
 | `404` | `CUSTOMER_NOT_FOUND` | No customer with that id has bought from your program |
-| `404` | `REWARD_PACK_NOT_FOUND` | No reward pack with that id for this customer |
+| `404` | `REWARD_PACK_NOT_FOUND` | No reward pack with that id for this customer, including a `pack_id` that isn't a UUID |
 | `409` | `REWARD_PACK_ALREADY_OPENED` | The pack was already opened |
-| `503` | `REWARD_PACK_UNAVAILABLE` | The pack can't open right now (restocking). Carries `retryable: true`. Nothing is charged and the pack stays unopened: retry later |
+| `409` | `TERMS_CHANGED` | Your pricing profile changed while the pack was opening. Nothing is charged and the pack stays unopened: send it again |
+| `503` | `REWARD_PACK_UNAVAILABLE` | The pack can't open right now: it is restocking, or it isn't on sale to your program at the moment. Carries `retryable: true`. Nothing is charged and the pack stays unopened: retry later |
 | `503` | `CUSTOMER_CHECK_UNAVAILABLE` | We couldn't check the customer right now. Nothing is charged: retry shortly |
 
 <RequestExample>

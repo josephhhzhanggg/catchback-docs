@@ -37,7 +37,7 @@ The call is safe to retry. A repeat answers the same cancelled shipment with `id
 | Status | Code | When |
 |---|---|---|
 | `400` | `NOT_PARTNER_SETTLED` | Your program pays through customer wallets |
-| `400` | `BAD_CUSTOMER` | `customer` isn't 1-128 characters of `A-Z a-z 0-9 _ . : -`, or is only dots |
+| `400` | `BAD_CUSTOMER` | `customer` isn't 1-128 characters of `A-Z a-z 0-9 _ . : -`, or is only dots, or starts with `pool:` |
 | `400` | `BAD_SHIPMENT_ID` | `id` isn't a shipment id (a UUID) |
 | `404` | `CUSTOMER_NOT_FOUND` | No customer with that id has bought from your program |
 | `404` | `SHIPMENT_NOT_FOUND` | No shipment with that id for this customer |

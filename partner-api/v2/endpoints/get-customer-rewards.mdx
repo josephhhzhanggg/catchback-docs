@@ -8,7 +8,7 @@ Scope: `nft:orders`
 
 For [Non-crypto model](/partner-api/v2/settlement) programs with [customer rewards](/partner-api/v2/rewards) turned on; a Crypto Wallet program gets `400 NOT_PARTNER_SETTLED`, and a program with rewards off gets `403 REWARDS_NOT_ENABLED`.
 
-The customer's progress on the VIP ladder. A customer you have never sold to gets zeros, not a `404`. The order response carries no progress, so read this once the order is `in_vault`: in the [Create an order](/partner-api/v2/endpoints/create-order) response, or at the order's `order.updated` when that answered `accepted`.
+The customer's progress on the VIP ladder. A customer you have never sold to gets `xp: 0`, `tier: null`, `next_tier` Bronze (`xp_needed: 2000`), `next_milestone: null` and no packs, not a `404`. The order response carries no progress, so read this once the order is `in_vault`: in the [Create an order](/partner-api/v2/endpoints/create-order) response, or at the order's `order.updated` when that answered `accepted`.
 
 <ParamField path="customer" type="string" required>
   Your own id for the customer, as you sent it as `customer` on [Create an order](/partner-api/v2/endpoints/create-order). 1-128 characters of `A-Z a-z 0-9 _ . : -`, not dots alone, and not starting with `pool:`.
@@ -22,7 +22,7 @@ The customer's progress on the VIP ladder. A customer you have never sold to get
     <ResponseField name="xp" type="number">Lifetime XP: 1 per $1 of the packs the customer opened, at their price on your statement (more while an `xp_boost` runs). Never resets; reward packs earn none.</ResponseField>
     <ResponseField name="tier" type="object | null">The highest tier reached: `id`, `name` and `xp` (the tier's floor). Null below Bronze. A tier is never lost.</ResponseField>
     <ResponseField name="next_tier" type="object | null">The next tier: `id`, `name`, `xp` and `xp_needed` (XP still to go). Null at Obsidian.</ResponseField>
-    <ResponseField name="next_milestone" type="object | null">The next reward pack on the way: `xp` (where it pays), `xp_needed`, `pack_type` and `pack_name`. Null below Bronze, where the next reward is the Bronze tier pack, at `next_tier`; and null once the customer has passed this tier's three milestones (the next reward is then the next tier's pack).</ResponseField>
+    <ResponseField name="next_milestone" type="object | null">The next reward pack on the way: `xp` (where it pays), `xp_needed`, `pack_type` and `pack_name`. Null below Bronze, where the next reward is the Bronze tier pack, at `next_tier`; and null once the customer has passed this tier's three milestones (the next reward is then the next tier's pack). Past Obsidian it is never null: the next Ruby pack, every 500,000 XP.</ResponseField>
     <ResponseField name="unopened_reward_packs" type="integer">Reward packs waiting to open. List them with [List a customer's reward packs](/partner-api/v2/endpoints/list-customer-reward-packs).</ResponseField>
     <ResponseField name="xp_boost" type="object | null">
       Your program's [XP boost](/partner-api/v2/rewards) while one is scheduled or running; null when there is none or it has ended.

@@ -107,12 +107,12 @@ The errors every endpoint can return before it does anything else (`401`, `403`,
 | `SIZE_REQUIRED` | `400` | shipments, customer shipments | A streetwear item sold by size has no size in `sizes`; `items` lists each with its `sizes_in_stock` |
 | `SIZE_UNAVAILABLE` | `409` | shipments, customer shipments | A chosen size is out of stock (`card_id`, `size`, `sizes_in_stock`) |
 | `PRICE_CHANGED` | `409` | orders, shipments, customer shipments, customer sell-back | The pack (a catalog pack's price after any discount code, or a custom pack's live price) now costs more than `max_price` (the body has the new `price` and your `max_price`), the shipment now costs more than `max_cost` (the body has the current `amount`, which is the postage, the insurance premium and the card processing fee, and `processing_fee`; customer shipments add `max_cost` and `shipping_cost`, the postage, and when they apply `signature_cost` and `insurance_premium`; send the estimate rate's `total` as `max_cost`, not its `amount`), or a customer card's offer isn't `expected_payout` (lower or higher) or is below `min_payout` (with the current `payout_amount` and `payout_rate`; nothing is sold) |
-| `NOT_PARTNER_SETTLED` | `400` | customer tools, settlement, orders | Your program is on the Crypto Wallet model: use the token endpoints, and send `recipient` (not `customer`) on an order |
+| `NOT_PARTNER_SETTLED` | `400` | customer tools, settlement, orders, leaderboard, shipment changes, reward pack grants | Your program is on the Crypto Wallet model: use the token endpoints, and send `recipient` (not `customer`) on an order |
 | `CRYPTO_WALLET_MODEL_ONLY` | `400` | wallet tokens, token GET, quote, quote list and GET, burn, every shipment and token-shipment endpoint | Non-crypto model: your program has no wallets or tokens; use the `/customers/{customer}` endpoints |
 | `WALLET_FIELDS_NOT_ACCEPTED` | `400` | orders, customer shipments and estimates | Non-crypto model: a wallet field (`recipient`, `refund_address`, `partner_user_ref`, `holder`, `payout_chain` or `payout_address`) was sent; `fields` lists them. Send `customer` only |
 | `BAD_CUSTOMER` | `400` | orders, customer tools | `customer` missing, only dots, starting with `pool:`, or not 1-128 characters of `A-Z a-z 0-9 _ . : -` |
 | `CUSTOMER_NOT_FOUND` | `404` | customer tools | No customer with that id has bought from your program |
-| `CUSTOMER_BLOCKED` | `403` | orders, customer shipments, reward pack open | We can't sell to, or ship for, this customer. Don't retry. On a reward pack, the pack stays unopened |
+| `CUSTOMER_BLOCKED` | `403` | orders, customer shipments, reward pack open | We can't sell to, ship for, or open reward packs for this customer. Don't retry. On a reward pack, the pack stays unopened |
 | `CUSTOMER_UNAVAILABLE` | `403` | customer shipments | This customer's account is unavailable |
 | `CUSTOMER_CHECK_UNAVAILABLE` | `503` | orders, reward pack open | Non-crypto model: we couldn't check the customer just now. Nothing is charged; retry shortly (on an order, with the same `Idempotency-Key`) |
 | `CREDIT_LIMIT` | `402` | orders, customer shipments, reward pack open | It would take what you owe past your credit limit; the body has `owed` and `credit_limit`, plus `order_total` on orders and reward pack opens and `shipment_total` on shipments. Nothing is charged |
@@ -136,11 +136,12 @@ The errors every endpoint can return before it does anything else (`401`, `403`,
 | `BAD_RATE` | `400` | customer shipments | `rate` is missing or isn't an object with string `carrier` and `token`. A well-formed rate the carrier doesn't offer is `409 RATE_UNAVAILABLE` |
 | `IDEMPOTENCY_IN_PROGRESS` | `409` | customer shipments | A shipment with this `Idempotency-Key` is still being created, or is `needs_review` (with our team); carries `shipment_id`. Retry it shortly with the same key, never under a new one |
 | `IDEMPOTENCY_RETRY` | `409` | customer shipments | A shipment with this `Idempotency-Key` just failed; retry with the same key |
-| `BAD_PERIOD` | `400` | settlement | `period` isn't a `YYYY-MM` month |
-| `REWARDS_NOT_ENABLED` | `403` | customer rewards, reward packs, tier | Non-crypto model: [customer rewards](/partner-api/v2/rewards) aren't turned on for your program. Ask your CatchBack contact |
-| `REWARD_PACK_NOT_FOUND` | `404` | reward pack open | No reward pack with that id for this customer |
+| `BAD_PERIOD` | `400` | settlement, leaderboard | `period` isn't a `YYYY-MM` month; on the leaderboard, also before `2026-12` or after this month |
+| `REWARDS_NOT_ENABLED` | `403` | customer rewards, reward packs, reward pack grants, tier, leaderboard (own board) | Non-crypto model: [customer rewards](/partner-api/v2/rewards) aren't turned on for your program. Ask your CatchBack contact |
+| `REWARD_PACK_NOT_FOUND` | `404` | reward pack open | No reward pack with that id for this customer, including a `pack_id` that isn't a UUID |
 | `REWARD_PACK_ALREADY_OPENED` | `409` | reward pack open | The pack was already opened |
-| `REWARD_PACK_UNAVAILABLE` | `503` | reward pack open | The pack can't open right now (restocking); the body has `retryable: true`. Nothing is charged and the pack stays unopened: retry later |
+| `TERMS_CHANGED` | `409` | orders, reward pack open | Your pricing profile changed while the order was being placed. Nothing is charged: send it again |
+| `REWARD_PACK_UNAVAILABLE` | `503` | reward pack open | The pack can't open right now (restocking, or not on sale to your program at the moment); the body has `retryable: true`. Nothing is charged and the pack stays unopened: retry later |
 | `BAD_TIER` | `400` | tier | `tier` isn't one of `bronze`, `silver`, `gold`, `emerald`, `diamond`, `sapphire`, `ruby`, `obsidian` |
 | `SHIPMENT_OUTCOME_UNKNOWN` | `500` | customer shipments | We couldn't confirm it went through; it's with our team. Retrying with the same `Idempotency-Key` is safe and never charges twice |
 | `SHIPMENT_NOT_CREATED` | `503` | customer shipments | It didn't go through, and its charge is being taken off your statement; retry |
