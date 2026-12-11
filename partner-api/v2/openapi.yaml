@@ -4639,9 +4639,9 @@ components:
         cards: { type: integer, description: 'How many items sit in it.' }
     CustomPackCardSource:
       type: string
-      enum: [pokemon, onepiece, sports, riftbound, watches]
+      enum: [pokemon, onepiece, sports, riftbound, watches, goods]
       default: pokemon
-      description: The categories a custom pack can hold. Streetwear, jewelry and raw singles can't go in one.
+      description: The categories a custom pack can hold. `goods` is CatchBack's own streetwear; jewelry, goods held by a brand partner and raw singles can't go in one.
     CustomPackCard:
       type: object
       description: A card a customer can put in a custom pack.

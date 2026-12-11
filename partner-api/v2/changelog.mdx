@@ -5,6 +5,10 @@ description: "What changed in Partner API v2, newest first."
 
 Changes to `v2` are additive: a response can gain fields, an enum can gain values, and a new endpoint can appear, so build your parser to ignore what it doesn't know. Dates are US Pacific time.
 
+<Update label="December 10, 2026" description="Streetwear in custom packs">
+  - **Custom packs can hold our streetwear.** Since December 8, [List custom pack cards](/partner-api/v2/endpoints/list-custom-pack-cards) takes `category=goods`: CatchBack's own streetwear, with `brand` and `goods_category`, shipped in the size your customer picks. Jewelry, goods held by a brand partner and raw singles still can't go in a custom pack.
+</Update>
+
 <Update label="December 10, 2026" description="Sell-back Idempotency-Key, sandbox shipments move on their own">
   - **Sell-back takes an `Idempotency-Key`.** [Sell back a customer's card](/partner-api/v2/endpoints/sell-back-customer-card) now accepts an optional `Idempotency-Key` header (recommended): a new key per sell-back, the same one on every retry of it. A retry with the key returns the sale made under it (`already_sold`), even if the customer has pulled the same card again since, so a late retry can never sell the newer pull. It does what `unit_id` does without having to keep the vault's `unit_id`. New codes: `IDEMPOTENCY_KEY_REUSED` (422, the key already sold back a different card) and `BAD_IDEMPOTENCY_KEY` (400). Without a key, nothing changes. See [Idempotency](/partner-api/v2/idempotency#sell-backs).
   - **MCP:** `sell_back_customer_card` now takes a required `order_id`, sent as the sell-back's `Idempotency-Key`, like `create_customer_shipment`.
