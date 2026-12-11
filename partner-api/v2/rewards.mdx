@@ -11,7 +11,7 @@ With rewards on, your customers climb the same VIP ladder as CatchBack's own pla
 - **XP boost:** CatchBack can run a boost for your program, for example 1.5 XP per $1 for your launch. An order earns the boosted XP when it reaches `in_vault` inside the boost's window, rounded to the cent ($25 at 1.5x is 37.5 XP). The boost is not retroactive: XP already earned is never recalculated, before or after. Ask your contact to set one.
 - **Tiers:** Bronze (2,000 XP), Silver (5,000), Gold (20,000), Emerald (100,000), Diamond (300,000), Sapphire (1,000,000), Ruby (3,000,000), Obsidian (6,000,000). Reaching a tier earns that tier's pack, once, and a tier is never lost.
 - **Milestones:** three packs inside each tier, at 1/4, 1/2 and 3/4 of the way to the next tier, each the pack one tier below the customer's. Past Obsidian, a Ruby pack every 500,000 XP.
-- **Who pays:** you. A reward pack costs nothing until it is opened. Opening one is charged to your statement at your price for that pack, as a `reward_order` entry with no revenue share.
+- **Who pays:** you. Each reward pack goes onto the customer's CatchBack account automatically when they earn it, under your id for them. Nothing is charged until you open it through the API. Opening one is charged to your statement at your price for that pack, as a `reward_order` entry with no revenue share.
 
 ## Every reward
 
@@ -36,7 +36,7 @@ In order. Each pays once per customer, ever.
 | 6,000,000 | Obsidian | tier: Obsidian |
 | every 500,000 after | Ruby | milestones |
 
-The Collector Pack (`pack_type: "singles_10"`) is a $10 pack of raw (ungraded) Pokémon singles; its cards show in the vault with `category: "singles"`. Every other reward pack opens as a Pokémon pack.
+The Collector Pack (`pack_type: "singles_10"`) is a $10 Pokémon pack that mostly pulls raw (ungraded) singles, which show in the vault with `category: "singles"`, and occasionally a graded slab, which shows with `category: "pokemon"`. Handle both. Every other reward pack opens as a Pokémon pack.
 
 Tier ids, in the API: `bronze`, `silver`, `gold`, `emerald`, `diamond`, `sapphire`, `ruby`, `obsidian`.
 
@@ -57,7 +57,7 @@ Tier ids, in the API: `bronze`, `silver`, `gold`, `emerald`, `diamond`, `sapphir
 }
 ```
 
-`tier` is null below Bronze; `next_tier` is null at Obsidian. A customer you haven't sold to gets zeros.
+`tier` and `next_milestone` are null below Bronze (the next reward is then the Bronze tier pack, at `next_tier`); `next_tier` is null at Obsidian, where `next_milestone` is the next Ruby pack. A customer you haven't sold to gets `xp: 0`, `tier: null`, `next_tier` Bronze (`xp_needed: 2000`), `next_milestone: null` and no packs, not a `404`.
 
 `xp_boost` shows your program's boost while one is scheduled or running, and is null otherwise. `active` is false until the boost starts, and `ends_at` is null when it has no set end.
 
@@ -68,16 +68,18 @@ The order response carries no progress: read this once the order is `in_vault`, 
 | Endpoint | Does |
 |---|---|
 | [`GET /customers/{customer}/reward-packs`](/partner-api/v2/endpoints/list-customer-reward-packs) | The customer's reward packs, newest first: unopened by default, `?status=opened` or `all` for history. Each has `pack_id`, `pack_type`, `pack_name`, `reason` (`tier` or `milestone`), `tier`, `status`, `order_id` (once opened), `granted_at` and `opened_at`. Page with `limit` and `cursor`. |
+| [`GET /customer-reward-packs`](/partner-api/v2/endpoints/list-customer-reward-pack-grants) | Every reward pack granted since a time, across all your customers, oldest first, each with its `customer` and current status. For catching up on `reward.granted` events your receiver missed. |
 | [`POST /customers/{customer}/reward-packs/{pack_id}/open`](/partner-api/v2/endpoints/open-customer-reward-pack) | Opens one. It becomes an order for that pack at Standard odds, and the card lands in the customer's vault like any pull: it shows in `GET /customers/{customer}/vault` and sells back or ships as usual. |
 | [`POST /customers/{customer}/tier`](/partner-api/v2/endpoints/set-customer-tier) `{ "tier": "gold" }` | Starts a customer at a tier, for your own VIPs. |
 
 **Opening a pack.** The response is `{ order, card }`. `card` is the vault card, or null while the order is still opening: poll [`GET /orders/{id}`](/partner-api/v2/endpoints/get-order). The order is like any other in `GET /orders` and `order.updated`, with `reward_pack_id` set and an `order_id` of `reward_…`. No `Idempotency-Key` is sent: retrying the same pack returns the same order (`200`, `idempotent_replay: true`).
 
 - It counts against your credit limit (`402 CREDIT_LIMIT`), but not against the daily limits.
-- `503 REWARD_PACK_UNAVAILABLE` means the pack can't open right now (restocking). Nothing is charged and the pack stays unopened: retry later.
+- `503 REWARD_PACK_UNAVAILABLE` (`retryable: true`) means the pack can't open right now: it is restocking, or it isn't on sale to your program at the moment. Nothing is charged and the pack stays unopened: retry later.
 - If the order is accepted but the pack then can't open, the order ends `refunded` and its price comes back off your statement as an `order_refund`. The pack is unopened again, and opening it later makes a new order.
 - A customer who is self-excluded or banned can't open reward packs (`403 CUSTOMER_BLOCKED`); theirs stay unopened.
 - A pack already opened is `409 REWARD_PACK_ALREADY_OPENED`.
+- `409 TERMS_CHANGED`: your pricing profile changed while the pack was opening. Nothing is charged; send it again.
 
 **Starting tier.** Upward only: the customer's XP rises to the tier's floor, and they get every tier and milestone pack up to it, the tier itself included, as if they had climbed there (lifting to Gold grants 9 reward packs, each with its own `reward.granted` webhook). Each pack is charged only when opened. Their next rewards come from there. It works before their first order. A customer already at or above the tier is unchanged (`lifted: false`).
 
@@ -99,14 +101,16 @@ The first month is `2026-12`. The top of an open month can be up to 15 seconds b
 CatchBack can instead set your program to share **CatchBack's own monthly leaderboard**: your customers rank beside CatchBack's players and compete for the same prizes. Then [`GET /leaderboard`](/partner-api/v2/endpoints/get-leaderboard) returns that board (`board: "shared"`). Rewards don't need to be on for it. Ask your CatchBack contact to switch it.
 
 - **Month:** a calendar month in US Pacific time, the same as CatchBack's board (December 2026 starts at `2026-12-01T08:00:00Z`).
-- **Ranked by:** dollars paid for packs opened that month, 1 XP per $1. For your customers, that is the price paid for each order that reached `in_vault`; a refunded order drops out. Reward packs and XP boosts don't count here.
+- **Ranked by:** dollars paid for packs opened that month, 1 XP per $1. For your customers, that is the price on your statement (before any discount code you gave them) of each order created that month that is now `in_vault`; a refunded order drops out. Reward packs and XP boosts don't count here.
 - **Entries:** each has either `customer` (one of your customers, by your id) or `username` (a CatchBack player, or another partner's customer). Equal XP shares a rank. Your customers appear on CatchBack's own leaderboard under a generated username, never your id.
-- **Prizes:** each entry carries its place's `prize` in US dollars, and `prizes` lists all of them. When a month closes, CatchBack pays its top 5. A prize one of your customers wins is credited to [your statement](/partner-api/v2/settlement) as an `adjustment` entry with a negative amount, its note naming the customer and the place. You pay your customer; CatchBack doesn't contact them.
-- **One customer's place:** pass `customer`. `rank` is null if they are outside the top 100 or spent nothing that month.
+- **Prizes:** each entry carries its place's `prize` in US dollars, and `prizes` lists all of them. A few hours after a month ends (the next day if that run fails), CatchBack pays its top 5. Prizes are paid in board order: when entries tie, one of them is paid that rank's prize and the next is paid the following place's, so your statement, not a tied entry's `prize`, shows what was paid.
+- **Your customers' prizes:** CatchBack credits a prize your customer wins to [your statement](/partner-api/v2/settlement) automatically, as an `adjustment` entry with a negative amount, its note naming the customer and the place. You pay your customer yourself, by hand. CatchBack never contacts them.
+- **One customer's place:** pass `customer`, as on the own board; `limit` works the same too. Outside the top 100, or excluded from the board (barred from opening packs, or an internal or test account), they get `rank: null` and `prize: null`, with `xp` still their real total for the month.
+- **Freshness:** the top of an open month can be up to 15 seconds behind. A customer's own place is read live.
 
 ## The `reward.granted` webhook
 
-Sent when a customer earns a reward pack, to your webhook. `data` carries the customer and the new pack, as `reward-packs` lists it:
+Sent when a customer earns a reward pack, to your webhook, within a few minutes: we pick these up every two minutes or so, with no one-minute hold like [List reward pack grants](/partner-api/v2/endpoints/list-customer-reward-pack-grants) has. `data` carries the customer and the new pack, always at `unopened`, as `reward-packs` lists it, `pack_name_i18n` included where there is one:
 
 ```json
 { "customer": "user-1842", "reward_pack": { "pack_id": "4f0c2a8e-1b9d-4e57-9a63-0c1d2e3f4a5b", "pack_type": "gold", "pack_name": "Gold", "reason": "tier", "tier": "gold", "status": "unopened", "order_id": null, "granted_at": "2026-12-03T18:02:11.000Z", "opened_at": null } }

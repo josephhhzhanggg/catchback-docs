@@ -2460,7 +2460,7 @@ paths:
         '400':
           description: |-
             - `NOT_PARTNER_SETTLED`: your program pays through customer wallets; contact CatchBack support to cancel a wallet shipment.
-            - `BAD_CUSTOMER`: `customer` isn't 1-128 characters of `A-Za-z0-9_.:-`, or is only dots.
+            - `BAD_CUSTOMER`: `customer` isn't 1-128 characters of `A-Za-z0-9_.:-`, or is only dots, or starts with `pool:`.
             - `BAD_SHIPMENT_ID`: `id` isn't a shipment id (a UUID).
           content:
             application/json:
@@ -2495,6 +2495,84 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
               example: { error: 'The shipment is cancelled and its charge is off your statement, but its cards are not back in the vault yet. Retry this call to finish.', code: CANCEL_INCOMPLETE, shipment_id: 80ba23e1-58ae-45d1-ba15-f88fdea1fb52 }
+  /api/partner/v2/customer-shipments:
+    get:
+      tags: [Customers]
+      operationId: listCustomerShipmentChanges
+      summary: List shipment changes
+      description: |-
+        **non-crypto programs only.** **Rate limit:** 60 a minute, shared with List reward pack grants, and never raised for your program. [Non-crypto model](/partner-api/v2/settlement).
+
+        The changes the `shipment.updated` webhook sends, across all your customers, oldest change first, to catch up after your receiver missed events. Each shipment is listed once, at its current status, with its `customer`, placed by its latest change (`status_updated_at`); a shipment that changes again after you read it shows up again further on. Changes less than a minute old are held back, so a change shows here about a minute after it happens. Never the address.
+
+        Start with `since`, then pass `next_cursor` as `cursor`. While `has_more` is true call again at once; once it is false you are caught up: call later with the same `next_cursor` for anything newer. `next_cursor` is null only when you started from `since` and nothing has changed since then yet.
+      parameters:
+        - $ref: '#/components/parameters/Since'
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: The shipment changes.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [shipments, next_cursor, has_more]
+                properties:
+                  shipments:
+                    type: array
+                    maxItems: 100
+                    description: Oldest change first.
+                    items:
+                      allOf:
+                        - $ref: '#/components/schemas/CustomerShipment'
+                        - type: object
+                          required: [customer]
+                          properties:
+                            customer: { type: string, description: 'Your own id for the customer the shipment belongs to.' }
+                  next_cursor: { type: [string, 'null'], description: 'Pass it back unchanged as `cursor` to continue. Opaque. Always set once a page has listed anything, including the last page.' }
+                  has_more: { type: boolean, description: 'True when there are more changes now: call again at once with `next_cursor`.' }
+              example:
+                shipments:
+                  - id: 80ba23e1-58ae-45d1-ba15-f88fdea1fb52
+                    customer: user-1842
+                    status: shipped
+                    card_ids: [838a5e7f-dc62-4618-ad4a-cf015de20536]
+                    carrier: USPS
+                    service: Priority Mail
+                    service_token: sbx_usps_priority
+                    cost: 22.98
+                    cover_amount: 420
+                    insurance_cost: 7.14
+                    signature_cost: 0
+                    export_filing_required: false
+                    signature_required: false
+                    destination_country: US
+                    tracking_number: '9400111899223344556677'
+                    tracking_url: 'https://tools.usps.com/go/TrackConfirmAction?tRef=fullpage&tLc=2&text28777=&tLabels=9400111899223344556677'
+                    created_at: '2026-11-24T18:20:02.114+00:00'
+                    ship_by: null
+                    status_updated_at: '2026-11-25T15:02:40+00:00'
+                    shipped_at: '2026-11-25T15:02:40+00:00'
+                    expected_delivery: '2026-11-28'
+                    delivered_at: null
+                next_cursor: WyIyMDI2LTExLTI1VDE1OjAyOjQwKzAwOjAwIiwiODBiYTIzZTEtNThhZS00NWQxLWJhMTUtZjg4ZmRlYTFmYjUyIl0
+                has_more: false
+        '400':
+          description: |-
+            - `NOT_PARTNER_SETTLED`: your program pays through customer wallets; use List shipments.
+            - `BAD_SINCE`: neither `since` nor `cursor` was sent, or `since` isn't an ISO 8601 time with an offset.
+            - `BAD_CURSOR`: `cursor` isn't a `next_cursor` from a previous page.
+            - `BAD_LIMIT`: `limit` isn't 1-100.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+              example: { error: 'Send since (an ISO 8601 time with an offset, e.g. 2026-12-10T18:00:00Z) or a cursor from a previous page', code: BAD_SINCE }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+        '500': { $ref: '#/components/responses/ServerError' }
+        '503': { $ref: '#/components/responses/AuthUnavailable' }
   /api/partner/v2/customers/{customer}/rewards:
     get:
       tags: [Customers]
@@ -2668,13 +2746,15 @@ paths:
         '404':
           description: |-
             - `CUSTOMER_NOT_FOUND`: no customer with that id has bought from your program.
-            - `REWARD_PACK_NOT_FOUND`: no reward pack with that id for this customer.
+            - `REWARD_PACK_NOT_FOUND`: no reward pack with that id for this customer, including a `pack_id` that isn't a UUID.
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
               example: { error: No reward pack with that id for this customer., code: REWARD_PACK_NOT_FOUND }
         '409':
-          description: '`REWARD_PACK_ALREADY_OPENED`: the pack was already opened.'
+          description: |-
+            - `REWARD_PACK_ALREADY_OPENED`: the pack was already opened.
+            - `TERMS_CHANGED`: your pricing profile changed while the pack was opening. Nothing is charged and the pack stays unopened; send it again.
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
@@ -2683,13 +2763,79 @@ paths:
         '500': { $ref: '#/components/responses/ServerError' }
         '503':
           description: |-
-            - `REWARD_PACK_UNAVAILABLE`: the pack can't open right now (restocking). Carries `retryable: true`. Nothing is charged and the pack stays unopened; retry later.
+            - `REWARD_PACK_UNAVAILABLE`: the pack can't open right now: it is restocking, or it isn't on sale to your program at the moment. Carries `retryable: true`. Nothing is charged and the pack stays unopened; retry later.
             - `CUSTOMER_CHECK_UNAVAILABLE`: we couldn't check the customer right now. Nothing is charged; retry shortly.
             - `AUTH_UNAVAILABLE`, or no code: we couldn't check your key or load your program; retry.
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
               example: { error: "Gold can't open right now; the reward stays unopened. Try again later.", code: REWARD_PACK_UNAVAILABLE, retryable: true }
+  /api/partner/v2/customer-reward-packs:
+    get:
+      tags: [Customers]
+      operationId: listCustomerRewardPackGrants
+      summary: List reward pack grants
+      description: |-
+        **non-crypto programs with rewards on only.** **Rate limit:** 60 a minute, shared with List shipment changes, and never raised for your program. [Customer rewards](/partner-api/v2/rewards).
+
+        The reward packs the `reward.granted` webhook announces, across all your customers, oldest grant first, to catch up after your receiver missed events. Each granted pack is listed once, with its `customer`, at its current status: `unopened`, or `opened` with the `order_id` that opened it. Grants less than a minute old are held back, so a grant shows here about a minute after it happens.
+
+        Start with `since`, then pass `next_cursor` as `cursor`. While `has_more` is true call again at once; once it is false you are caught up: call later with the same `next_cursor` for anything newer. `next_cursor` is null only when you started from `since` and nothing has been granted since then yet.
+      parameters:
+        - $ref: '#/components/parameters/Since'
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: The reward pack grants.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [reward_packs, next_cursor, has_more]
+                properties:
+                  reward_packs:
+                    type: array
+                    maxItems: 100
+                    description: Oldest grant first.
+                    items:
+                      type: object
+                      required: [customer, reward_pack]
+                      properties:
+                        customer: { type: string, description: 'Your own id for the customer who earned it.' }
+                        reward_pack: { $ref: '#/components/schemas/RewardPack' }
+                  next_cursor: { type: [string, 'null'], description: 'Pass it back unchanged as `cursor` to continue. Opaque. Always set once a page has listed anything, including the last page.' }
+                  has_more: { type: boolean, description: 'True when there are more grants now: call again at once with `next_cursor`.' }
+              example:
+                reward_packs:
+                  - customer: user-1842
+                    reward_pack:
+                      pack_id: 4f0c2a8e-1b9d-4e57-9a63-0c1d2e3f4a5b
+                      pack_type: gold
+                      pack_name: Gold
+                      reason: tier
+                      tier: gold
+                      status: unopened
+                      order_id: null
+                      granted_at: '2026-12-10T18:02:11.000Z'
+                      opened_at: null
+                next_cursor: WyIyMDI2LTEyLTEwVDE4OjAyOjExLjQxMiswMDowMCIsInRyb3BoeV9nb2xkXzRmMGMyYThlIl0
+                has_more: false
+        '400':
+          description: |-
+            - `NOT_PARTNER_SETTLED`: your program pays through customer wallets.
+            - `BAD_SINCE`: neither `since` nor `cursor` was sent, or `since` isn't an ISO 8601 time with an offset.
+            - `BAD_CURSOR`: `cursor` isn't a `next_cursor` from a previous page.
+            - `BAD_LIMIT`: `limit` isn't 1-100.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+              example: { error: 'Send since (an ISO 8601 time with an offset, e.g. 2026-12-10T18:00:00Z) or a cursor from a previous page', code: BAD_SINCE }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/RewardsForbidden' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+        '500': { $ref: '#/components/responses/ServerError' }
+        '503': { $ref: '#/components/responses/AuthUnavailable' }
   /api/partner/v2/customers/{customer}/tier:
     post:
       tags: [Customers]
@@ -2698,7 +2844,7 @@ paths:
       description: |-
         **non-crypto programs with rewards on only.** **Rate limit:** 30 a minute, shared with Create an order, Sell back a customer's card and Create a customer shipment. [Customer rewards](/partner-api/v2/rewards).
 
-        Starts a customer at a tier, for your own VIPs. Upward only: the customer's XP rises to the tier's floor, and they get every tier and milestone pack up to it, the tier itself included, as if they had climbed there (lifting to Gold grants 9 reward packs, each with its own `reward.granted` webhook). Each pack is charged only when opened. Their next rewards come from there. Works before their first order. A customer already at or above the tier is unchanged (`lifted: false`) and gets nothing more. The lift itself charges nothing.
+        Starts a customer at a tier, for your own VIPs. Upward only: the customer's XP rises to the tier's floor, and they get every tier and milestone pack up to it, the tier itself included, as if they had climbed there (lifting to Gold grants 9 reward packs, each with its own `reward.granted` webhook). Each pack is charged only when opened. Their next rewards come from there. Works before their first order. A customer already at or above the tier is unchanged (`lifted: false`) and gets nothing more. The lift itself charges nothing. Safe to retry: every call also delivers any pack an earlier lift didn't, and never a pack twice. `tier` ignores case and surrounding spaces.
       parameters:
         - $ref: '#/components/parameters/Customer'
       requestBody:
@@ -3018,13 +3164,15 @@ paths:
       operationId: getLeaderboard
       summary: Get your leaderboard
       description: |-
-        **non-crypto programs with rewards on only.** [Customer rewards](/partner-api/v2/rewards#monthly-leaderboard).
+        **non-crypto programs only.** Your program has one of two boards, set by CatchBack; `board` says which. The own board needs [customer rewards](/partner-api/v2/rewards#monthly-leaderboard) on; the [shared board](/partner-api/v2/rewards#shared-leaderboard) doesn't.
 
-        Your own customers, best first, by the XP their orders earned in one UTC month (`period`, the current month by default), boosted XP included. Tier lifts and reward packs add none. Equal XP: whoever reached it first ranks higher. A customer who is self-excluded or banned isn't ranked. Pass `customer` to also get that customer's own place. A month reads `open` until 10 minutes after it ends, then `closed`, and a closed month never changes: pay prizes from it once it reads `closed` (prizes aren't paid through the API). The top of an open month can be up to 15 seconds behind.
+        **Own board** (`board: own`): your own customers, best first, by the XP their orders earned in one UTC month (`period`, the current month by default), boosted XP included. Tier lifts and reward packs add none. Equal XP: whoever reached it first ranks higher. A customer who is self-excluded or banned isn't ranked. Pass `customer` to also get that customer's own place. A month reads `open` until 10 minutes after it ends, then `closed`, and a closed month never changes: pay prizes from it once it reads `closed` (prizes aren't paid through the API). The top of an open month can be up to 15 seconds behind.
+
+        **Shared board** (`board: shared`): CatchBack's monthly board, a calendar month in US Pacific time, ranked on dollars paid for packs opened (1 XP = $1). For your customers that is the price on your statement (before any discount code you gave them) of each order created that month that is now `in_vault`; reward packs and XP boosts don't count. Each entry has `customer` (yours) or `username` (anyone else), never both, and `prize`; equal XP shares a rank. `limit` and `customer` work as on the own board, and `customer` finds the customer anywhere in the top 100: outside it, `rank` and `prize` are null and `xp` is still their total for the month. A few hours after a month ends (the next day if that run fails), CatchBack pays its top 5, in board order, so when entries tie, one is paid that rank's prize and the next the following place's. A prize your customer wins is credited to your statement automatically, as an `adjustment` entry with a negative amount; you pay your customer yourself, and CatchBack never contacts them. No `total_customers`, `xp_boost` or `tier` on this board. The top of an open month can be up to 15 seconds behind.
       parameters:
         - name: period
           in: query
-          description: 'One month, `YYYY-MM` (UTC), from `2026-12` to the current month. Default: the current month.'
+          description: 'One month, `YYYY-MM` (UTC on the own board, US Pacific on the shared board), from `2026-12` to the current month. Default: the current month.'
           schema: { type: string, pattern: '^\d{4}-(0[1-9]|1[0-2])$' }
           example: 2026-12
         - name: limit
@@ -3034,7 +3182,7 @@ paths:
         - name: customer
           in: query
           required: false
-          description: One of your customers, by your own id, to also return their own place.
+          description: 'One of your customers, by your own id, to also return their own place: 1-128 characters of `A-Za-z0-9_.:-`, not dots alone, not starting with `pool:`.'
           schema: { type: string }
       responses:
         '200':
@@ -3048,6 +3196,7 @@ paths:
                   leaderboard: { $ref: '#/components/schemas/Leaderboard' }
               example:
                 leaderboard:
+                  board: own
                   period: 2026-12
                   starts_at: '2026-12-01T00:00:00.000Z'
                   ends_at: '2027-01-01T00:00:00.000Z'
@@ -3063,7 +3212,7 @@ paths:
             - `NOT_PARTNER_SETTLED`: your program pays through customer wallets.
             - `BAD_PERIOD`: `period` isn't `YYYY-MM`, or is before `2026-12` or after the current month.
             - `BAD_LIMIT`: `limit` isn't 1-100.
-            - `BAD_CUSTOMER`: `customer` isn't 1-128 characters of `A-Z a-z 0-9 _ . : -`.
+            - `BAD_CUSTOMER`: `customer` isn't 1-128 characters of `A-Z a-z 0-9 _ . : -`, or is only dots, or starts with `pool:`.
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
@@ -3915,6 +4064,11 @@ components:
       in: query
       description: Page size, 1-100.
       schema: { type: integer, minimum: 1, maximum: 100, default: 25 }
+    Since:
+      name: since
+      in: query
+      description: 'Start here: an ISO 8601 time with an offset, such as `2026-12-10T18:00:00Z`, e.g. the `created_at` of the last webhook event you processed. Changes at or after it are listed. Required unless you send `cursor`; ignored when you do.'
+      schema: { type: string, format: date-time }
     Cursor:
       name: cursor
       in: query
@@ -4007,7 +4161,7 @@ components:
           schema: { $ref: '#/components/schemas/Error' }
           example: { error: This partner program is not live, code: PROGRAM_INACTIVE }
     RateLimited:
-      description: '`RATE_LIMITED`: too many requests from this key. Wait `retry_after_seconds`. Limits per key: `POST /orders`, `POST /customers/{customer}/cards/{card_id}/sellback`, `POST /customers/{customer}/shipments`, `POST /customers/{customer}/reward-packs/{pack_id}/open` and `POST /customers/{customer}/tier` 30 a minute together; the three shipment estimates 30 a minute together; every other endpoint 120 a minute together.'
+      description: '`RATE_LIMITED`: too many requests from this key. Wait `retry_after_seconds`. Limits per key: `POST /orders`, `POST /customers/{customer}/cards/{card_id}/sellback`, `POST /customers/{customer}/shipments`, `POST /customers/{customer}/shipments/{id}/cancel`, `POST /customers/{customer}/reward-packs/{pack_id}/open` and `POST /customers/{customer}/tier` 30 a minute together; `POST /shipments/estimate`, `POST /tokens/{tokenId}/shipment/estimate`, `POST /customers/{customer}/shipments/estimate`, `POST /custom-packs/price` and `POST /orders/estimate` 30 a minute together; `GET /customer-shipments` and `GET /customer-reward-packs` 60 a minute together, never raised for your program; every other endpoint 120 a minute together.'
       headers:
         Retry-After: { $ref: '#/components/headers/RetryAfter' }
       content:
@@ -4172,7 +4326,7 @@ components:
         - `NOT_PARTNER_SETTLED`: your program pays through customer wallets; ship with the token shipment operations.
         - `BAD_JSON`: the body isn't JSON.
         - `WALLET_FIELDS_NOT_ACCEPTED`: a Crypto Wallet field (`recipient`, `refund_address`, `partner_user_ref`, `holder`, `payout_chain` or `payout_address`) was sent; `fields` lists them.
-        - `BAD_CUSTOMER`: `customer` isn't 1-128 characters of `A-Za-z0-9_.:-`, or is only dots.
+        - `BAD_CUSTOMER`: `customer` isn't 1-128 characters of `A-Za-z0-9_.:-`, or is only dots, or starts with `pool:`.
         - `BAD_CARD_IDS`: `card_ids` isn't a list of 1-10 distinct card ids from the vault.
         - `BAD_ADDRESS`: the address is invalid (control or invisible characters, or a US `state` that isn't a state or territory, included); `fields` maps each bad field to a message.
         - `ADDRESS_NOT_LATIN`: an address field isn't in Latin script (carriers print labels in Latin letters only; accents are fine); `fields` names each one.
@@ -6025,7 +6179,7 @@ components:
                     xp_needed: { type: number, description: 'XP still to go.' }
             - type: 'null'
         next_milestone:
-          description: The next milestone pack before the next tier. Null below Bronze, and once the tier's three milestones have paid.
+          description: The next milestone pack before the next tier. Null below Bronze, where the next reward is the Bronze tier pack, at `next_tier`; and null once the tier's three milestones have paid.
           oneOf:
             - type: object
               required: [xp, xp_needed, pack_type, pack_name]
@@ -6054,7 +6208,7 @@ components:
       type: object
       required: [rank, customer, xp, tier]
       properties:
-        rank: { type: [integer, 'null'], description: '1 for the top. Null only on `customer` when they earned no XP that month.' }
+        rank: { type: [integer, 'null'], description: '1 for the top. Null only on `customer` when they are not ranked that month (no XP, or barred from opening packs); `xp` is then 0 and `tier` null.' }
         customer: { type: string, description: 'Your own id for the customer.' }
         xp: { type: number, description: 'XP earned that month, boosted XP included.' }
         tier:
@@ -6063,10 +6217,55 @@ components:
             - $ref: '#/components/schemas/RewardTier'
             - type: 'null'
     Leaderboard:
+      description: Non-crypto model. Your own board (`board` `own`) or CatchBack's shared board (`board` `shared`).
+      oneOf:
+        - $ref: '#/components/schemas/OwnLeaderboard'
+        - $ref: '#/components/schemas/SharedLeaderboard'
+      discriminator:
+        propertyName: board
+        mapping:
+          own: '#/components/schemas/OwnLeaderboard'
+          shared: '#/components/schemas/SharedLeaderboard'
+    SharedLeaderboardEntry:
+      type: object
+      description: Exactly one of `customer` and `username`.
+      required: [rank, xp, prize]
+      properties:
+        rank: { type: [integer, 'null'], description: 'Equal XP shares a rank. Null only on `customer`: when they are outside the top 100, or excluded from the board (barred from opening packs, or an internal or test account), with `xp` still their real total for the month.' }
+        customer: { type: string, description: 'One of your customers, by your own id.' }
+        username: { type: string, description: 'A CatchBack player, or another partner''s customer.' }
+        xp: { type: number, description: 'Dollars paid for packs opened that month (1 XP = $1).' }
+        prize: { type: [number, 'null'], description: 'That rank''s prize in US dollars, or null. Prizes are paid in board order, so a tied entry can be paid the following place''s prize; your statement shows what was credited.' }
+    SharedLeaderboard:
+      type: object
+      description: CatchBack's monthly board, shared with your customers. Rewards don't need to be on.
+      required: [board, period, starts_at, ends_at, status, prizes, entries]
+      properties:
+        board: { type: string, enum: [shared] }
+        period: { type: string, description: 'The month, `YYYY-MM`, in US Pacific time.' }
+        starts_at: { type: string, format: date-time, description: "The month's start, inclusive." }
+        ends_at: { type: string, format: date-time, description: "The next month's start, exclusive." }
+        status: { type: string, enum: [open, closed], description: '`open` until 10 minutes after `ends_at`, then `closed`.' }
+        prizes:
+          type: array
+          description: Every prize, by place.
+          items:
+            type: object
+            required: [place, amount]
+            properties:
+              place: { type: integer }
+              amount: { type: number, description: US dollars. }
+        entries: { type: array, items: { $ref: '#/components/schemas/SharedLeaderboardEntry' }, description: 'The top `limit`, best first.' }
+        customer:
+          description: 'Only when you sent `customer`: their own place.'
+          allOf:
+            - $ref: '#/components/schemas/SharedLeaderboardEntry'
+    OwnLeaderboard:
       type: object
       description: Non-crypto model with rewards on. Your customers ranked by the XP they earned in one UTC month.
-      required: [period, starts_at, ends_at, status, total_customers, xp_boost, entries]
+      required: [board, period, starts_at, ends_at, status, total_customers, xp_boost, entries]
       properties:
+        board: { type: string, enum: [own] }
         period: { type: string, description: 'The month, `YYYY-MM`.' }
         starts_at: { type: string, format: date-time, description: "The month's start (UTC), inclusive." }
         ends_at: { type: string, format: date-time, description: "The next month's start, exclusive." }
@@ -6087,16 +6286,17 @@ components:
       required: [pack_id, pack_type, pack_name, reason, tier, status, order_id, granted_at, opened_at]
       properties:
         pack_id: { type: string, format: uuid, description: 'Pass it to Open a customer''s reward pack.' }
-        pack_type: { type: string, description: 'The pack it opens as, such as `gold`, or `singles_10` for the Collector Pack (raw Pokémon singles).' }
+        pack_type: { type: string, description: 'The pack it opens as, such as `gold`, or `singles_10` for the Collector Pack: a Pokémon pack that mostly pulls raw singles (`category: singles`) and occasionally a graded slab (`category: pokemon`). Handle both.' }
         pack_name: { type: string }
+        pack_name_i18n: { type: object, description: 'The Chinese of `pack_name` (`zh-Hans`, `zh-Hant`), where there is one; absent otherwise.' }
         reason: { type: string, enum: [tier, milestone], description: '`tier`: the one-time pack for reaching a tier. `milestone`: a pack on the way to the next tier.' }
         tier:
-          description: The tier it was earned at.
+          description: 'For a `tier` pack, the tier reached; for a `milestone` pack, the tier band the customer was in when they earned it (a Collector Pack at 2,750 XP has `bronze`).'
           oneOf:
             - $ref: '#/components/schemas/RewardTierId'
             - type: 'null'
         status: { type: string, enum: [unopened, opened] }
-        order_id: { type: [string, 'null'], description: 'Once opened through the API, the `order_id` of the order that opened it.' }
+        order_id: { type: [string, 'null'], description: 'Once opened through the API, the `order_id` of the order that opened it (`reward_` and 32 hex characters).' }
         granted_at: { type: string, format: date-time }
         opened_at: { type: [string, 'null'], format: date-time }
     RewardPackPage:

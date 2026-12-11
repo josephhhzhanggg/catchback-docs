@@ -9,7 +9,7 @@ Scope: `nft:orders`
 For [Non-crypto model](/partner-api/v2/settlement) programs; a Crypto Wallet program gets `400 NOT_PARTNER_SETTLED`. Your program has one of two boards, set by CatchBack, and `board` in the response says which:
 
 - `own` (the default, needs [customer rewards](/partner-api/v2/rewards) on, else `403 REWARDS_NOT_ENABLED`): your customers only, described first below.
-- `shared`: CatchBack's monthly board with your customers on it. See [Shared board](#shared-board) below.
+- `shared` (rewards not needed): CatchBack's monthly board with your customers on it. See [Shared board](#shared-board) below.
 
 ## Own board
 
@@ -24,7 +24,7 @@ A month reads `open` until 10 minutes after it ends, then `closed`. The 10 minut
   How many of the top to return, 1-100.
 </ParamField>
 <ParamField query="customer" type="string">
-  One of your customers, by your own id, to also return that customer's own place, whether or not they are in the top. Same format as `customer` on [Create an order](/partner-api/v2/endpoints/create-order).
+  One of your customers, by your own id, to also return that customer's own place, whether or not they are in the top. 1-128 characters of `A-Z a-z 0-9 _ . : -`, not dots alone, and not starting with `pool:`, as on [Create an order](/partner-api/v2/endpoints/create-order).
 </ParamField>
 
 ## Response
@@ -48,7 +48,7 @@ A month reads `open` until 10 minutes after it ends, then `closed`. The 10 minut
       </Expandable>
     </ResponseField>
     <ResponseField name="customer" type="object">
-      Only when you sent `customer`: that customer's place, as an entry. A customer who earned no XP that month gets `rank: null`, `xp: 0` and `tier: null`.
+      Only when you sent `customer`: that customer's place, as an entry. A customer who isn't ranked that month (no XP, or barred from opening packs) gets `{ "rank": null, "customer": "<your id>", "xp": 0, "tier": null }`.
     </ResponseField>
   </Expandable>
 </ResponseField>
@@ -60,10 +60,13 @@ The top of an open month can be up to 15 seconds behind. A customer's own place 
 When your program shares CatchBack's monthly leaderboard, the same request returns that board. Rewards don't need to be on.
 
 - The month is a calendar month in US Pacific time (`period` names it, and `starts_at` / `ends_at` are its bounds in UTC). It reads `closed` 10 minutes after it ends.
-- `xp` is dollars paid for packs opened that month (1 XP = $1). For your customers, that is the price of each order that reached `in_vault`; a refunded order drops out, and reward packs and XP boosts don't count.
+- `xp` is dollars paid for packs opened that month (1 XP = $1). For your customers, that is the price on your statement (before any discount code you gave them) of each order created that month that is now `in_vault`; a refunded order drops out, and reward packs and XP boosts don't count.
 - Each entry has either `customer` (one of your customers, by your id) or `username` (a CatchBack player, or another partner's customer), never both. Equal XP shares a rank.
-- `prize` on an entry is that place's prize in US dollars, or null; `prizes` lists every prize. When a month closes CatchBack pays its top 5, and a prize your customer wins is credited to your statement as an `adjustment` entry (a negative amount, its note naming the customer and place) for you to pay them.
-- `customer`: that customer's place, with `rank: null` when they are outside the top 100 or spent nothing that month.
+- `prize` on an entry is that place's prize in US dollars, or null; `prizes` lists every prize. A few hours after a month ends (the next day if that run fails), CatchBack pays its top 5.
+- Prizes are paid in board order, so when entries tie, one of them is paid that rank's prize and the next is paid the following place's. A tied entry's `prize` can therefore be more than what is paid; your statement shows what was credited.
+- **A prize your customer wins is credited to your statement automatically**, as an `adjustment` entry with a negative amount, its note naming the customer and place. You pay your customer yourself; CatchBack never contacts them.
+- `limit` and `customer` work as on the own board. `customer` finds the customer anywhere in the top 100, even below `limit`. Outside the top 100, or excluded from the board (barred from opening packs, or an internal or test account), they get `rank: null` and `prize: null`, with `xp` still their real total for the month; a customer you have never sold to gets `xp: 0`.
+- The top of an open month can be up to 15 seconds behind, as on the own board. A customer's own place is read live.
 - There is no `total_customers`, `xp_boost` or `tier` on this board.
 
 ```json Shared board
@@ -78,7 +81,7 @@ When your program shares CatchBack's monthly leaderboard, the same request retur
     "entries": [
       { "rank": 1, "username": "wildTundra7942", "xp": 20600, "prize": 2500 },
       { "rank": 2, "customer": "user-1842", "xp": 2000, "prize": 1000 },
-      { "rank": 2, "username": "carol", "xp": 2000, "prize": 1000 }
+      { "rank": 3, "username": "carol", "xp": 1500, "prize": 500 }
     ],
     "customer": { "rank": 2, "customer": "user-1842", "xp": 2000, "prize": 1000 }
   }
@@ -92,7 +95,7 @@ When your program shares CatchBack's monthly leaderboard, the same request retur
 | `400` | `NOT_PARTNER_SETTLED` | Your program pays through customer wallets |
 | `400` | `BAD_PERIOD` | `period` isn't `YYYY-MM`, or is before `2026-12` or after the current month |
 | `400` | `BAD_LIMIT` | `limit` isn't 1-100 |
-| `400` | `BAD_CUSTOMER` | `customer` isn't 1-128 characters of `A-Z a-z 0-9 _ . : -` |
+| `400` | `BAD_CUSTOMER` | `customer` isn't 1-128 characters of `A-Z a-z 0-9 _ . : -`, or is only dots, or starts with `pool:` |
 | `403` | `REWARDS_NOT_ENABLED` | Own board only: rewards aren't turned on for your program. Ask your CatchBack contact |
 
 <RequestExample>

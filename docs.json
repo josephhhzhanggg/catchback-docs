@@ -186,10 +186,12 @@
               "partner-api/v2/endpoints/estimate-customer-shipment",
               "partner-api/v2/endpoints/create-customer-shipment",
               "partner-api/v2/endpoints/list-customer-shipments",
-      "partner-api/v2/endpoints/cancel-customer-shipment",
+              "partner-api/v2/endpoints/cancel-customer-shipment",
+              "partner-api/v2/endpoints/list-customer-shipment-changes",
               "partner-api/v2/endpoints/get-settlement",
               "partner-api/v2/endpoints/get-customer-rewards",
               "partner-api/v2/endpoints/list-customer-reward-packs",
+              "partner-api/v2/endpoints/list-customer-reward-pack-grants",
               "partner-api/v2/endpoints/open-customer-reward-pack",
               "partner-api/v2/endpoints/set-customer-tier",
               "partner-api/v2/endpoints/get-leaderboard"

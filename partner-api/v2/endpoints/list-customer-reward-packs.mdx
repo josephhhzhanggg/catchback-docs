@@ -30,12 +30,13 @@ The reward packs the customer has earned, newest first: unopened by default. Ope
   Newest first.
   <Expandable title="pack">
     <ResponseField name="pack_id" type="string">The reward pack. Pass it to [open it](/partner-api/v2/endpoints/open-customer-reward-pack).</ResponseField>
-    <ResponseField name="pack_type" type="string">The pack it opens as, such as `gold`, or `singles_10` for the Collector Pack.</ResponseField>
+    <ResponseField name="pack_type" type="string">The pack it opens as, such as `gold`, or `singles_10` for the Collector Pack (mostly raw singles, `category: "singles"`, and occasionally a graded slab, `category: "pokemon"`).</ResponseField>
     <ResponseField name="pack_name" type="string">Its display name.</ResponseField>
+    <ResponseField name="pack_name_i18n" type="object">The Chinese of `pack_name` (`zh-Hans`, `zh-Hant`), where there is one; absent otherwise. See [Localization](/partner-api/v2/localization).</ResponseField>
     <ResponseField name="reason" type="string">`tier` (the one-time pack for reaching a tier) or `milestone` (a pack on the way to the next tier).</ResponseField>
-    <ResponseField name="tier" type="string | null">The tier it was earned at, as a tier id (`bronze` … `obsidian`).</ResponseField>
+    <ResponseField name="tier" type="string | null">As a tier id (`bronze` … `obsidian`): for a `tier` pack, the tier reached; for a `milestone` pack, the tier band the customer was in when they earned it (a Collector Pack at 2,750 XP has `tier: "bronze"`).</ResponseField>
     <ResponseField name="status" type="string">`unopened` or `opened`.</ResponseField>
-    <ResponseField name="order_id" type="string | null">Once opened through the API, the `order_id` of the order that opened it. Otherwise null.</ResponseField>
+    <ResponseField name="order_id" type="string | null">Once opened through the API, the `order_id` of the order that opened it (`reward_` and 32 hex characters). Otherwise null.</ResponseField>
     <ResponseField name="granted_at" type="string">When the customer earned it.</ResponseField>
     <ResponseField name="opened_at" type="string | null">When it was opened.</ResponseField>
   </Expandable>
