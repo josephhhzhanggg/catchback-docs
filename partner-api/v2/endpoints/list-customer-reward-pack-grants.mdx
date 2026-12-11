@@ -12,7 +12,7 @@ The reward packs the [`reward.granted`](/partner-api/v2/webhooks#events) webhook
 
 Each granted pack is listed once, with the customer who earned it, at its current status: `unopened`, or `opened` with the `order_id` that opened it. Open an unopened one with [Open a customer's reward pack](/partner-api/v2/endpoints/open-customer-reward-pack).
 
-A grant shows here about a minute after it happens, never sooner, so a page never skips a grant that was still being saved.
+Grants less than a minute old are held back: a grant shows here about a minute after it happens, never sooner, so a page never skips a grant that was still being saved.
 
 This list has its own request limit: **60 a minute** per key, shared with [List shipment changes](/partner-api/v2/endpoints/list-customer-shipment-changes), and never raised for your program ([Limits](/partner-api/v2/limits-and-compliance#request-rate)).
 

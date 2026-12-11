@@ -12,7 +12,7 @@ The changes the [`shipment.updated`](/partner-api/v2/webhooks#events) webhook se
 
 Each shipment is listed once, at its current status, with the customer it belongs to, and is placed by its latest change (`status_updated_at`). A shipment that changes again after you read it shows up again further on. Each item is in the shape [List a customer's shipments](/partner-api/v2/endpoints/list-customer-shipments) returns, plus `customer`. We never return the delivery address.
 
-A change shows here about a minute after it happens, never sooner, so a page never skips a change that was still being saved.
+Changes less than a minute old are held back: a change shows here about a minute after it happens, never sooner, so a page never skips a change that was still being saved.
 
 This list has its own request limit: **60 a minute** per key, shared with [List reward pack grants](/partner-api/v2/endpoints/list-customer-reward-pack-grants), and never raised for your program ([Limits](/partner-api/v2/limits-and-compliance#request-rate)).
 

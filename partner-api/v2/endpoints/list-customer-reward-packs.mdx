@@ -30,7 +30,7 @@ The reward packs the customer has earned, newest first: unopened by default. Ope
   Newest first.
   <Expandable title="pack">
     <ResponseField name="pack_id" type="string">The reward pack. Pass it to [open it](/partner-api/v2/endpoints/open-customer-reward-pack).</ResponseField>
-    <ResponseField name="pack_type" type="string">The pack it opens as, such as `gold`, or `singles_10` for the Collector Pack.</ResponseField>
+    <ResponseField name="pack_type" type="string">The pack it opens as, such as `gold`, or `singles_10` for the Collector Pack (mostly raw singles, `category: "singles"`, and occasionally a graded slab, `category: "pokemon"`).</ResponseField>
     <ResponseField name="pack_name" type="string">Its display name.</ResponseField>
     <ResponseField name="reason" type="string">`tier` (the one-time pack for reaching a tier) or `milestone` (a pack on the way to the next tier).</ResponseField>
     <ResponseField name="tier" type="string | null">The tier it was earned at, as a tier id (`bronze` … `obsidian`).</ResponseField>

@@ -22,7 +22,7 @@ The customer's progress on the VIP ladder. A customer you have never sold to get
     <ResponseField name="xp" type="number">Lifetime XP: 1 per $1 of the packs the customer opened, at their price on your statement (more while an `xp_boost` runs). Never resets; reward packs earn none.</ResponseField>
     <ResponseField name="tier" type="object | null">The highest tier reached: `id`, `name` and `xp` (the tier's floor). Null below Bronze. A tier is never lost.</ResponseField>
     <ResponseField name="next_tier" type="object | null">The next tier: `id`, `name`, `xp` and `xp_needed` (XP still to go). Null at Obsidian.</ResponseField>
-    <ResponseField name="next_milestone" type="object | null">The next reward pack on the way: `xp` (where it pays), `xp_needed`, `pack_type` and `pack_name`. Null below Bronze, and once the customer has passed this tier's three milestones (the next reward is then the next tier's pack).</ResponseField>
+    <ResponseField name="next_milestone" type="object | null">The next reward pack on the way: `xp` (where it pays), `xp_needed`, `pack_type` and `pack_name`. Null below Bronze, where the next reward is the Bronze tier pack, at `next_tier`; and null once the customer has passed this tier's three milestones (the next reward is then the next tier's pack).</ResponseField>
     <ResponseField name="unopened_reward_packs" type="integer">Reward packs waiting to open. List them with [List a customer's reward packs](/partner-api/v2/endpoints/list-customer-reward-packs).</ResponseField>
     <ResponseField name="xp_boost" type="object | null">
       Your program's [XP boost](/partner-api/v2/rewards) while one is scheduled or running; null when there is none or it has ended.

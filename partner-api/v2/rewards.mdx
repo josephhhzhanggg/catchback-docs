@@ -36,7 +36,7 @@ In order. Each pays once per customer, ever.
 | 6,000,000 | Obsidian | tier: Obsidian |
 | every 500,000 after | Ruby | milestones |
 
-The Collector Pack (`pack_type: "singles_10"`) is a $10 pack of raw (ungraded) Pokémon singles; its cards show in the vault with `category: "singles"`. Every other reward pack opens as a Pokémon pack.
+The Collector Pack (`pack_type: "singles_10"`) is a $10 Pokémon pack that mostly pulls raw (ungraded) singles, which show in the vault with `category: "singles"`, and occasionally a graded slab, which shows with `category: "pokemon"`. Handle both. Every other reward pack opens as a Pokémon pack.
 
 Tier ids, in the API: `bronze`, `silver`, `gold`, `emerald`, `diamond`, `sapphire`, `ruby`, `obsidian`.
 
@@ -57,7 +57,7 @@ Tier ids, in the API: `bronze`, `silver`, `gold`, `emerald`, `diamond`, `sapphir
 }
 ```
 
-`tier` is null below Bronze; `next_tier` is null at Obsidian. A customer you haven't sold to gets zeros.
+`tier` and `next_milestone` are null below Bronze (the next reward is then the Bronze tier pack, at `next_tier`); `next_tier` is null at Obsidian. A customer you haven't sold to gets zeros.
 
 `xp_boost` shows your program's boost while one is scheduled or running, and is null otherwise. `active` is false until the boost starts, and `ends_at` is null when it has no set end.
 

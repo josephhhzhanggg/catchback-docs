@@ -2503,7 +2503,7 @@ paths:
       description: |-
         **non-crypto programs only.** **Rate limit:** 60 a minute, shared with List reward pack grants, and never raised for your program. [Non-crypto model](/partner-api/v2/settlement).
 
-        The changes the `shipment.updated` webhook sends, across all your customers, oldest change first, to catch up after your receiver missed events. Each shipment is listed once, at its current status, with its `customer`, placed by its latest change (`status_updated_at`); a shipment that changes again after you read it shows up again further on. A change shows here about a minute after it happens. Never the address.
+        The changes the `shipment.updated` webhook sends, across all your customers, oldest change first, to catch up after your receiver missed events. Each shipment is listed once, at its current status, with its `customer`, placed by its latest change (`status_updated_at`); a shipment that changes again after you read it shows up again further on. Changes less than a minute old are held back, so a change shows here about a minute after it happens. Never the address.
 
         Start with `since`, then pass `next_cursor` as `cursor`. While `has_more` is true call again at once; once it is false you are caught up: call later with the same `next_cursor` for anything newer. `next_cursor` is null only when you started from `since` and nothing has changed since then yet.
       parameters:
@@ -2776,7 +2776,7 @@ paths:
       description: |-
         **non-crypto programs with rewards on only.** **Rate limit:** 60 a minute, shared with List shipment changes, and never raised for your program. [Customer rewards](/partner-api/v2/rewards).
 
-        The reward packs the `reward.granted` webhook announces, across all your customers, oldest grant first, to catch up after your receiver missed events. Each granted pack is listed once, with its `customer`, at its current status: `unopened`, or `opened` with the `order_id` that opened it. A grant shows here about a minute after it happens.
+        The reward packs the `reward.granted` webhook announces, across all your customers, oldest grant first, to catch up after your receiver missed events. Each granted pack is listed once, with its `customer`, at its current status: `unopened`, or `opened` with the `order_id` that opened it. Grants less than a minute old are held back, so a grant shows here about a minute after it happens.
 
         Start with `since`, then pass `next_cursor` as `cursor`. While `has_more` is true call again at once; once it is false you are caught up: call later with the same `next_cursor` for anything newer. `next_cursor` is null only when you started from `since` and nothing has been granted since then yet.
       parameters:
@@ -6174,7 +6174,7 @@ components:
                     xp_needed: { type: number, description: 'XP still to go.' }
             - type: 'null'
         next_milestone:
-          description: The next milestone pack before the next tier. Null below Bronze, and once the tier's three milestones have paid.
+          description: The next milestone pack before the next tier. Null below Bronze, where the next reward is the Bronze tier pack, at `next_tier`; and null once the tier's three milestones have paid.
           oneOf:
             - type: object
               required: [xp, xp_needed, pack_type, pack_name]
@@ -6236,7 +6236,7 @@ components:
       required: [pack_id, pack_type, pack_name, reason, tier, status, order_id, granted_at, opened_at]
       properties:
         pack_id: { type: string, format: uuid, description: 'Pass it to Open a customer''s reward pack.' }
-        pack_type: { type: string, description: 'The pack it opens as, such as `gold`, or `singles_10` for the Collector Pack (raw Pokémon singles).' }
+        pack_type: { type: string, description: 'The pack it opens as, such as `gold`, or `singles_10` for the Collector Pack: a Pokémon pack that mostly pulls raw singles (`category: singles`) and occasionally a graded slab (`category: pokemon`). Handle both.' }
         pack_name: { type: string }
         reason: { type: string, enum: [tier, milestone], description: '`tier`: the one-time pack for reaching a tier. `milestone`: a pack on the way to the next tier.' }
         tier:
