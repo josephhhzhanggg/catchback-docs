@@ -1,0 +1,99 @@
+---
+title: "List shipment changes"
+api: "GET /api/partner/v2/customer-shipments"
+description: "Non-crypto model: every customer shipment that changed since a time, oldest change first, to catch up on missed shipment.updated webhooks."
+---
+
+Scope: `nft:orders`
+
+For [Non-crypto model](/partner-api/v2/settlement) programs only; a Crypto Wallet program gets `400 NOT_PARTNER_SETTLED`.
+
+The changes the [`shipment.updated`](/partner-api/v2/webhooks#events) webhook sends, across all your customers, oldest change first. Use it to catch up after your receiver missed events, in a few calls instead of one [List a customer's shipments](/partner-api/v2/endpoints/list-customer-shipments) per customer.
+
+Each shipment is listed once, at its current status, with the customer it belongs to, and is placed by its latest change (`status_updated_at`). A shipment that changes again after you read it shows up again further on. Each item is in the shape [List a customer's shipments](/partner-api/v2/endpoints/list-customer-shipments) returns, plus `customer`. We never return the delivery address.
+
+A change shows here about a minute after it happens, never sooner, so a page never skips a change that was still being saved.
+
+This list has its own request limit: **60 a minute** per key, shared with [List reward pack grants](/partner-api/v2/endpoints/list-customer-reward-pack-grants), and never raised for your program ([Limits](/partner-api/v2/limits-and-compliance#request-rate)).
+
+## Catching up
+
+1. Call with `since`: the `created_at` of the last event you processed, or the time your receiver went down.
+2. Process the page, then call again with its `next_cursor` as `cursor`.
+3. While `has_more` is true, call again at once. Once it is false you are caught up: keep `next_cursor` and call with it later to get anything newer.
+
+`next_cursor` is always where to continue. It is null only when you started from `since` and nothing has changed since then yet: call again later with the same `since`.
+
+<ParamField query="since" type="string">
+  Start here: an ISO 8601 time with an offset, such as `2026-12-10T18:00:00Z` or `2026-12-10T10:00:00-08:00`. Changes at or after it are listed. Required unless you send `cursor`; ignored when you do.
+</ParamField>
+<ParamField query="cursor" type="string">
+  The `next_cursor` of a previous page. Opaque: pass it back unchanged.
+</ParamField>
+<ParamField query="limit" type="integer" default="25">
+  Shipments per page, 1-100.
+</ParamField>
+
+## Response
+
+<ResponseField name="shipments" type="object[]">
+  Oldest change first. Each is a customer shipment, as [List a customer's shipments](/partner-api/v2/endpoints/list-customer-shipments) describes it, plus:
+  <Expandable title="shipment">
+    <ResponseField name="customer" type="string">Your own id for the customer the shipment belongs to.</ResponseField>
+    <ResponseField name="status" type="string">Its status now: `processing`, `shipped`, `delivered`, `exception`, `returned`, `cancelled` or `needs_review` ([Shipment statuses](/partner-api/v2/settlement#shipment-statuses)).</ResponseField>
+    <ResponseField name="status_updated_at" type="string">When it last changed. The list is ordered by it.</ResponseField>
+  </Expandable>
+</ResponseField>
+<ResponseField name="next_cursor" type="string | null">Pass it back unchanged as `cursor` to continue. Always set once a page has listed anything, including the last page.</ResponseField>
+<ResponseField name="has_more" type="boolean">True when there are more changes now: call again at once with `next_cursor`.</ResponseField>
+
+## Errors
+
+| Status | Code | When |
+|---|---|---|
+| `400` | `NOT_PARTNER_SETTLED` | Your program pays through customer wallets; use [List shipments](/partner-api/v2/endpoints/list-shipments) |
+| `400` | `BAD_SINCE` | Neither `since` nor `cursor` was sent, or `since` isn't an ISO 8601 time with an offset |
+| `400` | `BAD_CURSOR` | `cursor` isn't a `next_cursor` from a previous page |
+| `400` | `BAD_LIMIT` | `limit` isn't 1-100 |
+
+<RequestExample>
+```bash cURL
+curl "https://sandbox.catchbackcards.com/api/partner/v2/customer-shipments?since=2026-11-25T00:00:00Z" \
+  -H "Authorization: Bearer $CATCHBACK_KEY"
+```
+</RequestExample>
+
+<ResponseExample>
+```json 200
+{
+  "shipments": [
+    {
+      "id": "80ba23e1-58ae-45d1-ba15-f88fdea1fb52",
+      "customer": "user-1842",
+      "status": "shipped",
+      "card_ids": ["838a5e7f-dc62-4618-ad4a-cf015de20536"],
+      "carrier": "USPS",
+      "service": "Priority Mail",
+      "service_token": "sbx_usps_priority",
+      "cost": 22.98,
+      "cover_amount": 420,
+      "insurance_cost": 7.14,
+      "signature_cost": 0,
+      "export_filing_required": false,
+      "signature_required": false,
+      "destination_country": "US",
+      "tracking_number": "9400111899223344556677",
+      "tracking_url": "https://tools.usps.com/go/TrackConfirmAction?tRef=fullpage&tLc=2&text28777=&tLabels=9400111899223344556677",
+      "created_at": "2026-11-24T18:20:02.114+00:00",
+      "ship_by": null,
+      "status_updated_at": "2026-11-25T15:02:40+00:00",
+      "shipped_at": "2026-11-25T15:02:40+00:00",
+      "expected_delivery": "2026-11-28",
+      "delivered_at": null
+    }
+  ],
+  "next_cursor": "WyIyMDI2LTExLTI1VDE1OjAyOjQwKzAwOjAwIiwiODBiYTIzZTEtNThhZS00NWQxLWJhMTUtZjg4ZmRlYTFmYjUyIl0",
+  "has_more": false
+}
+```
+</ResponseExample>

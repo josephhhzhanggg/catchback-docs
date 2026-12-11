@@ -1,0 +1,89 @@
+---
+title: "List reward pack grants"
+api: "GET /api/partner/v2/customer-reward-packs"
+description: "Non-crypto model with rewards on: every reward pack granted since a time, across all your customers, oldest first, to catch up on missed reward.granted webhooks."
+---
+
+Scope: `nft:orders`
+
+For [Non-crypto model](/partner-api/v2/settlement) programs with [customer rewards](/partner-api/v2/rewards) turned on; a Crypto Wallet program gets `400 NOT_PARTNER_SETTLED`, and a program with rewards off gets `403 REWARDS_NOT_ENABLED`.
+
+The reward packs the [`reward.granted`](/partner-api/v2/webhooks#events) webhook announces, across all your customers, oldest grant first. Use it to catch up after your receiver missed events, in a few calls instead of one [List a customer's reward packs](/partner-api/v2/endpoints/list-customer-reward-packs) per customer.
+
+Each granted pack is listed once, with the customer who earned it, at its current status: `unopened`, or `opened` with the `order_id` that opened it. Open an unopened one with [Open a customer's reward pack](/partner-api/v2/endpoints/open-customer-reward-pack).
+
+A grant shows here about a minute after it happens, never sooner, so a page never skips a grant that was still being saved.
+
+This list has its own request limit: **60 a minute** per key, shared with [List shipment changes](/partner-api/v2/endpoints/list-customer-shipment-changes), and never raised for your program ([Limits](/partner-api/v2/limits-and-compliance#request-rate)).
+
+## Catching up
+
+1. Call with `since`: the `created_at` of the last event you processed, or the time your receiver went down.
+2. Process the page, then call again with its `next_cursor` as `cursor`.
+3. While `has_more` is true, call again at once. Once it is false you are caught up: keep `next_cursor` and call with it later to get anything newer.
+
+`next_cursor` is always where to continue. It is null only when you started from `since` and nothing has been granted since then yet: call again later with the same `since`.
+
+<ParamField query="since" type="string">
+  Start here: an ISO 8601 time with an offset, such as `2026-12-10T18:00:00Z` or `2026-12-10T10:00:00-08:00`. Grants at or after it are listed. Required unless you send `cursor`; ignored when you do.
+</ParamField>
+<ParamField query="cursor" type="string">
+  The `next_cursor` of a previous page. Opaque: pass it back unchanged.
+</ParamField>
+<ParamField query="limit" type="integer" default="25">
+  Reward packs per page, 1-100.
+</ParamField>
+
+## Response
+
+<ResponseField name="reward_packs" type="object[]">
+  Oldest grant first.
+  <Expandable title="item">
+    <ResponseField name="customer" type="string">Your own id for the customer who earned it.</ResponseField>
+    <ResponseField name="reward_pack" type="object">The pack as [List a customer's reward packs](/partner-api/v2/endpoints/list-customer-reward-packs) describes it: `pack_id`, `pack_type`, `pack_name`, `reason`, `tier`, `status`, `order_id`, `granted_at` and `opened_at`.</ResponseField>
+  </Expandable>
+</ResponseField>
+<ResponseField name="next_cursor" type="string | null">Pass it back unchanged as `cursor` to continue. Always set once a page has listed anything, including the last page.</ResponseField>
+<ResponseField name="has_more" type="boolean">True when there are more grants now: call again at once with `next_cursor`.</ResponseField>
+
+## Errors
+
+| Status | Code | When |
+|---|---|---|
+| `400` | `NOT_PARTNER_SETTLED` | Your program pays through customer wallets |
+| `400` | `BAD_SINCE` | Neither `since` nor `cursor` was sent, or `since` isn't an ISO 8601 time with an offset |
+| `400` | `BAD_CURSOR` | `cursor` isn't a `next_cursor` from a previous page |
+| `400` | `BAD_LIMIT` | `limit` isn't 1-100 |
+| `403` | `REWARDS_NOT_ENABLED` | Rewards aren't turned on for your program |
+
+<RequestExample>
+```bash cURL
+curl "https://sandbox.catchbackcards.com/api/partner/v2/customer-reward-packs?since=2026-12-10T18:00:00Z" \
+  -H "Authorization: Bearer $CATCHBACK_KEY"
+```
+</RequestExample>
+
+<ResponseExample>
+```json 200
+{
+  "reward_packs": [
+    {
+      "customer": "user-1842",
+      "reward_pack": {
+        "pack_id": "4f0c2a8e-1b9d-4e57-9a63-0c1d2e3f4a5b",
+        "pack_type": "gold",
+        "pack_name": "Gold",
+        "reason": "tier",
+        "tier": "gold",
+        "status": "unopened",
+        "order_id": null,
+        "granted_at": "2026-12-10T18:02:11.000Z",
+        "opened_at": null
+      }
+    }
+  ],
+  "next_cursor": "WyIyMDI2LTEyLTEwVDE4OjAyOjExLjQxMiswMDowMCIsInRyb3BoeV9nb2xkXzRmMGMyYThlIl0",
+  "has_more": false
+}
+```
+</ResponseExample>

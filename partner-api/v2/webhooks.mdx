@@ -169,6 +169,7 @@ Poll, within the [request limits](/partner-api/v2/limits-and-compliance), when y
 | Holdings after a trade | `GET /wallets/{address}/tokens` | on demand | |
 | Catching up after downtime | `GET /orders`, `GET /quotes`, `GET /shipments` | once | You reach items you already know |
 | Non-crypto model: a customer's shipments | `GET /customers/{customer}/shipments` | every few minutes until `delivered` | `status` reaches `delivered` |
+| Non-crypto model: catching up after downtime | `GET /customer-shipments`, `GET /customer-reward-packs` (rewards on) with `since`, then `next_cursor` | at once while `has_more` is true; then every few minutes with the last `next_cursor` | `has_more` is false |
 | Non-crypto model: your statement | `GET /settlement` | on demand | |
 
 Our background processing runs every two minutes, so most steps finish within a few minutes of the event that triggers them.

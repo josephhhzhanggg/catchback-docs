@@ -70,6 +70,7 @@ The errors every endpoint can return before it does anything else (`401`, `403`,
 | `VERIFY_UNAVAILABLE` | `503` | verification | The proof couldn't be loaded right now; retry shortly |
 | `BAD_CURSOR` | `400` | lists | `cursor` isn't a `next_cursor` from a previous page |
 | `BAD_LIMIT` | `400` | lists | `limit` isn't 1-100 |
+| `BAD_SINCE` | `400` | shipment changes, reward pack grants | Neither `since` nor `cursor` was sent, or `since` isn't an ISO 8601 time with an offset |
 | `BAD_STATUS` | `400` | order, shipment and reward pack lists | `status` isn't one the list filters on; the message lists them |
 | `BAD_ADDRESS` | `400` | lists, wallet tokens, shipments, estimates | A wallet (`wallet`, or the path's address) is not an address on your mint chain; on a shipment or estimate, the shipping address is invalid (for example a control or invisible character, or an unknown US state) and `fields` maps each bad field to a message |
 | `ADDRESS_NOT_LATIN` | `400` | shipments, estimates, customer shipments | An address field a carrier prints (`name`, `address1`, `address2`, `city`, `state`, `zip`) isn't in Latin script; `fields` names each one. Romanize it (accents are fine). [Address checks](/partner-api/v2/shipping#latin-script) |

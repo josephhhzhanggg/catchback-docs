@@ -68,6 +68,7 @@ The order response carries no progress: read this once the order is `in_vault`, 
 | Endpoint | Does |
 |---|---|
 | [`GET /customers/{customer}/reward-packs`](/partner-api/v2/endpoints/list-customer-reward-packs) | The customer's reward packs, newest first: unopened by default, `?status=opened` or `all` for history. Each has `pack_id`, `pack_type`, `pack_name`, `reason` (`tier` or `milestone`), `tier`, `status`, `order_id` (once opened), `granted_at` and `opened_at`. Page with `limit` and `cursor`. |
+| [`GET /customer-reward-packs`](/partner-api/v2/endpoints/list-customer-reward-pack-grants) | Every reward pack granted since a time, across all your customers, oldest first, each with its `customer` and current status. For catching up on `reward.granted` events your receiver missed. |
 | [`POST /customers/{customer}/reward-packs/{pack_id}/open`](/partner-api/v2/endpoints/open-customer-reward-pack) | Opens one. It becomes an order for that pack at Standard odds, and the card lands in the customer's vault like any pull: it shows in `GET /customers/{customer}/vault` and sells back or ships as usual. |
 | [`POST /customers/{customer}/tier`](/partner-api/v2/endpoints/set-customer-tier) `{ "tier": "gold" }` | Starts a customer at a tier, for your own VIPs. |
 

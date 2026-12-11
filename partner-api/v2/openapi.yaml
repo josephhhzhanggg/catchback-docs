@@ -2495,6 +2495,84 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
               example: { error: 'The shipment is cancelled and its charge is off your statement, but its cards are not back in the vault yet. Retry this call to finish.', code: CANCEL_INCOMPLETE, shipment_id: 80ba23e1-58ae-45d1-ba15-f88fdea1fb52 }
+  /api/partner/v2/customer-shipments:
+    get:
+      tags: [Customers]
+      operationId: listCustomerShipmentChanges
+      summary: List shipment changes
+      description: |-
+        **non-crypto programs only.** **Rate limit:** 60 a minute, shared with List reward pack grants, and never raised for your program. [Non-crypto model](/partner-api/v2/settlement).
+
+        The changes the `shipment.updated` webhook sends, across all your customers, oldest change first, to catch up after your receiver missed events. Each shipment is listed once, at its current status, with its `customer`, placed by its latest change (`status_updated_at`); a shipment that changes again after you read it shows up again further on. A change shows here about a minute after it happens. Never the address.
+
+        Start with `since`, then pass `next_cursor` as `cursor`. While `has_more` is true call again at once; once it is false you are caught up: call later with the same `next_cursor` for anything newer. `next_cursor` is null only when you started from `since` and nothing has changed since then yet.
+      parameters:
+        - $ref: '#/components/parameters/Since'
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: The shipment changes.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [shipments, next_cursor, has_more]
+                properties:
+                  shipments:
+                    type: array
+                    maxItems: 100
+                    description: Oldest change first.
+                    items:
+                      allOf:
+                        - $ref: '#/components/schemas/CustomerShipment'
+                        - type: object
+                          required: [customer]
+                          properties:
+                            customer: { type: string, description: 'Your own id for the customer the shipment belongs to.' }
+                  next_cursor: { type: [string, 'null'], description: 'Pass it back unchanged as `cursor` to continue. Opaque. Always set once a page has listed anything, including the last page.' }
+                  has_more: { type: boolean, description: 'True when there are more changes now: call again at once with `next_cursor`.' }
+              example:
+                shipments:
+                  - id: 80ba23e1-58ae-45d1-ba15-f88fdea1fb52
+                    customer: user-1842
+                    status: shipped
+                    card_ids: [838a5e7f-dc62-4618-ad4a-cf015de20536]
+                    carrier: USPS
+                    service: Priority Mail
+                    service_token: sbx_usps_priority
+                    cost: 22.98
+                    cover_amount: 420
+                    insurance_cost: 7.14
+                    signature_cost: 0
+                    export_filing_required: false
+                    signature_required: false
+                    destination_country: US
+                    tracking_number: '9400111899223344556677'
+                    tracking_url: 'https://tools.usps.com/go/TrackConfirmAction?tRef=fullpage&tLc=2&text28777=&tLabels=9400111899223344556677'
+                    created_at: '2026-11-24T18:20:02.114+00:00'
+                    ship_by: null
+                    status_updated_at: '2026-11-25T15:02:40+00:00'
+                    shipped_at: '2026-11-25T15:02:40+00:00'
+                    expected_delivery: '2026-11-28'
+                    delivered_at: null
+                next_cursor: WyIyMDI2LTExLTI1VDE1OjAyOjQwKzAwOjAwIiwiODBiYTIzZTEtNThhZS00NWQxLWJhMTUtZjg4ZmRlYTFmYjUyIl0
+                has_more: false
+        '400':
+          description: |-
+            - `NOT_PARTNER_SETTLED`: your program pays through customer wallets; use List shipments.
+            - `BAD_SINCE`: neither `since` nor `cursor` was sent, or `since` isn't an ISO 8601 time with an offset.
+            - `BAD_CURSOR`: `cursor` isn't a `next_cursor` from a previous page.
+            - `BAD_LIMIT`: `limit` isn't 1-100.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+              example: { error: 'Send since (an ISO 8601 time with an offset, e.g. 2026-12-10T18:00:00Z) or a cursor from a previous page', code: BAD_SINCE }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+        '500': { $ref: '#/components/responses/ServerError' }
+        '503': { $ref: '#/components/responses/AuthUnavailable' }
   /api/partner/v2/customers/{customer}/rewards:
     get:
       tags: [Customers]
@@ -2690,6 +2768,72 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
               example: { error: "Gold can't open right now; the reward stays unopened. Try again later.", code: REWARD_PACK_UNAVAILABLE, retryable: true }
+  /api/partner/v2/customer-reward-packs:
+    get:
+      tags: [Customers]
+      operationId: listCustomerRewardPackGrants
+      summary: List reward pack grants
+      description: |-
+        **non-crypto programs with rewards on only.** **Rate limit:** 60 a minute, shared with List shipment changes, and never raised for your program. [Customer rewards](/partner-api/v2/rewards).
+
+        The reward packs the `reward.granted` webhook announces, across all your customers, oldest grant first, to catch up after your receiver missed events. Each granted pack is listed once, with its `customer`, at its current status: `unopened`, or `opened` with the `order_id` that opened it. A grant shows here about a minute after it happens.
+
+        Start with `since`, then pass `next_cursor` as `cursor`. While `has_more` is true call again at once; once it is false you are caught up: call later with the same `next_cursor` for anything newer. `next_cursor` is null only when you started from `since` and nothing has been granted since then yet.
+      parameters:
+        - $ref: '#/components/parameters/Since'
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: The reward pack grants.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [reward_packs, next_cursor, has_more]
+                properties:
+                  reward_packs:
+                    type: array
+                    maxItems: 100
+                    description: Oldest grant first.
+                    items:
+                      type: object
+                      required: [customer, reward_pack]
+                      properties:
+                        customer: { type: string, description: 'Your own id for the customer who earned it.' }
+                        reward_pack: { $ref: '#/components/schemas/RewardPack' }
+                  next_cursor: { type: [string, 'null'], description: 'Pass it back unchanged as `cursor` to continue. Opaque. Always set once a page has listed anything, including the last page.' }
+                  has_more: { type: boolean, description: 'True when there are more grants now: call again at once with `next_cursor`.' }
+              example:
+                reward_packs:
+                  - customer: user-1842
+                    reward_pack:
+                      pack_id: 4f0c2a8e-1b9d-4e57-9a63-0c1d2e3f4a5b
+                      pack_type: gold
+                      pack_name: Gold
+                      reason: tier
+                      tier: gold
+                      status: unopened
+                      order_id: null
+                      granted_at: '2026-12-10T18:02:11.000Z'
+                      opened_at: null
+                next_cursor: WyIyMDI2LTEyLTEwVDE4OjAyOjExLjQxMiswMDowMCIsInRyb3BoeV9nb2xkXzRmMGMyYThlIl0
+                has_more: false
+        '400':
+          description: |-
+            - `NOT_PARTNER_SETTLED`: your program pays through customer wallets.
+            - `BAD_SINCE`: neither `since` nor `cursor` was sent, or `since` isn't an ISO 8601 time with an offset.
+            - `BAD_CURSOR`: `cursor` isn't a `next_cursor` from a previous page.
+            - `BAD_LIMIT`: `limit` isn't 1-100.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+              example: { error: 'Send since (an ISO 8601 time with an offset, e.g. 2026-12-10T18:00:00Z) or a cursor from a previous page', code: BAD_SINCE }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/RewardsForbidden' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+        '500': { $ref: '#/components/responses/ServerError' }
+        '503': { $ref: '#/components/responses/AuthUnavailable' }
   /api/partner/v2/customers/{customer}/tier:
     post:
       tags: [Customers]
@@ -3915,6 +4059,11 @@ components:
       in: query
       description: Page size, 1-100.
       schema: { type: integer, minimum: 1, maximum: 100, default: 25 }
+    Since:
+      name: since
+      in: query
+      description: 'Start here: an ISO 8601 time with an offset, such as `2026-12-10T18:00:00Z`, e.g. the `created_at` of the last webhook event you processed. Changes at or after it are listed. Required unless you send `cursor`; ignored when you do.'
+      schema: { type: string, format: date-time }
     Cursor:
       name: cursor
       in: query
@@ -4007,7 +4156,7 @@ components:
           schema: { $ref: '#/components/schemas/Error' }
           example: { error: This partner program is not live, code: PROGRAM_INACTIVE }
     RateLimited:
-      description: '`RATE_LIMITED`: too many requests from this key. Wait `retry_after_seconds`. Limits per key: `POST /orders`, `POST /customers/{customer}/cards/{card_id}/sellback`, `POST /customers/{customer}/shipments`, `POST /customers/{customer}/reward-packs/{pack_id}/open` and `POST /customers/{customer}/tier` 30 a minute together; the three shipment estimates 30 a minute together; every other endpoint 120 a minute together.'
+      description: '`RATE_LIMITED`: too many requests from this key. Wait `retry_after_seconds`. Limits per key: `POST /orders`, `POST /customers/{customer}/cards/{card_id}/sellback`, `POST /customers/{customer}/shipments`, `POST /customers/{customer}/reward-packs/{pack_id}/open` and `POST /customers/{customer}/tier` 30 a minute together; the three shipment estimates 30 a minute together; `GET /customer-shipments` and `GET /customer-reward-packs` 60 a minute together, never raised for your program; every other endpoint 120 a minute together.'
       headers:
         Retry-After: { $ref: '#/components/headers/RetryAfter' }
       content:
