@@ -100,6 +100,10 @@ A page can hold fewer cards than `limit`, even none, with a `next_cursor`, when 
 A card sold or shipped between two reads drops out of the later page; a card pulled after your first read appears on the first page of your next full read, not on a later page of this one.
 Errors: `BAD_CUSTOMER`, `BAD_LIMIT` (`limit` isn't 1-100), `BAD_CURSOR` (`cursor` isn't a `next_cursor` from this endpoint).
 
+<Note>
+  The vault, your statement and a customer's rewards are read from a copy of our database that can trail a write by up to a second or so. A read made right after an order, a sell-back or a shipment can miss it: the order's own response (or its webhook) is the answer for that change, and a later read catches up. For a new customer, an empty vault right after their first order means the same.
+</Note>
+
 ## One card: `GET /customers/{customer}/cards/{card_id}`
 
 ```bash

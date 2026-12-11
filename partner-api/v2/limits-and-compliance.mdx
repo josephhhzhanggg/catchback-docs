@@ -9,7 +9,7 @@ Per key:
 
 | Endpoint | Limit |
 |---|---|
-| `POST /orders`, `POST /customers/{customer}/cards/{card_id}/sellback` and `POST /customers/{customer}/shipments`, together | 30 a minute |
+| `POST /orders`, `POST /customers/{customer}/cards/{card_id}/sellback`, `POST /customers/{customer}/shipments`, `POST /customers/{customer}/shipments/{id}/cancel`, `POST /customers/{customer}/reward-packs/{pack_id}/open` and `POST /customers/{customer}/tier`, together | 30 a minute |
 | `POST /shipments/estimate`, `POST /tokens/{tokenId}/shipment/estimate`, `POST /customers/{customer}/shipments/estimate`, `POST /custom-packs/price` and `POST /orders/estimate`, together | 30 a minute |
 | Every other endpoint, together | 120 a minute |
 

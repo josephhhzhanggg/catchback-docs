@@ -38,6 +38,7 @@ Keep reading while `next_cursor` isn't `null`: only `next_cursor: null` means yo
       </Expandable>
     </ResponseField>
     <ResponseField name="order_id" type="string">The `order_id` (your `Idempotency-Key`) of the order that pulled it.</ResponseField>
+    <ResponseField name="unit_id" type="string">The `id` of the order (or, on a multi-pack order, the unit) that pulled the card. Send it with a [sell-back](/partner-api/v2/endpoints/sell-back-customer-card) so the sale can only ever be of this pull, even after a retry.</ResponseField>
     <ResponseField name="pulled_at" type="string" />
     <ResponseField name="value_at_pull" type="number">The card's value when it was pulled, in dollars. Never changes; `card.market_value` is today's.</ResponseField>
     <ResponseField name="sellback" type="object">
@@ -89,6 +90,7 @@ curl "https://sandbox.catchbackcards.com/api/partner/v2/customers/user-1842/vaul
         "image_url": "https://images.catchbackcards.com/render.png"
       },
       "order_id": "acme-ord-7f3a91",
+      "unit_id": "9c4e1a7b-2d3f-4e5a-8b6c-0d1e2f3a4b5c",
       "pulled_at": "2026-11-24T18:02:11.317Z",
       "value_at_pull": 31,
       "sellback": { "amount": 31, "rate": 1, "fresh": true, "fresh_until": "2026-11-24T18:07:11.317Z", "locked_until": "2026-12-01T18:02:11.317Z" }
