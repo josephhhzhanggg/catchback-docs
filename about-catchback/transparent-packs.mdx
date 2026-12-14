@@ -107,17 +107,13 @@ Unlike traditional packs where odds are hidden or vague, every pack you buy or b
   </Tab>
   
   <Tab title="Public Verification">
-    Anyone can check that a pack opening follows from its seed, and that the record hasn't changed, with [Verify a pull](/partner-api/v2/verify-a-pull).
+    Anyone can check that a pack opening follows from its seed, and that the record hasn't changed, with [Check Your Pull](/about-catchback/check-your-pull).
   </Tab>
 </Tabs>
 
-### Real-Time Optimization System
+### Odds That Follow the Market
 
-Our real-time optimization system continuously monitors live market values and automatically sorts cards into value buckets (P0-P5). A \$45 card in the P1 bucket (\$40-50) moves to P2 (\$50-100) if its price increases, ensuring probability tables always reflect current market reality.
-
-The system uses **[machine learning optimization](https://docs.scipy.org/doc/scipy/reference/optimize.html)** to minimize the difference between expected value and pack price. It heavily penalizes scenarios where expected value is less than price, then iteratively adjusts probabilities until optimal.
-
-Result: Pack probabilities automatically adapt to market conditions while guaranteeing you never pay more than expected value. For technical implementation details, see our [Provably Fair](/about-catchback/provably-fair) page.
+Card prices and stock change every day, so each pack's odds are recalculated as they do. The odds shown on the pack page are the odds you buy at, and they are recorded with your pull, so you can [check any pull](/about-catchback/check-your-pull) against exactly what you were offered.
 
 ## Start Creating Today
 
