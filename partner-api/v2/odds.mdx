@@ -27,7 +27,7 @@ Customers choose the odds they buy at, exactly as in our app. The odds shown are
 
 A pack can sell a single choice (for example `psa10_champions` sells only `standard`). Show the picker only when `odds` has more than one entry.
 
-The catalog's `available` follows the default odds, as our app's shelf does: a Standard with an empty value band takes the whole pack off sale, but a Standard out for odds maintenance leaves the other choices on sale. Whether a particular odds choice is selling right now is on the pool endpoint. Both reads are cached for up to a minute and serve the cached copy while they refresh, so a read can show the state as of a minute ago; stock is checked again when you create the order.
+The catalog's `available` is true when at least one of the pack's odds choices is selling now, and its `odds_choices` says which, with each choice's value bands and the [rarity tier](/partner-api/v2/localization#rarity-tier) of each band. Both reads are cached and serve the cached copy while they refresh, so a read can show an earlier state, never more than 15 minutes old; stock is checked again when you create the order.
 
 ## Show the odds before the customer buys
 
@@ -39,6 +39,7 @@ curl "https://sandbox.catchbackcards.com/api/partner/v2/catalog/packs/pool?pack_
 ```
 
 - `bands[].odds` is the chance (0 to 1) of a pull landing in that band at these odds, and `cards` how many items sit in it. A band at 0 can't pull at these odds.
+- `bands[].rarity_tier` is the tier a pull landing in that band carries (`starter` to `mythic`), the same as the catalog's `odds_choices[].bands` for these odds.
 - `available` says whether these odds are selling right now; `odds_choices` gives the same for every choice the pack sells (a choice whose odds aren't published right now shows `available: false`).
 - `consolation_probability` is the chance of the pack's consolation prize, where it has one, else null.
 - `fresh_buyback_rate` is the sell-back rate in the fresh window, as a fraction (`1` = 100%).

@@ -17,7 +17,7 @@ A card sells once: a retry returns the first sale with `status: "already_sold"` 
 A sold card goes back into the pack pool, so the same customer can pull it again. Send an `Idempotency-Key` (recommended) so a retry is always about the sale you meant:
 
 - **`Idempotency-Key` header**: a new key of your own for each sell-back, the same one on every retry of it. A retry with the key returns the sale made under it, even if the customer has pulled the same card again since; it never sells the newer pull. The same key on a different card is `422 IDEMPOTENCY_KEY_REUSED`. See [Idempotency](/partner-api/v2/idempotency).
-- **`unit_id`** (in the body): the vault card's `unit_id`, pinning the sale to that pull. A pull that was never sold but has been replaced by a newer pull of the same card is `409 PULL_NOT_HELD`.
+- **`unit_id`** (in the body): the vault card's `unit_id`, pinning the sale to that pull. The order's `id` or your `order_id` (the order's `Idempotency-Key`) works too, and on a multi-pack order the unit's `id` or the whole order's `id` or `order_id` pins whichever of its units pulled the card. A pull that was never sold but has been replaced by a newer pull of the same card is `409 PULL_NOT_HELD`.
 
 Without either, a retry that arrives after a re-pull of the same card would sell the new pull.
 

@@ -8,13 +8,18 @@ Scope: `nft:orders`
 
 What one pack can pull at one [odds choice](/partner-api/v2/odds): the value bands with their chances, whether those odds are selling right now, and every item a pull can produce. This is the same information as the odds panel in our app, so show it to your customers before they buy.
 
-The pool is live stock. Each item in it is one physical item, so an item that is pulled leaves the pool, though other copies of the same card can stay in it. Both catalog reads (List packs and Get a pack's odds and pool) can be up to a minute old: we cache them for a minute, so repeat reads are fast however often you call them (the first read after a quiet spell or a deploy can take several seconds). Stock is checked again when you create the order, so a pack that sold out in that minute is refused there: `409 ODDS_UNAVAILABLE` (with `odds` and its `reason`).
+The pool is live stock. Each item in it is one physical item, so an item that is pulled leaves the pool, though other copies of the same card can stay in it. Both catalog reads (List packs and Get a pack's odds and pool) are cached so repeat reads are fast: a read can return what your previous read saw while we refresh it behind you, and is never more than 15 minutes old (the first read after a long quiet spell can take several seconds). Stock and price are checked again when you create the order, so a pack that sold out since your read is refused there: `409 ODDS_UNAVAILABLE` (with `odds` and its `reason`).
+
+Each `200` carries an `ETag` header. Send it back as `If-None-Match` on your next read of the same pool, and an unchanged pool answers `304 Not Modified` with no body, so you can poll often without downloading the whole pool each time.
 
 <ParamField query="pack_type" type="string" required>
   A `pack_type` from [List packs](/partner-api/v2/endpoints/list-packs).
 </ParamField>
 <ParamField query="category" type="string" default="pokemon">
   As for [List packs](/partner-api/v2/endpoints/list-packs).
+</ParamField>
+<ParamField header="If-None-Match" type="string">
+  Optional: the `ETag` from your last read of this pool. If nothing has changed since, the answer is `304` with no body.
 </ParamField>
 <ParamField query="odds" type="string">
   `standard`, `hot`, `chill`, `fifty_fifty` or `classic`: one the pack sells. Default: the pack's `default_odds` (`standard` wherever it sells, else the pack's one choice).
@@ -34,15 +39,32 @@ The pool is live stock. Each item in it is one physical item, so an item that is
 <ResponseField name="fresh_buyback_rate" type="number">The sell-back rate in the fresh window, as a fraction (`1` = 100%). See [Sell-back](/partner-api/v2/sell-back#what-a-sell-back-pays).</ResponseField>
 <ResponseField name="consolation_probability" type="number | null">The chance of the pack's consolation prize, where it has one, else null.</ResponseField>
 <ResponseField name="bands" type="object[]">
-  `band` (its key, e.g. `7.5-15`), `min_value`, `max_value`, `odds` (the chance, 0 to 1, of a pull landing in that band at these odds) and `cards` (how many items sit in it). A band at 0 can't pull at these odds.
+  `band` (its key, e.g. `7.5-15`), `min_value`, `max_value`, `odds` (the chance, 0 to 1, of a pull landing in that band at these odds), `cards` (how many items sit in it) and `rarity_tier`, the [rarity tier](/partner-api/v2/localization#rarity-tier) a pull landing in that band carries (the same as this odds choice's `bands` on [List packs](/partner-api/v2/endpoints/list-packs)). A band at 0 can't pull at these odds.
 </ResponseField>
 <ResponseField name="odds_choices" type="object[]">
   Every odds choice the pack sells: `odds`, `label` and `available`. A choice whose odds aren't published right now is still listed, with `available: false`.
 </ResponseField>
 <ResponseField name="total_cards" type="integer" />
 <ResponseField name="cards" type="object[]">
-  Every item a pull can produce at these odds, highest value first, each with the `band` it sits in. Each item carries its catalog fields (name, set, year, grade, cert, images, `market_value`, `market_value_last_updated`, and `price`, its listed price in our shop, which sell-backs don't use).
+  Every item a pull can produce at these odds, highest value first, each with the `band` it sits in. Each item carries its catalog fields (name, set, year, grade, cert, [images](#card-images), `market_value`, `market_value_last_updated`, and `price`, its listed price in our shop, which sell-backs don't use). Pool items carry no `rarity_tier`: the same card can be `rare` in one pack and `uncommon` in a pricier one, so use its `band`'s tier.
 </ResponseField>
+
+## Card images
+
+Every full card object (pool items, a customer's [vault](/partner-api/v2/endpoints/get-customer-vault) and [card](/partner-api/v2/endpoints/get-customer-card) reads, and [token reads](/partner-api/v2/endpoints/get-token)) carries these links, each `null` when the card has no such image:
+
+| Field | What it is |
+|---|---|
+| `image_url` | The card's main image, the original upload: the render (the slab on our display pedestal) if there is one, else the front scan |
+| `render_image`, `front_image`, `back_image` | The render and the two scans, the original uploads |
+| `display_url` | `image_url` resized to 1600 px wide, for a reveal or a card page on a phone |
+| `thumb_url` | The render resized to 800 px wide, for grids and lists. A card with no render gets the 1600 px image here |
+
+- If you copy images into your own storage, keep copying the original fields; they are unchanged.
+- If you link to our images from your app, use `display_url` and `thumb_url`. An original render is often 1.5-2.5 MB, while `display_url` fetched with an `Accept: image/webp` header is about 40 KB (about 1.2 MB as PNG without it).
+- An order's `pull` ([Get an order](/partner-api/v2/endpoints/get-order), `order.updated`) carries `image_url` only. A custom pack's [selectable cards](/partner-api/v2/endpoints/list-custom-pack-cards) carry `image_url`, `display_url` and `thumb_url`.
+- A card's links don't change, but its render is occasionally regenerated at the same link, so refresh your copies when you re-sync.
+- A scan hosted by the grader (PSA, CGC) is passed through as is and is not resized.
 
 ## Errors
 
@@ -51,7 +73,7 @@ The pool is live stock. Each item in it is one physical item, so an item that is
 | `400` | `BAD_PACK` | `pack_type` missing |
 | `400` | `BAD_CATEGORY` | Unknown `category` |
 | `400` | `BAD_ODDS` | `odds` isn't `standard`, `hot`, `chill`, `fifty_fifty` or `classic`, or the pack doesn't sell it to your program (`classic` is sold only on the classic-only packs (the CatchBox watch packs), where it is the only choice); in the second case `odds` lists the choices it sells |
-| `404` | `PACK_NOT_OFFERED` | That pack isn't sold through your program, including a [specialty pack](/partner-api/v2/orders#specialty-packs) that isn't enabled for your program or is outside its sales window |
+| `404` | `PACK_NOT_OFFERED` | That pack isn't sold through your program: a pack [switched off for your program](/partner-api/v2/orders#packs-switched-off-for-your-program) (tier packs included), or a [specialty pack](/partner-api/v2/orders#specialty-packs) that isn't enabled for your program or is outside its sales window |
 | `409` | `ODDS_UNAVAILABLE` | Those odds aren't published for the pack right now |
 
 <RequestExample>
@@ -75,8 +97,8 @@ curl "https://sandbox.catchbackcards.com/api/partner/v2/catalog/packs/pool?pack_
   "fresh_buyback_rate": 1,
   "consolation_probability": null,
   "bands": [
-    { "band": "7.5-15", "min_value": 7.5, "max_value": 15, "odds": 0.61, "cards": 380 },
-    { "band": "250-1000", "min_value": 250, "max_value": 1000, "odds": 0.004, "cards": 41 }
+    { "band": "7.5-15", "min_value": 7.5, "max_value": 15, "odds": 0.61, "cards": 380, "rarity_tier": "starter" },
+    { "band": "250-1000", "min_value": 250, "max_value": 1000, "odds": 0.004, "cards": 41, "rarity_tier": "mythic" }
   ],
   "odds_choices": [
     { "odds": "standard", "label": "Standard", "available": true },
@@ -85,9 +107,13 @@ curl "https://sandbox.catchbackcards.com/api/partner/v2/catalog/packs/pool?pack_
   ],
   "total_cards": 1043,
   "cards": [
-    { "id": "0e94dc61-...", "category": "pokemon", "name": "Charizard ex", "grading_company": "PSA", "grading_rank": 10, "market_value": 410, "render_image": "https://...", "band": "250-1000" }
+    { "id": "0e94dc61-...", "category": "pokemon", "name": "Charizard ex", "grading_company": "PSA", "grading_rank": 10, "market_value": 410, "render_image": "https://...", "image_url": "https://...", "display_url": "https://...", "thumb_url": "https://...", "band": "250-1000" }
   ]
 }
+```
+
+```text 304
+(no body: the pool hasn't changed since the ETag you sent)
 ```
 
 ```json 400

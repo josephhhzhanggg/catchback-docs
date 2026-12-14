@@ -11,7 +11,7 @@ Once the shipping payment settles, `status` becomes `ready` and each token's `bu
 This response never includes the `payment` object: replay the create POST to get it. We never return the delivery address or the shipping label.
 
 <ParamField path="id" type="string" required>
-  A `shipment_id`, or any `quote_id` (a token in a multi-token shipment returns its whole shipment).
+  A `shipment_id`, any `quote_id` (a token in a multi-token shipment returns its whole shipment), or the `Idempotency-Key` you created the shipment with.
 </ParamField>
 
 ## Response

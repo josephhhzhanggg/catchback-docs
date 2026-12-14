@@ -75,8 +75,18 @@ To add a specialty pack or change its window, contact your CatchBack account man
 - [List packs](/partner-api/v2/endpoints/list-packs) shows a specialty pack only while it is enabled for you and its window has started and not ended, with `available_from` and `available_until` (null when open on that side).
 - An order, an [order estimate](/partner-api/v2/endpoints/estimate-order) or a [pool read](/partner-api/v2/endpoints/get-pack-pool) for a specialty pack that isn't enabled for you, or is outside its window, is refused with `404 PACK_NOT_OFFERED`, the same answer as a pack that doesn't exist. Nothing is created or charged.
 - The window is checked when the order is created. An order created inside it still opens after the window ends, including a Crypto Wallet order paid after the end, and a retry of it with the same `Idempotency-Key` still returns it.
-- The catalog can be up to a minute old, so a pack can be refused in the minute after its window ends even though you still see it listed.
+- The catalog is cached (never more than 15 minutes old), so a pack can be refused shortly after its window ends even though you still see it listed.
 - A specialty pack is priced, opened and sold back exactly like a tier pack. Specialty packs never sell `classic` odds.
+
+## Packs switched off for your program
+
+CatchBack can switch any pack off for your program, tier packs and custom packs included. A pack switched off for you:
+
+- is left out of [List packs](/partner-api/v2/endpoints/list-packs);
+- is refused with `404 PACK_NOT_OFFERED` on [orders](/partner-api/v2/endpoints/create-order), [order estimates](/partner-api/v2/endpoints/estimate-order) and [pool reads](/partner-api/v2/endpoints/get-pack-pool), and for custom packs also on [List custom pack cards](/partner-api/v2/endpoints/list-custom-pack-cards) and [Price a custom pack](/partner-api/v2/endpoints/price-custom-pack). Nothing is created or charged;
+- comes back in the catalog when it is switched on again.
+
+Build your pack list from each catalog read rather than a fixed list, and treat `404 PACK_NOT_OFFERED` on an order as "take this pack off your shelf until it reappears in the catalog".
 
 ## Prices
 

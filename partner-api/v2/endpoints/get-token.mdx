@@ -27,7 +27,7 @@ Any token of your program, live or burned: who holds it, the item behind it, and
     <ResponseField name="end" type="object | null">
       A burned token has `end`: `{ "at": "...", "reason": "sellback" | "shipment" | "admin", "tx": "0x..." }`. `admin` means CatchBack burned it (a stuck or fraud case); contact us about it. Null for a live token.
     </ResponseField>
-    <ResponseField name="item" type="object">The item's catalog fields (name, set, year, number, grade, cert, brand, size, condition, images, whichever it has) and its current `market_value`. If the item can't be read right now, only `id`, `category`, `name` and `market_value: null`.</ResponseField>
+    <ResponseField name="item" type="object">The item's catalog fields (name, set, year, number, grade, cert, brand, size, condition, [images](/partner-api/v2/endpoints/get-pack-pool#card-images), whichever it has) and its current `market_value`. If the item can't be read right now, only `id`, `category`, `name` and `market_value: null`.</ResponseField>
     <ResponseField name="sellback" type="object | null">
       Null for a burned token, one not yet confirmed, or one whose item can't be read right now. Otherwise:
       <Expandable title="sellback">
@@ -76,6 +76,7 @@ curl https://sandbox.catchbackcards.com/api/partner/v2/tokens/812645739853620584
       "id": "a1c4...", "category": "pokemon", "name": "Charizard ex", "set": "Obsidian Flames", "number": "199/165",
       "grading_company": "PSA", "grading_rank": 10, "cert_number": "81234567",
       "front_image": "https://...", "back_image": "https://...", "render_image": "https://...",
+      "image_url": "https://...", "display_url": "https://...", "thumb_url": "https://...",
       "market_value": 415
     },
     "sellback": {

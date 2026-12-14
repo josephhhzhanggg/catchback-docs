@@ -9,7 +9,7 @@ Scope: `nft:orders`
 Every pack is opened provably fairly. This returns the proof for an order's pull, and a public `verify_url` your customer can open to re-run the check without a key.
 
 <ParamField path="id" type="string" required>
-  A single order's `id` or `Idempotency-Key`, or one unit's `id` from a multi-pack order. A multi-pack order's own `id` or `Idempotency-Key` returns one proof per unit.
+  A single order's `id` or `Idempotency-Key` (a key that looks like a UUID works too), or one unit's `id` from a multi-pack order. A multi-pack order's own `id` or `Idempotency-Key` returns one proof per unit.
 </ParamField>
 
 ## Response

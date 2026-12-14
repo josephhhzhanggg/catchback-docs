@@ -14,7 +14,7 @@ If not every token was burned within the 24 hours, the shipment shows `status: "
 - A burn window lapsing sends no webhook: watch `expires_at`.
 
 <ParamField path="id" type="string" required>
-  A `shipment_id`, or any `quote_id`.
+  A `shipment_id`, any `quote_id`, or the `Idempotency-Key` you created the shipment with.
 </ParamField>
 
 ## Response

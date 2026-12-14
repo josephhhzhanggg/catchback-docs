@@ -10,7 +10,9 @@ The packs a wallet order can buy in one category, with your program's `mint_chai
 
 Tier packs are listed for every program. A [specialty pack](/partner-api/v2/orders#specialty-packs) is listed only once CatchBack has enabled it for your program, and only inside its sales window; it then carries `available_from` and `available_until`.
 
-Both catalog reads (List packs and Get a pack's odds and pool) can be up to a minute old: we cache them for a minute, so repeat reads are fast however often you call them (the first read after a quiet spell or a deploy can take several seconds). Stock is checked again when you create the order, so a pack that sold out in that minute is refused there: `409 ODDS_UNAVAILABLE` (with `odds` and its `reason`).
+Both catalog reads (List packs and Get a pack's odds and pool) are cached so repeat reads are fast: a read can return what your previous read saw while we refresh it behind you, and is never more than 15 minutes old (the first read after a long quiet spell can take several seconds). Stock and price are checked again when you create the order, so a pack that sold out since your read is refused there: `409 ODDS_UNAVAILABLE` (with `odds` and its `reason`).
+
+Packs can appear and disappear between reads: a specialty pack enters and leaves with its sales window, and CatchBack can switch any pack off for your program, tier and custom packs included. A pack switched off for you is left out of the catalog and refused everywhere else with `404 PACK_NOT_OFFERED` (see [Packs switched off for your program](/partner-api/v2/orders#packs-switched-off-for-your-program)). Sync the list from each read rather than keeping a fixed one.
 
 <ParamField query="category" type="string" default="pokemon">
   `pokemon`, `onepiece`, `sports`, `riftbound`, `watches` or `goods`. `goods` packs hold streetwear and jewelry. Raw singles have no pack category of their own: they come out of other categories' packs, and an item pulled that way has `category: "singles"`.
@@ -25,12 +27,23 @@ Both catalog reads (List packs and Get a pack's odds and pool) can be up to a mi
     <ResponseField name="pack_type" type="string">Pass it to [Get a pack's odds and pool](/partner-api/v2/endpoints/get-pack-pool) and [Create an order](/partner-api/v2/endpoints/create-order).</ResponseField>
     <ResponseField name="name" type="string" />
     <ResponseField name="price" type="number">What the customer pays, in dollars.</ResponseField>
-    <ResponseField name="available" type="boolean">Follows the pack's default odds (Standard wherever it is sold), as the shelf in our app does. If Standard has a value band with no cards, the whole pack is off sale and every odds choice is refused. If Standard is out for another reason (`Odds maintenance in progress`), another odds choice may still sell, as in our app's buy panel: check each choice's `available` on [Get a pack's odds and pool](/partner-api/v2/endpoints/get-pack-pool). A pack that isn't on sale stays listed with `available: false` and a `reason`.</ResponseField>
+    <ResponseField name="available" type="boolean">True when at least one of the pack's odds choices is selling now; `odds_choices` says which. Order an odds marked `available` (an order that names none gets `default_odds`, so check that one). A pack with nothing selling stays listed with `available: false` and the default odds' `reason`.</ResponseField>
     <ResponseField name="reason" type="string">Only when `available` is false: `Out of stock`, `Odds maintenance in progress`, `Restocking` or `Not available right now`.</ResponseField>
-    <ResponseField name="odds" type="string[]">The [odds choices](/partner-api/v2/odds) the pack sells, in the order our app's picker shows them. `classic` is sold only on the classic-only packs (the CatchBox watch packs), where it is the only choice, so it is listed only there (`odds: ["classic"]`). Whether a particular choice is selling right now is on the pool endpoint.</ResponseField>
+    <ResponseField name="odds" type="string[]">The [odds choices](/partner-api/v2/odds) the pack sells, in the order our app's picker shows them. `classic` is sold only on the classic-only packs (the CatchBox watch packs), where it is the only choice, so it is listed only there (`odds: ["classic"]`).</ResponseField>
+    <ResponseField name="odds_choices" type="object[]">
+      Every odds choice the pack sells, in the same order as `odds`, with whether it is selling now (the same check an order makes). A choice whose odds aren't published right now is still listed, with `available: false`.
+      <Expandable title="odds choice">
+        <ResponseField name="odds" type="string">The odds choice, e.g. `hot`.</ResponseField>
+        <ResponseField name="label" type="string">Its display label, e.g. `Hot`.</ResponseField>
+        <ResponseField name="available" type="boolean">Whether these odds are selling right now.</ResponseField>
+        <ResponseField name="bands" type="object[]">
+          The value bands of this odds choice, each with the [rarity tier](/partner-api/v2/localization#rarity-tier) a pull landing in it carries: `band` (the same key as the pool's `bands[].band` and each pool item's `band`), `min_value`, `max_value` and `rarity_tier` (`starter`, `uncommon`, `rare`, `epic`, `legendary` or `mythic`). Use it to set up your rarity styling for a pack before you publish it. The tiers follow the pack's place on our ladder, not the dollar amounts: Standard, Hot and Chill share one band table, so their bands carry the same tiers, while `fifty_fifty` has two bands (`starter`, then `mythic`). Not every odds choice starts at `starter` or reaches `mythic` (a Classic pack with five bands tops out at `legendary`), so key your styling by pack, odds choice and tier. A band with nothing in it at those odds is left out, and the bands that remain keep their tiers. Band edges move when we refit the odds (about daily), so key by the tier, not by the edges. Absent on an odds choice with no published bands yet (a `classic`-only pack is listed without them).
+        </ResponseField>
+      </Expandable>
+    </ResponseField>
     <ResponseField name="default_odds" type="string">The one an order gets when it names none: `standard` wherever the pack sells it, else the pack's one choice (`classic` on a classic-only pack).</ResponseField>
-    <ResponseField name="image_url" type="string | null">The pack art: an absolute URL, resized for display, or null.</ResponseField>
-    <ResponseField name="banner_url" type="string | null">The pack's wide banner, or null.</ResponseField>
+    <ResponseField name="image_url" type="string | null">The pack art alone on a transparent background: an absolute URL, resized for display and always PNG (never AVIF or WebP, whatever your request's `Accept` header), or null.</ResponseField>
+    <ResponseField name="banner_url" type="string | null">The pack's banner (the pack staged in a scene), always PNG, or null.</ResponseField>
     <ResponseField name="description" type="string | null">The pack's own text, or null.</ResponseField>
     <ResponseField name="available_from" type="string | null">Specialty packs only: when your program's sales window for the pack started (ISO 8601), or null when it has no start. A pack is listed only once its window has started. Tier and custom packs don't have this field.</ResponseField>
     <ResponseField name="available_until" type="string | null">Specialty packs only: when your program's sales window for the pack ends (ISO 8601), or null when it has no end. From then on orders for it are refused with `404 PACK_NOT_OFFERED`. Tier and custom packs don't have this field.</ResponseField>
@@ -67,6 +80,18 @@ curl "https://sandbox.catchbackcards.com/api/partner/v2/catalog/packs?category=p
       "price": 25,
       "available": true,
       "odds": ["standard", "hot", "chill"],
+      "odds_choices": [
+        { "odds": "standard", "label": "Standard", "available": true, "bands": [
+          { "band": "7.5-12.5", "min_value": 7.5, "max_value": 12.5, "rarity_tier": "starter" },
+          { "band": "12.5-25", "min_value": 12.5, "max_value": 25, "rarity_tier": "uncommon" },
+          { "band": "25-30", "min_value": 25, "max_value": 30, "rarity_tier": "rare" },
+          { "band": "30-37.49", "min_value": 30, "max_value": 37.49, "rarity_tier": "epic" },
+          { "band": "37.5-62.5", "min_value": 37.5, "max_value": 62.5, "rarity_tier": "legendary" },
+          { "band": "62.5-300", "min_value": 62.5, "max_value": 300, "rarity_tier": "mythic" }
+        ] },
+        { "odds": "hot", "label": "Hot", "available": true, "bands": ["..."] },
+        { "odds": "chill", "label": "Chill", "available": false, "bands": ["..."] }
+      ],
       "default_odds": "standard",
       "image_url": "https://...",
       "banner_url": "https://...",
@@ -78,8 +103,8 @@ curl "https://sandbox.catchbackcards.com/api/partner/v2/catalog/packs?category=p
         "item": { "id": "0e94dc61-...", "category": "pokemon", "name": "Charizard ex", "grading_company": "PSA", "grading_rank": 10, "render_image": "https://...", "market_value": 410 }
       }
     },
-    { "pack_type": "gold", "name": "Gold Pack", "price": 100, "available": false, "reason": "Restocking", "odds": ["standard", "hot", "chill"], "default_odds": "standard", "image_url": "https://...", "banner_url": null, "description": null, "chase": null },
-    { "pack_type": "singles_5", "name": "Hobby Pack", "price": 5, "available": true, "odds": ["standard", "hot", "chill"], "default_odds": "standard", "image_url": "https://...", "banner_url": null, "description": null, "chase": null, "available_from": "2026-12-14T00:00:00.000Z", "available_until": null }
+    { "pack_type": "gold", "name": "Gold Pack", "price": 100, "available": false, "reason": "Restocking", "odds": ["standard", "hot", "chill"], "odds_choices": ["..."], "default_odds": "standard", "image_url": "https://...", "banner_url": null, "description": null, "chase": null },
+    { "pack_type": "singles_5", "name": "Hobby Pack", "price": 5, "available": true, "odds": ["standard", "hot", "chill"], "odds_choices": ["..."], "default_odds": "standard", "image_url": "https://...", "banner_url": null, "description": null, "chase": null, "available_from": "2026-12-14T00:00:00.000Z", "available_until": null }
   ]
 }
 ```
