@@ -45,6 +45,7 @@
             "group": "Features",
             "pages": [
               "about-catchback/provably-fair",
+              "about-catchback/check-your-pull",
               "about-catchback/liquidity",
               "about-catchback/vaulting",
               "about-catchback/leaderboard",

@@ -1,0 +1,71 @@
+---
+title: "Check Your Pull"
+description: "Use the transaction ID, seed and result hash on any pull to confirm the card you got is the card the draw picked"
+---
+
+Every pull comes with three values: a **Transaction ID**, a **Seed** and a **Result hash**. Together they let you, or anyone you share them with, confirm that your card came from the draw and that the record hasn't been changed since. How the draw works is on the [Provably Fair](/about-catchback/provably-fair) page.
+
+## Where to find them
+
+| Where | What to tap |
+|---|---|
+| Website, right after opening a pack | **Verification details** under your card |
+| Website, any earlier pull | **Portfolio → Activity**, then **Verify** on the pull |
+| App, right after opening a pack | The **Provably Fair** section of the reveal |
+| App, any earlier pull | **Profile → Activity**, then open the pull |
+| Battles | The **Provably Fair** section of the battle |
+
+## Check it in one click
+
+If you see **Verify this pull** under your card on the website, it runs the check for you.
+
+You can run the same check from any browser with only the Transaction ID. Paste it into this link:
+
+```
+https://catchbackcards.com/api/verify-pull?transaction_id=YOUR_TRANSACTION_ID
+```
+
+For a [custom pack](#custom-packs) pull, add `&pack_type=custom` to the end.
+
+The check needs no account and no key, so you can share the link with anyone. It replays the draw step by step and ends with a summary:
+
+```json
+"summary": {
+  "all_steps_passed": true,
+  "message": "All verification steps passed: the seed reproduces this pull's draws, and the result hash binds the card delivered."
+}
+```
+
+## What the check proves
+
+For a card pulled from a regular pack, the check confirms that:
+
+1. **The seed comes from your Transaction ID.** It is the first 8 characters of the ID read as a number, so it can't be swapped afterwards.
+2. **The seed picks the value band.** Replaying the draws with the odds you bought at lands on the same band.
+3. **The seed picks the card.** Replaying the rest of the draws lands on the card you received.
+4. **The record is unchanged.** The result hash recorded when you opened the pack still matches the card you hold.
+
+If any step fails, `all_steps_passed` is `false` and the failing step says why. [Contact support](/resources/support) with your Transaction ID if you see that.
+
+<Note>
+CatchBack creates the Transaction ID when you open the pack, so this check proves your card follows from the seed and that nothing was changed later. It does not prove the ID wasn't chosen. Custom packs close that gap with a seed you control: see below.
+</Note>
+
+## Custom packs
+
+[Custom packs](https://catchbackcards.com/packs/custom) use a stronger method, called commit-reveal, where you help choose the randomness:
+
+1. **We commit first.** Before you open anything, the **Provably fair** panel in the custom pack builder shows the hash of our secret server seed. We can't change the seed without the hash changing.
+2. **You add your own seed.** Your client seed is mixed in with ours, so we can't pick a server seed that suits us.
+3. **Each pull uses the next nonce.** The seed shown on a custom pull is your client seed and nonce, for example `c780b233279ef54a:31`.
+4. **You reveal it.** Enter a new client seed and press **Change seed**. That reveals the old server seed and lists every pull made with it.
+
+Until you change your seed, the check confirms your pull's record (the pack's cards and odds, the card picked and the result hash) and shows `verified: false`, because the server seed is still secret. After you change it, the check replays the draw itself and confirms the server seed matches the hash you were shown before you opened.
+
+<Tip>
+Change your client seed whenever you want to check your recent custom pulls. Every pull after that uses a fresh committed server seed.
+</Tip>
+
+## Check it yourself
+
+To redo the math without relying on our check, follow [Verify a pull](/partner-api/v2/verify-a-pull#check-it-yourself). It has the full algorithm and code you can run in a browser or Node.
