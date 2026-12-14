@@ -74,7 +74,8 @@ curl "$CATCHBACK_BASE_URL/api/partner/v2/customers/user-1842/vault?limit=100&cur
         "id": "838a5e7f-…", "category": "pokemon", "name": "Charizard ex PSA 10", "set": "Obsidian Flames", "year": 2023, "number": "199/165",
         "grading_company": "PSA", "grading_rank": 10, "cert_number": "81234567", "slab_label": "2023 POKEMON OBF #199 CHARIZARD EX",
         "market_value": 32, "market_value_last_updated": "2026-11-30T17:04:12Z",
-        "front_image": "https://…", "back_image": "https://…", "render_image": "https://…", "image_url": "https://…"
+        "front_image": "https://…", "back_image": "https://…", "render_image": "https://…", "image_url": "https://…",
+        "display_url": "https://…", "thumb_url": "https://…"
       },
       "order_id": "order-7f3a91",
       "unit_id": "9c4e1a7b-2d3f-4e5a-8b6c-0d1e2f3a4b5c",
@@ -88,7 +89,7 @@ curl "$CATCHBACK_BASE_URL/api/partner/v2/customers/user-1842/vault?limit=100&cur
 }
 ```
 
-`card` is the item as our catalog has it now, with the same fields as an item in [Get a pack's odds and pool](/partner-api/v2/endpoints/get-pack-pool): `id`, `category` and `name` (the name the card was pulled as), then whichever of these it has: `set`, `year`, `number`, `variant`, `rarity`, `language`, `grading_company`, `grading_rank`, `cert_number`, `slab_label`, `card_condition`, `brand`, `reference_number`, `size`, `condition`, `description`, sports fields such as `player_name` and `team`, `goods_category` for luxury goods (`streetwear`, `jewelry`, …), `market_value`, `market_value_last_updated`, `price`, and the images `front_image`, `back_image`, `render_image` and `image_url` (the render if there is one, else the front).
+`card` is the item as our catalog has it now, with the same fields as an item in [Get a pack's odds and pool](/partner-api/v2/endpoints/get-pack-pool): `id`, `category` and `name` (the name the card was pulled as), then whichever of these it has: `set`, `year`, `number`, `variant`, `rarity`, `language`, `grading_company`, `grading_rank`, `cert_number`, `slab_label`, `card_condition`, `brand`, `reference_number`, `size`, `condition`, `description`, sports fields such as `player_name` and `team`, `goods_category` for luxury goods (`streetwear`, `jewelry`, …), `market_value`, `market_value_last_updated`, `price`, and the images `front_image`, `back_image`, `render_image`, `image_url` (the render if there is one, else the front), `display_url` and `thumb_url` (see [Card images](/partner-api/v2/endpoints/get-pack-pool#card-images)).
 `card.market_value` is the item's current market value in dollars and moves with the market; `value_at_pull` is what it was worth when pulled and never changes.
 `unit_id` is the `id` of the order (or, on a multi-pack order, the unit) that pulled the card. Send it with a [sell-back](/partner-api/v2/endpoints/sell-back-customer-card) so the sale can only ever be of that pull.
 
@@ -295,3 +296,7 @@ When CatchBack turns rewards on for your program, your customers earn XP on the 
 ## In the sandbox
 
 Get started's guide for this model runs every step against the sandbox: an order for a test customer, the vault, a sell-back, the statement, and a shipment. In the sandbox a shipment ships on its own about an hour after it is created and is delivered about three hours later; to move it sooner, or to test `"exception"` and `"returned"`, play our shipping team and the carrier with `POST /sandbox/shipments/{id}` and `{"status":"shipped"}`, then `"delivered"`, `"exception"` or `"returned"`, using the shipment's `id`. The sandbox prices insurance at a flat 1.7% of the insured value, so a $420 card's shipment is $22.98 ($9.85 + $7.14 + $5.99). An export over $2,500 is quoted one UPS rate, with a signature at $6.25 before the 15% ($7.19). The sandbox has no carrier address check: a street containing `INVALID` is `invalid`, a street written all in lowercase is `corrected`, and a recipient name containing `sanctioned` is held for review, staying `processing` ([details](/partner-api/v2/shipping#in-the-sandbox)).
+
+Sandbox stock is limited, so the sandbox takes cards back. A card left in a test customer's vault for 7 days is sold back for them at its current offer, exactly as [`POST /customers/{customer}/cards/{card_id}/sellback`](/partner-api/v2/endpoints/sell-back-customer-card) would: you get its `sellback.updated` event and a sell-back credit on your sandbox statement, and the card leaves the vault. A card shipped and marked shipped goes back a day later, with no event (you already have the shipment's). Another test customer may then pull the same card.
+
+An order's `in_vault` never changes after the pack opens, in the sandbox or in production, even once its card is sold back or shipped: what a customer holds now is their vault ([`GET /customers/{customer}/vault`](/partner-api/v2/endpoints/get-customer-vault)), and a card no longer held is `404 CARD_NOT_IN_VAULT` on [`GET /customers/{customer}/cards/{card_id}`](/partner-api/v2/endpoints/get-customer-card).

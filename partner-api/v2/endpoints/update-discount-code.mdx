@@ -11,7 +11,7 @@ End a [discount code](/partner-api/v2/discount-codes) now, or change when it end
 A limit may be lowered below the uses so far: the code is then used up. Orders already placed keep their discount.
 
 <ParamField path="id" type="string" required>
-  The code's `id` from [List discount codes](/partner-api/v2/endpoints/list-discount-codes).
+  The code's `id` from [List discount codes](/partner-api/v2/endpoints/list-discount-codes), or the code text itself (like `SUMMER10`).
 </ParamField>
 <ParamField body="end" type="boolean">
   `true` ends the code now. A code that hasn't started ends without ever opening.

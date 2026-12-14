@@ -23,7 +23,7 @@ Show `order.customer_price` (on the Crypto Wallet model, the same as `order.pric
 | Card values | [Custom packs](/partner-api/v2/custom-packs) | Card values are updated once a day, so a custom pack's price can move daily. Price it with [`POST /custom-packs/price`](/partner-api/v2/endpoints/price-custom-pack), which is never cached |
 | A pack-wide sale | Specialty packs | Never charged to a partner order: a pack on sale is left out of [the catalog](/partner-api/v2/endpoints/list-packs), and an order for it is refused with `404 PACK_NOT_OFFERED` until the sale ends |
 
-The catalog can be up to a minute old, so a price you read can already have changed.
+The catalog is cached and can be up to 15 minutes old, so a price you read can already have changed.
 
 **How `max_price` protects you.**
 Send the price you showed your customer as `max_price` on every [order](/partner-api/v2/endpoints/create-order): with a discount code, the price after the discount (`customer_price` from [Estimate an order](/partner-api/v2/endpoints/estimate-order)).

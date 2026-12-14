@@ -54,7 +54,7 @@ Official names come from official sources: every Pokémon's Chinese name as prin
 
 ## Rarity tier
 
-`rarity_tier` is a pull's tier within the pack it came from, the same one our app shows when the pack is opened: `starter`, `uncommon`, `rare`, `epic`, `legendary` or `mythic`. It comes from the [value band](/partner-api/v2/odds) the pull landed in; a chase item is always the top tier.
+`rarity_tier` is a pull's tier within the pack it came from, the same one our app shows when the pack is opened: `starter`, `uncommon`, `rare`, `epic`, `legendary` or `mythic`. It comes from the [value band](/partner-api/v2/odds) the pull landed in; a chase item is always the top tier of its odds choice.
 
 | `rarity_tier` | `zh-CN` | `zh-TW` |
 |---|---|---|
@@ -66,6 +66,9 @@ Official names come from official sources: every Pokémon's Chinese name as prin
 | `mythic` | 神话 | 神話 |
 
 - It is on an order's `pull` ([Get an order](/partner-api/v2/endpoints/get-order) and the `order.updated` webhook (`nft_order.updated` on the Crypto Wallet model)) and on the vault and card reads for that pull.
+- It is decided once, when the pull is made, and never changes afterwards.
 - It is never on pool items: the same card can be `rare` in one pack and `uncommon` in a pricier one.
-- Pulls made before December 8, 2026 have none.
+- To set up your rarity styling before a pack goes live, read the tier of every value band: [List packs](/partner-api/v2/endpoints/list-packs) lists them for each pack and odds choice (`odds_choices[].bands[].rarity_tier`), and [the pool](/partner-api/v2/endpoints/get-pack-pool) for one odds choice (`bands[].rarity_tier`). A pull carries exactly the tier of the band it landed in.
+- Key your styling by pack, odds choice and tier: not every odds choice starts at `starter` or reaches `mythic` (a five-band Classic tops out at `legendary`; `fifty_fifty` has only `starter` and `mythic`). A chase item carries the top tier of its odds choice.
+- Pulls made before December 8, 2026, custom pack pulls and consolation prizes have no `rarity_tier`: show those with a neutral style.
 - `rarity` is a different field: the card's printed rarity ("Rare Holo"), usually null.

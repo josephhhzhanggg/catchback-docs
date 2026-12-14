@@ -61,7 +61,7 @@ Tier ids, in the API: `bronze`, `silver`, `gold`, `emerald`, `diamond`, `sapphir
 
 `xp_boost` shows your program's boost while one is scheduled or running, and is null otherwise. `active` is false until the boost starts, and `ends_at` is null when it has no set end.
 
-The order response carries no progress: read this once the order is `in_vault`, either in the `POST /orders` response or, when that answered `accepted`, after the order's `order.updated` reaches `in_vault`.
+The order response carries no progress: read this once the order is `in_vault`, either in the `POST /orders` response or, when that answered `accepted`, after the order's `order.updated` reaches `in_vault`. The order's XP counts as it reaches `in_vault`, but a reward pack it earns is granted just after the order answers, usually within seconds: rely on [`reward.granted`](/partner-api/v2/webhooks#events) (or [the catch-up list](/partner-api/v2/endpoints/list-customer-reward-pack-grants)) for new packs rather than a read made straight after the order.
 
 ## Reward packs
 

@@ -37,7 +37,7 @@ The cards a customer can put in a [custom pack](/partner-api/v2/custom-packs): t
   `value_desc` or `value_asc`: the order of `cards`.
 </ResponseField>
 <ResponseField name="cards" type="object[]">
-  Each card: `card_source`, `id`, `name`, `set`, `grading_company`, `grade`, `cert_number`, `image_url` and `value` (dollars, what the price is figured from).
+  Each card: `card_source`, `id`, `name`, `set`, `grading_company`, `grade`, `cert_number`, `image_url`, `display_url` and `thumb_url` (resized links, see [Card images](/partner-api/v2/endpoints/get-pack-pool#card-images)) and `value` (dollars, what the price is figured from).
 </ResponseField>
 <ResponseField name="next_cursor" type="string | null">
   Pass it back as `cursor` for the next page. A page can be shorter than `limit` and still have one; read until it is `null`.
@@ -50,6 +50,7 @@ The cards a customer can put in a [custom pack](/partner-api/v2/custom-packs): t
 | `400` | `BAD_CATEGORY` | `category` isn't one of the five above |
 | `400` | `BAD_QUERY` | `q` is over 100 characters, `min_value` or `max_value` isn't an amount in dollars, `sort` isn't `value_desc` or `value_asc`, or `limit` isn't 1-100 |
 | `400` | `BAD_CURSOR` | `cursor` isn't one this endpoint returned for this `sort` |
+| `404` | `PACK_NOT_OFFERED` | Custom packs are [switched off for your program](/partner-api/v2/orders#packs-switched-off-for-your-program) |
 
 <RequestExample>
 ```bash cURL
@@ -64,7 +65,7 @@ curl "https://sandbox.catchbackcards.com/api/partner/v2/catalog/custom/cards?cat
   "category": "pokemon",
   "sort": "value_desc",
   "cards": [
-    { "card_source": "pokemon", "id": "0e94dc61-5a2f-4b1e-9c3d-7f8a1b2c3d4e", "name": "Charizard ex", "set": "151", "grading_company": "PSA", "grade": 10, "cert_number": "81234567", "image_url": "https://...", "value": 410 }
+    { "card_source": "pokemon", "id": "0e94dc61-5a2f-4b1e-9c3d-7f8a1b2c3d4e", "name": "Charizard ex", "set": "151", "grading_company": "PSA", "grade": 10, "cert_number": "81234567", "image_url": "https://...", "display_url": "https://...", "thumb_url": "https://...", "value": 410 }
   ],
   "next_cursor": "eyJ2Ijo0MTAsImlkIjoiMGU5NGRjNjEifQ"
 }

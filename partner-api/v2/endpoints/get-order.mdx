@@ -9,7 +9,7 @@ Scope: `nft:orders`
 Returns `{ "order": { ... } }`. After a lost response, this is how you find out how an order ended.
 
 <ParamField path="id" type="string" required>
-  The order's `id`, or the `Idempotency-Key` you sent. A multi-pack order's `id` or key returns the whole order with its `units`; one unit's `id` returns that unit.
+  The order's `id`, or the `Idempotency-Key` you sent, in any shape (a key that looks like a UUID works too; if it ever equals one of our order ids, our id wins). A multi-pack order's `id` or key returns the whole order with its `units`; one unit's `id` returns that unit.
 </ParamField>
 
 ## Response

@@ -31,7 +31,7 @@ Keep reading while `next_cursor` isn't `null`: only `next_cursor: null` means yo
   Newest order first. Up to `limit`; can be fewer, even none, while `next_cursor` is set.
   <Expandable title="card">
     <ResponseField name="card" type="object">
-      The card as our catalog has it now, read on every call, with the same fields as an item in [Get a pack's odds and pool](/partner-api/v2/endpoints/get-pack-pool). Always `id` (pass it as `card_id` to [read it](/partner-api/v2/endpoints/get-customer-card), [sell it back](/partner-api/v2/endpoints/sell-back-customer-card) or [ship it](/partner-api/v2/endpoints/create-customer-shipment)), `category`, `name` (the name the card was pulled as) and `market_value`; then whichever of these it has: `set`, `year`, `number`, `variant`, `rarity`, `language`, `grading_company`, `grading_rank`, `cert_number`, `slab_label`, `card_condition`, `brand`, `reference_number`, `size`, `condition`, `description`, sports fields such as `player_name` and `team`, `goods_category` for luxury goods (`streetwear`, `jewelry`, …), `price`, and the images `front_image`, `back_image`, `render_image` and `image_url`.
+      The card as our catalog has it now, read on every call, with the same fields as an item in [Get a pack's odds and pool](/partner-api/v2/endpoints/get-pack-pool). Always `id` (pass it as `card_id` to [read it](/partner-api/v2/endpoints/get-customer-card), [sell it back](/partner-api/v2/endpoints/sell-back-customer-card) or [ship it](/partner-api/v2/endpoints/create-customer-shipment)), `category`, `name` (the name the card was pulled as) and `market_value`; then whichever of these it has: `set`, `year`, `number`, `variant`, `rarity`, `language`, `grading_company`, `grading_rank`, `cert_number`, `slab_label`, `card_condition`, `brand`, `reference_number`, `size`, `condition`, `description`, sports fields such as `player_name` and `team`, `goods_category` for luxury goods (`streetwear`, `jewelry`, …), `price`, and the images `front_image`, `back_image`, `render_image`, `image_url`, `display_url` and `thumb_url` (see [Card images](/partner-api/v2/endpoints/get-pack-pool#card-images)).
       <Expandable title="value fields">
         <ResponseField name="market_value" type="number">The item's current market value, in dollars. Can change at any time.</ResponseField>
         <ResponseField name="market_value_last_updated" type="string | null">When `market_value` was last set. Can be `null` for an item priced by hand.</ResponseField>
@@ -86,7 +86,9 @@ curl "https://sandbox.catchbackcards.com/api/partner/v2/customers/user-1842/vaul
         "front_image": "https://images.catchbackcards.com/front.png",
         "back_image": "https://images.catchbackcards.com/back.png",
         "render_image": "https://images.catchbackcards.com/render.png",
-        "image_url": "https://images.catchbackcards.com/render.png"
+        "image_url": "https://images.catchbackcards.com/render.png",
+        "display_url": "https://...",
+        "thumb_url": "https://..."
       },
       "order_id": "acme-ord-7f3a91",
       "pulled_at": "2026-11-24T18:02:11.317Z",

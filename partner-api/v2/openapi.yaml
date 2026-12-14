@@ -93,9 +93,9 @@ paths:
       description: |-
         The packs you can sell in one category, with price, the odds choices each sells, art and the chase item on offer. A pack that isn't on sale right now stays listed with `available: false` and a `reason`. Whether a particular odds choice is selling right now is on [Get a pack's pool](#operation/getPackPool).
 
-        Tier packs are listed for every program. A specialty pack is listed only once CatchBack has enabled it for your program, and only inside its sales window; it then carries `available_from` and `available_until`. Orders, estimates and pool reads for a specialty pack that isn't enabled for you, or is outside its window, are refused with `404 PACK_NOT_OFFERED`.
+        Tier packs are listed for every program. A specialty pack is listed only once CatchBack has enabled it for your program, and only inside its sales window; it then carries `available_from` and `available_until`. Orders, estimates and pool reads for a specialty pack that isn't enabled for you, or is outside its window, are refused with `404 PACK_NOT_OFFERED`. CatchBack can also switch any pack off for your program (tier and custom packs included): it is then left out of this list and refused with `404 PACK_NOT_OFFERED`, so build your pack list from each read.
 
-        Both catalog reads (List packs and Get a pack's odds and pool) can be up to a minute old: we cache them for a minute, so repeat reads are fast however often you call them (the first read after a quiet spell or a deploy can take several seconds). Stock is checked again when you create the order, so a pack that sold out in that minute is refused there: `409 ODDS_UNAVAILABLE` (with `odds` and its `reason`).
+        Both catalog reads (List packs and Get a pack's odds and pool) are cached so repeat reads are fast: a read can return what your previous read saw while we refresh it behind you, and is never more than 15 minutes old (the first read after a long quiet spell can take several seconds). Stock and price are checked again when you create the order, so a pack that sold out since your read is refused there: `409 ODDS_UNAVAILABLE` (with `odds` and its `reason`).
       parameters:
         - $ref: '#/components/parameters/PackCategory'
       responses:
@@ -179,7 +179,9 @@ paths:
       description: |-
         What one pack can pull at one odds choice: the value bands with their chances, whether those odds are selling right now, and every item a pull can produce, highest value first. This is the same information as the odds panel in our app; show it to your customers before they buy.
 
-        Both catalog reads (List packs and Get a pack's odds and pool) can be up to a minute old: we cache them for a minute, so repeat reads are fast however often you call them (the first read after a quiet spell or a deploy can take several seconds). Stock is checked again when you create the order, so a pack that sold out in that minute is refused there: `409 ODDS_UNAVAILABLE` (with `odds` and its `reason`).
+        Both catalog reads (List packs and Get a pack's odds and pool) are cached so repeat reads are fast: a read can return what your previous read saw while we refresh it behind you, and is never more than 15 minutes old (the first read after a long quiet spell can take several seconds). Stock and price are checked again when you create the order, so a pack that sold out since your read is refused there: `409 ODDS_UNAVAILABLE` (with `odds` and its `reason`).
+
+        Each `200` carries an `ETag`: send it back as `If-None-Match` and an unchanged pool answers `304` with no body.
       parameters:
         - name: pack_type
           in: query
@@ -192,9 +194,17 @@ paths:
           in: query
           description: One the pack sells. Default the pack's `default_odds` (`standard` wherever it sells, else the pack's one choice).
           schema: { $ref: '#/components/schemas/Odds' }
+        - name: If-None-Match
+          in: header
+          description: The `ETag` from your last read of this pool. If nothing changed since, the answer is `304` with no body.
+          schema: { type: string }
       responses:
         '200':
           description: The pool at those odds.
+          headers:
+            ETag:
+              description: Send it back as `If-None-Match` on your next read of this pool.
+              schema: { type: string }
           content:
             application/json:
               schema: { $ref: '#/components/schemas/PackPool' }
@@ -210,8 +220,8 @@ paths:
                 fresh_buyback_rate: 1
                 consolation_probability: null
                 bands:
-                  - { band: 7.5-15, min_value: 7.5, max_value: 15, odds: 0.61, cards: 380 }
-                  - { band: 250-1000, min_value: 250, max_value: 1000, odds: 0.004, cards: 41 }
+                  - { band: 7.5-15, min_value: 7.5, max_value: 15, odds: 0.61, cards: 380, rarity_tier: starter }
+                  - { band: 250-1000, min_value: 250, max_value: 1000, odds: 0.004, cards: 41, rarity_tier: mythic }
                 odds_choices:
                   - { odds: standard, label: Standard, available: true }
                   - { odds: hot, label: Hot, available: true }
@@ -226,6 +236,8 @@ paths:
                     market_value: 410
                     render_image: https://...
                     band: 250-1000
+        '304':
+          description: The pool hasn't changed since the `ETag` you sent in `If-None-Match`. No body.
         '400':
           description: |-
             - `BAD_PACK`: `pack_type` missing (or over 100 characters).
@@ -238,7 +250,7 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404':
-          description: '`PACK_NOT_OFFERED`: that pack isn''t sold through your program, including a specialty pack that isn''t enabled for your program or is outside its sales window.'
+          description: '`PACK_NOT_OFFERED`: that pack isn''t sold through your program, including a pack CatchBack switched off for your program (tier and custom packs too) and a specialty pack that isn''t enabled for your program or is outside its sales window.'
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
@@ -318,6 +330,12 @@ paths:
               example: { error: 'category must be one of pokemon, onepiece, sports, riftbound, watches', code: BAD_CATEGORY }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '404':
+          description: '`PACK_NOT_OFFERED`: custom packs are switched off for your program.'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+              example: { error: That pack is not sold through this program., code: PACK_NOT_OFFERED }
         '429': { $ref: '#/components/responses/RateLimited' }
         '500': { $ref: '#/components/responses/ServerError' }
         '503': { $ref: '#/components/responses/AuthUnavailable' }
@@ -366,6 +384,12 @@ paths:
               example: { error: A custom pack holds 5 to 10 cards, code: BAD_CUSTOM_PACK }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '404':
+          description: '`PACK_NOT_OFFERED`: custom packs are switched off for your program.'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+              example: { error: That pack is not sold through this program., code: PACK_NOT_OFFERED }
         '409':
           description: '`CUSTOM_CARDS_UNAVAILABLE`: some cards can''t go in a custom pack now (pulled, sold, or unknown); `unavailable` lists them. Swap them out and price again.'
           content:
@@ -634,7 +658,7 @@ paths:
               schema: { $ref: '#/components/schemas/Error' }
               example: { error: This wallet cannot buy here., code: WALLET_REFUSED }
         '404':
-          description: '`PACK_NOT_OFFERED`: that pack isn''t sold through your program, including a specialty pack that isn''t enabled for your program or is outside its sales window. `DISCOUNT_CODE_NOT_FOUND`: no such discount code in your program.'
+          description: '`PACK_NOT_OFFERED`: that pack isn''t sold through your program, including a pack CatchBack switched off for your program (tier and custom packs too) and a specialty pack that isn''t enabled for your program or is outside its sales window. `DISCOUNT_CODE_NOT_FOUND`: no such discount code in your program.'
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
@@ -794,7 +818,7 @@ paths:
               schema: { $ref: '#/components/schemas/Error' }
               example: { error: 'A discount code is for one pack: send quantity 1.', code: DISCOUNT_CODE_NOT_ELIGIBLE, reason: quantity }
         '404':
-          description: '`DISCOUNT_CODE_NOT_FOUND`: no such code in your program. `PACK_NOT_OFFERED`: that pack isn''t sold through your program, including a specialty pack that isn''t enabled for your program or is outside its sales window.'
+          description: '`DISCOUNT_CODE_NOT_FOUND`: no such code in your program. `PACK_NOT_OFFERED`: that pack isn''t sold through your program, including a pack CatchBack switched off for your program (tier and custom packs too) and a specialty pack that isn''t enabled for your program or is outside its sales window.'
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
@@ -1016,8 +1040,8 @@ paths:
         - name: id
           in: path
           required: true
-          description: The code's `id` from List discount codes.
-          schema: { type: string, format: uuid }
+          description: The code's `id` from List discount codes, or the code text itself (like `SUMMER10`).
+          schema: { type: string }
       requestBody:
         required: true
         content:
@@ -1759,7 +1783,7 @@ paths:
       operationId: getShipment
       summary: Get a shipment
       description: |-
-        One shipment: its burn details once paid, then the box's tracking. `{id}` is a `shipment_id`, or any `quote_id` (a token in a multi-token shipment returns its whole shipment).
+        One shipment: its burn details once paid, then the box's tracking. `{id}` is a `shipment_id`, any `quote_id` (a token in a multi-token shipment returns its whole shipment), or the `Idempotency-Key` you created the shipment with.
 
         Once the shipping payment settles, `status` becomes `ready` and each token's `burn` holds what the holder burns it with: on EVM the signed quote for `burnWithQuote` (`kind` 2, `amount` "0"), on Solana a fresh transaction built on every GET (fetch it right before signing). The burn window is 24 hours from payment (`expires_at`), shared by every token in the shipment. We never return the delivery address or the shipping label, and never the `payment`: replay the create POST to get it.
       parameters:
@@ -2066,7 +2090,7 @@ paths:
             - `BAD_CATEGORY`: `category` isn't one of the catalogs.
             - `BAD_MIN_PAYOUT`: `min_payout` isn't a non-negative number.
             - `BAD_EXPECTED_PAYOUT`: `expected_payout` isn't a non-negative number, or was sent together with `min_payout`.
-            - `BAD_UNIT_ID`: `unit_id` isn't an order or unit id.
+            - `BAD_UNIT_ID`: `unit_id` isn't an order or unit `id` or `order_id`.
             - `BAD_IDEMPOTENCY_KEY`: `Idempotency-Key` isn't 8-128 characters of `A-Za-z0-9_-`.
             - `SELLBACK_REFUSED`: the sale itself was refused, for example a card that was shipped or is on its way out. The message says why. Nothing is sold.
           content:
@@ -2419,8 +2443,8 @@ paths:
         - name: id
           in: path
           required: true
-          description: The customer shipment's `id`.
-          schema: { type: string, format: uuid }
+          description: The customer shipment's `id`, or the `Idempotency-Key` you created it with.
+          schema: { type: string, pattern: '^[A-Za-z0-9_-]{8,128}$' }
           example: 80ba23e1-58ae-45d1-ba15-f88fdea1fb52
       responses:
         '200':
@@ -4078,7 +4102,7 @@ components:
       name: id
       in: path
       required: true
-      description: Our order `id` (a UUID), or the `Idempotency-Key` you sent. A unit's `id` returns that unit.
+      description: Our order `id` (a UUID), or the `Idempotency-Key` you sent, in any shape (a key that looks like a UUID works too; our id wins if they ever match). A unit's `id` returns that unit.
       schema: { type: string, pattern: '^[A-Za-z0-9_-]{8,128}$' }
       example: ord-7f3a9c21
     TokenId:
@@ -4092,8 +4116,8 @@ components:
       name: id
       in: path
       required: true
-      description: A `shipment_id` (a UUID), or any token's `quote_id` (`0x` + 64 hex).
-      schema: { type: string, pattern: '^(0x[0-9a-f]{64}|[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$' }
+      description: A `shipment_id` (a UUID), any token's `quote_id` (`0x` + 64 hex), or the `Idempotency-Key` you created the shipment with.
+      schema: { type: string, pattern: '^[A-Za-z0-9_-]{8,128}$' }
       example: 7e2a91c4-5b0d-4f3e-8a6c-1d9b0e2f4a73
     WebhookId:
       name: id
@@ -4687,7 +4711,7 @@ components:
     RarityTier:
       type: string
       enum: [starter, uncommon, rare, epic, legendary, mythic]
-      description: 'A pull''s tier within the pack it came from, the one our app''s reveal shows. Only on an order''s `pull` and on the vault and card reads for that pull, never on pool items: the same card can be `rare` in one pack and `uncommon` in a pricier one. Absent on pulls from before December 8, 2026. See [Chinese names](/partner-api/v2/localization#rarity-tier).'
+      description: 'A pull''s tier within the pack it came from, the one our app''s reveal shows, fixed when the pull is made: the tier of the value band it landed in (the catalog lists every band''s tier). On an order''s `pull` and on the vault and card reads for that pull, never on pool items: the same card can be `rare` in one pack and `uncommon` in a pricier one. Absent on pulls from before December 8, 2026, custom pack pulls and consolation prizes. See [Chinese names](/partner-api/v2/localization#rarity-tier).'
     Translation:
       type: object
       description: One locale's text. Each field is present only when translated.
@@ -4748,7 +4772,9 @@ components:
         front_image: { type: [string, 'null'] }
         back_image: { type: [string, 'null'] }
         render_image: { type: [string, 'null'] }
-        image_url: { type: [string, 'null'] }
+        image_url: { type: [string, 'null'], description: 'The main image, the original upload: the render if there is one, else the front scan.' }
+        display_url: { type: [string, 'null'], description: '`image_url` resized to 1600 px wide. Use it when you link to our images (fetch with `Accept: image/webp` for WebP). Scans hosted by the grader pass through unresized.' }
+        thumb_url: { type: [string, 'null'], description: 'The render resized to 800 px wide, for grids and lists; the 1600 px image for a card with no render.' }
         market_value: { type: [number, 'null'], description: 'The item''s current market value in dollars.' }
         market_value_last_updated: { type: [string, 'null'], format: date-time, description: 'When `market_value` was last set. Can be null for an item priced by hand.' }
         price: { type: [number, 'null'], description: 'The item''s listed price in our shop, in dollars. Sell-backs don''t use it: they are priced from the value at pull and `market_value`.' }
@@ -4768,7 +4794,7 @@ components:
         pack_type: { type: string, description: 'The id to buy it by.' }
         name: { type: string }
         price: { type: number, description: 'What the customer pays, in dollars.' }
-        available: { type: boolean, description: 'Mirrors the pack''s shelf in our app.' }
+        available: { type: boolean, description: 'True when at least one of the pack''s odds choices is selling now; `odds_choices` says which.' }
         reason:
           type: string
           description: Only when `available` is false.
@@ -4777,12 +4803,16 @@ components:
           type: array
           description: The odds choices the pack sells, in the order our app's picker shows them.
           items: { $ref: '#/components/schemas/Odds' }
+        odds_choices:
+          type: array
+          description: Every odds choice the pack sells, in the order of `odds`, with whether it is selling now and the rarity tier of each of its value bands.
+          items: { $ref: '#/components/schemas/CatalogOddsChoice' }
         default_odds:
           allOf:
             - $ref: '#/components/schemas/Odds'
           description: 'The odds an order gets when it names none: `standard` wherever the pack sells it, else the pack''s one choice (`classic` on a classic-only pack).'
-        image_url: { type: [string, 'null'], description: 'Pack art, absolute and resized for display.' }
-        banner_url: { type: [string, 'null'], description: 'The pack''s wide banner.' }
+        image_url: { type: [string, 'null'], description: 'The pack art alone on a transparent background: absolute, resized for display, always PNG (never AVIF or WebP, whatever the request''s `Accept`).' }
+        banner_url: { type: [string, 'null'], description: 'The pack''s banner (the pack staged in a scene), always PNG.' }
         description: { type: [string, 'null'] }
         chase:
           oneOf:
@@ -4803,6 +4833,26 @@ components:
         odds: { $ref: '#/components/schemas/Odds' }
         label: { type: string }
         available: { type: boolean, description: 'Whether these odds are selling right now. A choice the pack sells whose odds aren''t published right now is listed with `available: false`.' }
+    CatalogOddsChoice:
+      allOf:
+        - $ref: '#/components/schemas/OddsChoice'
+        - type: object
+          properties:
+            bands:
+              type: array
+              description: 'This odds choice''s value bands, each with the rarity tier a pull landing in it carries. Standard, Hot and Chill share one band table, so their bands carry the same tiers; `fifty_fifty` has two (`starter`, then `mythic`). Not every choice starts at `starter` or reaches `mythic`. A band with nothing in it is left out, and the rest keep their tiers. Edges move when the odds are refitted (about daily): key by tier, not edges. Absent on a choice with no published bands yet.'
+              items: { $ref: '#/components/schemas/BandTier' }
+    BandTier:
+      type: object
+      required: [band, min_value, max_value, rarity_tier]
+      properties:
+        band: { type: string, description: 'The same key as the pool''s `bands[].band` and each pool item''s `band`.' }
+        min_value: { type: number }
+        max_value: { type: number }
+        rarity_tier:
+          oneOf:
+            - $ref: '#/components/schemas/RarityTier'
+            - type: 'null'
     PackPool:
       type: object
       required: [pack_type, name, category, price, odds, label, tagline, available, fresh_buyback_rate, consolation_probability, bands, odds_choices, total_cards, cards]
@@ -4844,6 +4894,11 @@ components:
         max_value: { type: number }
         odds: { type: number, minimum: 0, maximum: 1, description: 'The chance of a pull landing in this band at these odds. A band at 0 can''t pull.' }
         cards: { type: integer, description: 'How many items sit in it.' }
+        rarity_tier:
+          oneOf:
+            - $ref: '#/components/schemas/RarityTier'
+            - type: 'null'
+          description: 'The tier a pull landing in this band carries, the same as the catalog''s `odds_choices[].bands` for these odds.'
     CustomPackCardSource:
       type: string
       enum: [pokemon, onepiece, sports, riftbound, watches]
@@ -4862,6 +4917,8 @@ components:
         grade: { type: [number, string, 'null'] }
         cert_number: { type: [string, 'null'] }
         image_url: { type: [string, 'null'] }
+        display_url: { type: [string, 'null'], description: '`image_url` resized to 1600 px wide.' }
+        thumb_url: { type: [string, 'null'], description: 'The render resized to 800 px wide (the 1600 px image when there is no render).' }
         value: { type: number, description: 'Its value in dollars, which the price is figured from.' }
     CustomPackCardPage:
       type: object
@@ -5945,7 +6002,7 @@ components:
         category: { $ref: '#/components/schemas/ItemCategory', description: 'The card''s `category` from the vault. Only needed when the customer holds two cards with the same id in different catalogs; without it, the one from the newest order is sold.' }
         expected_payout: { type: number, minimum: 0, description: 'The exact payout to accept, in dollars: the `sellback.amount` of a read made right before, as shown to your customer. A different current offer, lower or higher, is refused with `PRICE_CHANGED` and nothing is sold. Not with `min_payout` (`BAD_EXPECTED_PAYOUT`).' }
         min_payout: { type: number, minimum: 0, description: 'The least to accept, in dollars. A lower current offer is refused with `PRICE_CHANGED` and nothing is sold; a higher one sells at the higher amount. Prefer `expected_payout`. Not with `expected_payout`.' }
-        unit_id: { type: string, format: uuid, description: 'The vault card''s `unit_id`: pins the sale to that pull. A sold card returns to the pack pool and can be pulled again; with `unit_id` a late retry of the first sale returns it (`already_sold`) instead of selling the newer pull. A pull replaced by a newer pull of the same card and never sold is `409 PULL_NOT_HELD`. Recommended.' }
+        unit_id: { type: string, pattern: '^[A-Za-z0-9_-]{8,128}$', description: 'The vault card''s `unit_id`: pins the sale to that pull. The order''s `id` or your `order_id` works too; on a multi-pack order, the whole order''s `id` or `order_id` pins whichever unit pulled the card. A sold card returns to the pack pool and can be pulled again; with `unit_id` a late retry of the first sale returns it (`already_sold`) instead of selling the newer pull. A pull replaced by a newer pull of the same card and never sold is `409 PULL_NOT_HELD`. Recommended.' }
     CustomerSellbackResponse:
       type: object
       required: [sellback]

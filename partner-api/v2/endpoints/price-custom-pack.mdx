@@ -24,6 +24,7 @@ The price of a [custom pack](/partner-api/v2/custom-packs) now. It writes nothin
 |---|---|---|
 | `400` | `BAD_JSON` | The body isn't JSON |
 | `400` | `BAD_CUSTOM_PACK` | Not 5-10 cards, a card twice, an unknown `card_source`, a malformed `id`, or `odds` that aren't a positive number up to 1,000,000 (the message names the card and the limit). The message names the card |
+| `404` | `PACK_NOT_OFFERED` | Custom packs are [switched off for your program](/partner-api/v2/orders#packs-switched-off-for-your-program) |
 | `409` | `CUSTOM_CARDS_UNAVAILABLE` | Some cards can't go in a custom pack now (pulled, sold, or unknown); `unavailable` lists them |
 
 <RequestExample>
