@@ -1,6 +1,6 @@
 ---
 title: "Limits and compliance"
-description: "Request rates per key, sell-back payout limits, underpayment, sanctions screening, KYC and held payouts."
+description: "Request rates per key, sell-back payout limits, underpayment, sanctions screening, age, KYC, where you sell, and held payouts."
 ---
 
 ## Request rate
@@ -68,9 +68,16 @@ Shipments are screened too, on both models: every shipment's recipient is screen
 
 Your servers can call from anywhere except a country on our sanctions list, which gets a `403` `Access denied` on every endpoint.
 
-## KYC
+## Your customers: age, KYC and where you sell
 
-KYC of your users is yours, per our agreement. Never send personal data in `partner_user_ref`.
+Your customers are yours to verify, and where you offer CatchBack is yours to decide, per our agreement:
+
+- **Age.** Sell only to customers who are at least 18, or the age of majority where they live if that is higher (19 in most Canadian provinces and territories).
+- **KYC.** Verifying your customers' identity is yours. Never send personal data in `partner_user_ref`.
+- **Where you sell.** Offer packs, sell-backs, shipping and [rewards and leaderboards](/partner-api/v2/rewards) only where they are lawful for your customers. Laws on randomized purchases, prize promotions and digital assets differ by country, state and province, and you are responsible for checking them where you operate.
+- **Switching features off.** You may leave any feature out of your app, or out of it for some locations. Ask your CatchBack contact to turn off a feature for your program, such as the shared leaderboard.
+
+We make no guarantee about how our products are classified in any jurisdiction. We may limit or suspend a program, or a feature of it, in any location, as described in our agreement. See [Restricted Jurisdictions](/logistics-legal/restricted-jurisdictions) for our position.
 
 ## Held payouts
 
