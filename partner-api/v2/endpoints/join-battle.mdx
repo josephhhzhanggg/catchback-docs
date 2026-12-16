@@ -1,0 +1,100 @@
+---
+title: "Join a battle"
+api: "POST /api/partner/v2/battles/{id}/join"
+description: "Non-crypto model, battles on: seat another of your customers in a waiting battle. The seat is charged to your statement; the last seat starts the battle."
+---
+
+Scope: `nft:orders` · Rate limit: 30 a minute, shared with [Create an order](/partner-api/v2/endpoints/create-order) and the other battle `POST`s
+
+For [Non-crypto model](/partner-api/v2/settlement) programs with [battles](/partner-api/v2/battles) switched on.
+
+Puts your `customer` in a seat of a `waiting` battle at the battle's `seat_price`, charged to your statement as a `battle_seat` entry. Only your own program's customers can join your battles. If this fills the last seat, the battle goes `live` and usually completes within seconds: follow it with [Get a battle](/partner-api/v2/endpoints/get-battle) or the `battle.updated` [webhook](/partner-api/v2/webhooks).
+
+A refused join charges nothing.
+
+<ParamField header="Idempotency-Key" type="string" required>
+  Your own id for this join: 8-128 characters of `A-Za-z0-9_-`, one per seat. Battle keys are unique across your battle creates, joins and bot requests. A retry with the same key and body returns the battle (`200`, `idempotent_replay: true`) and charges nothing again; the same key with a different body is `422 IDEMPOTENCY_KEY_REUSED`.
+</ParamField>
+<ParamField path="id" type="string" required>
+  The battle's `id`, or the `Idempotency-Key` it was created with.
+</ParamField>
+<ParamField body="customer" type="string" required>
+  Your own id for the customer: 1-128 characters of `A-Z a-z 0-9 _ . : -`, not dots alone, and not starting with `pool:`. The first seat for a new `customer` creates that customer.
+</ParamField>
+<ParamField body="seat" type="integer">
+  The seat to take, 0-based. Default: the first open seat.
+</ParamField>
+<ParamField body="max_price" type="number">
+  The most your customer agreed to pay for the seat, in dollars. Above the battle's `seat_price` is `409 PRICE_CHANGED` (`price`, `max_price`). Optional, but recommended.
+</ParamField>
+
+## Response
+
+**201** (200 with `"idempotent_replay": true` on a replay).
+
+<ResponseField name="battle" type="object">The battle, as [Get a battle](/partner-api/v2/endpoints/get-battle) returns it: still `waiting`, or `live` if this filled the last seat.</ResponseField>
+<ResponseField name="idempotent_replay" type="boolean">Present and `true` on a replay.</ResponseField>
+
+## Errors
+
+| Status | Code | When |
+|---|---|---|
+| `400` | `BAD_IDEMPOTENCY_KEY` | `Idempotency-Key` missing or malformed |
+| `400` | `BAD_JSON` | The body isn't a JSON object |
+| `400` | `NOT_PARTNER_SETTLED` | Your program is on the Crypto Wallet model |
+| `400` | `BAD_CUSTOMER` | `customer` is missing, or not 1-128 characters of `A-Z a-z 0-9 _ . : -`, or only dots, or starts with `pool:` |
+| `400` | `BAD_SEAT` | `seat` isn't a seat of this battle |
+| `400` | `BAD_MAX_PRICE` | `max_price` isn't a positive number of dollars |
+| `402` | `CREDIT_LIMIT` | The seat would take what you owe past your credit limit. The body has `owed`, `credit_limit` and `order_total` (the seat price). Nothing is charged |
+| `403` | `BATTLES_NOT_ENABLED` | Battles aren't switched on for your program |
+| `403` | `CUSTOMER_BLOCKED` | We can't sell to this customer. Don't retry |
+| `404` | `BATTLE_NOT_FOUND` | No battle with that `id` or `Idempotency-Key` in your program |
+| `409` | `BATTLE_NOT_WAITING` | The battle has already started or ended |
+| `409` | `BATTLE_FULL` | Every seat is taken |
+| `409` | `SEAT_TAKEN` | That seat is taken; send another, or none for the first open one |
+| `409` | `ALREADY_SEATED` | This customer already has a seat in this battle |
+| `409` | `OUT_OF_STOCK` | A pack doesn't have enough cards for every seat right now; the body's `pack_type` and `category` name it |
+| `409` | `PRICE_CHANGED` | The seat price is above `max_price`; the body has `price` and `max_price` |
+| `422` | `IDEMPOTENCY_KEY_REUSED` | The key was already used for a different battle request |
+| `429` | `CUSTOMER_DAILY_LIMIT` | The seat would take this customer past their limit for the UTC day. The body has `spent_today`, `limit`, `order_total` and `retry_after_seconds` |
+| `429` | `DAILY_LIMIT` | The seat would take your program past its daily limit. Same fields |
+| `503` | `CUSTOMER_CHECK_UNAVAILABLE` | We couldn't set up or check the customer just now. Nothing is charged; retry shortly with the same key |
+
+<RequestExample>
+```bash cURL
+curl -X POST https://sandbox.catchbackcards.com/api/partner/v2/battles/6f1c2d3e-4b5a-4c69-8d7e-0f1a2b3c4d5e/join \
+  -H "Authorization: Bearer $CATCHBACK_KEY" \
+  -H "Idempotency-Key: join-user-2207-0001" \
+  -H "Content-Type: application/json" \
+  -d '{ "customer": "user-2207", "seat": 1, "max_price": 50 }'
+```
+</RequestExample>
+
+<ResponseExample>
+```json 201
+{
+  "battle": {
+    "id": "6f1c2d3e-4b5a-4c69-8d7e-0f1a2b3c4d5e",
+    "idempotency_key": "battle-user-1842-0001",
+    "status": "live",
+    "outcome": null,
+    "seat_price": 50,
+    "packs": [ { "pack_type": "bronze", "category": "pokemon", "quantity": 2 } ],
+    "seats": [
+      { "seat": 0, "occupant": "customer", "customer": "user-1842", "joined_at": "2026-12-14T18:02:11.000Z" },
+      { "seat": 1, "occupant": "customer", "customer": "user-2207", "joined_at": "2026-12-14T18:03:40.000Z" }
+    ],
+    "filled_seats": 2,
+    "created_at": "2026-12-14T18:02:11.000Z",
+    "completed_at": null
+  }
+}
+```
+
+```json 409
+{
+  "error": "That seat is taken; send another seat, or none for the first open one.",
+  "code": "SEAT_TAKEN"
+}
+```
+</ResponseExample>

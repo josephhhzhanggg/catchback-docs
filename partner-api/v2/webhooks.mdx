@@ -47,11 +47,13 @@ Every event is a JSON `POST` with this envelope:
 | `sellback.updated` | A sell-back is credited to your statement, sent once per sale, seconds after [the sell-back](/partner-api/v2/endpoints/sell-back-customer-card) is made. A retry that answers `already_sold` sends no new event | `{ "sellback": { "id", "status": "credited", "customer", "card_id", "amount", "statement_entry_id", "created_at" } }`, [below](#non-crypto-sell-back-event) |
 | `shipment.updated` | A customer shipment is created (`processing`, its first event) or moves: `shipped`, `delivered`, `exception`, `returned`, `cancelled` ([statuses](/partner-api/v2/settlement#shipment-statuses)); one event per change | `{ "shipment": ... }` as [`GET /customers/{customer}/shipments`](/partner-api/v2/settlement) lists it, plus `customer` |
 | `reward.granted` | With [customer rewards](/partner-api/v2/rewards) on: a customer earned a reward pack. Sent once per pack | `{ "customer": ..., "reward_pack": ... }`, the pack always at `unopened` (with `pack_name_i18n` where there is one), as [`GET /customers/{customer}/reward-packs`](/partner-api/v2/endpoints/list-customer-reward-packs) lists it |
+| `battle.updated` | With [battles](/partner-api/v2/battles) on: a battle is created, a seat fills, it goes `live`, or it completes (`outcome` `won`, `tie`, `voided`, `cancelled` or `expired`). One event per state the battle reaches; a battle full when created starts at `live` | `{ "battle": ... }`, as [`GET /battles/{id}`](/partner-api/v2/endpoints/get-battle) returns it |
 | `pricing_profile.changed` | Both models: your program's active pricing profile changed, by you (your portal or the API) or by CatchBack. Orders placed from then on are priced on the new profile; orders already placed keep theirs | `{ "pricing_profile": { "key", "name", "card_value_pct", "sell_back_pct", "sell_back_window_minutes" }, "previous_profile", "changed_by", "changed_at" }`. `pricing_profile` is null when the program is back on CatchBack's standard terms; `previous_profile` is the previous profile's `key` (null from standard terms); `sell_back_window_minutes` is null when the sell-back rate has no expiry; `changed_by` is `partner` or `catchback` |
 | `ping` | You called [`POST /webhooks/{id}/test`](/partner-api/v2/endpoints/test-webhook) | `{ "webhook_id": "<id>" }` |
 
 - `created_at` is when the change happened.
 - **The payload is the current state, not a diff.** It is built when we send it, so several quick changes can arrive as one event carrying the latest status, and an intermediate status may never be sent on its own. Act on the status in the payload.
+- **Battles:** a battle's seats show their `cards` only once it is `won` or `tie`; refunds and tie shares appear on your statement as their entries, with no separate event.
 - **Multi-pack orders:** the order event fires for each unit, carrying the order's `order_id`, its `batch_id` and the `unit` number.
 - **Shipments:** `data.shipment` has the fields of the one-token shape: `quote_id`, `token_id`, `status`, `shipping_cost`, `holder`, `expires_at`, `paid_at`, `burn` and `fulfilment`, plus `shipment_id`: the box's id on a multi-token shipment, else the token's `quote_id`. Each event is about one token (its `quote_id`). When a multi-token box moves (`fulfilment` changes), every token burned into it gets its own event, with the same `shipment_id`, and `shipping_cost` is the whole box's postage. `GET /shipments/{shipment_id}` (or any token's `quote_id`) returns the whole box. On Solana `burn` is null in the event: fetch the GET for a fresh transaction.
 - **A burn window lapsing sends no event.** Watch `expires_at` and [renew](/partner-api/v2/endpoints/renew-shipment).
@@ -107,6 +109,7 @@ On the Non-crypto model, `sellback.updated` is sent once for each card you [sell
 | Non-crypto model: an order's packs open (`order.updated`, `in_vault`) | Seconds after the open, whether or not Create an order already answered with the cards |
 | Non-crypto model: a sell-back is credited (`sellback.updated`) | Seconds after the sell-back call |
 | Non-crypto model: a customer shipment is created (`shipment.updated`, `processing`) | Within seconds |
+| Non-crypto model: a battle is created, a seat is taken, or it completes (`battle.updated`) | Within seconds; the completed event usually seconds after the last seat fills |
 | Crypto Wallet model: a sell-back payout (`sellback.updated`) | The moment we see the burn (`pending`) and as the payout moves (`sent`, `held`, `failed`). We look for burns every two minutes or so |
 | Everything else | Within a few minutes: we pick these changes up every two minutes or so |
 
@@ -170,6 +173,8 @@ Poll, within the [request limits](/partner-api/v2/limits-and-compliance), when y
 | Catching up after downtime | `GET /orders`, `GET /quotes`, `GET /shipments` | once | You reach items you already know |
 | Non-crypto model: a customer's shipments | `GET /customers/{customer}/shipments` | every few minutes until `delivered` | `status` reaches `delivered` |
 | Non-crypto model: catching up after downtime | `GET /customer-shipments`, `GET /customer-reward-packs` (rewards on) with `since`, then `next_cursor` | at once while `has_more` is true; then every few minutes with the last `next_cursor` | `has_more` is false |
+| Non-crypto model: a battle's result | `GET /battles/{id}` | 2-5 s while `live` | `status` is `completed` |
+| Non-crypto model: catching up on battles | `GET /battles` | once | You reach battles you already know |
 | Non-crypto model: your statement | `GET /settlement` | on demand | |
 
 Our background processing runs every two minutes, so most steps finish within a few minutes of the event that triggers them.

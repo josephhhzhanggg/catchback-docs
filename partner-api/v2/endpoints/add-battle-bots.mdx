@@ -1,0 +1,85 @@
+---
+title: "Add house bots"
+api: "POST /api/partner/v2/battles/{id}/bots"
+description: "Non-crypto model, battles on: fill open seats of a waiting battle with CatchBack house bots, paid by CatchBack."
+---
+
+Scope: `nft:orders` · Rate limit: 30 a minute, shared with [Create an order](/partner-api/v2/endpoints/create-order) and the other battle `POST`s
+
+For [Non-crypto model](/partner-api/v2/settlement) programs with [battles](/partner-api/v2/battles) switched on.
+
+Seats CatchBack house bots in open seats of a `waiting` battle, so your customer doesn't have to wait for an opponent. A bot's seat is paid by CatchBack and never reaches your statement; a bot that wins keeps the cards. If the bots fill the last seat, the battle goes `live` and usually completes within seconds.
+
+To seat bots when you create a battle, send `bots` to [Create a battle](/partner-api/v2/endpoints/create-battle) instead.
+
+<ParamField header="Idempotency-Key" type="string" required>
+  Your own id for this request: 8-128 characters of `A-Za-z0-9_-`. Battle keys are unique across your battle creates, joins and bot requests. A retry with the same key on the same battle returns the battle (`200`, `idempotent_replay: true`) and seats no more bots; the key used for anything else is `422 IDEMPOTENCY_KEY_REUSED`.
+</ParamField>
+<ParamField path="id" type="string" required>
+  The battle's `id`, or the `Idempotency-Key` it was created with.
+</ParamField>
+<ParamField body="count" type="integer">
+  How many open seats to fill, 1-3. Default: every open seat. The body is optional.
+</ParamField>
+
+## Response
+
+**201** (200 with `"idempotent_replay": true` on a replay).
+
+<ResponseField name="battle" type="object">The battle, as [Get a battle](/partner-api/v2/endpoints/get-battle) returns it: still `waiting` if seats are left, or `live` once every seat is filled.</ResponseField>
+<ResponseField name="idempotent_replay" type="boolean">Present and `true` on a replay.</ResponseField>
+
+## Errors
+
+| Status | Code | When |
+|---|---|---|
+| `400` | `BAD_IDEMPOTENCY_KEY` | `Idempotency-Key` missing or malformed |
+| `400` | `BAD_JSON` | The body isn't JSON |
+| `400` | `NOT_PARTNER_SETTLED` | Your program is on the Crypto Wallet model |
+| `400` | `BAD_COUNT` | `count` isn't a whole number from 1 to 3 |
+| `403` | `BATTLES_NOT_ENABLED` | Battles aren't switched on for your program |
+| `404` | `BATTLE_NOT_FOUND` | No battle with that `id` or `Idempotency-Key` in your program |
+| `409` | `BATTLE_NOT_WAITING` | The battle has already started or ended |
+| `409` | `BATTLE_FULL` | Fewer seats are open than `count` |
+| `409` | `OUT_OF_STOCK` | A pack doesn't have enough cards for every seat right now; the body's `pack_type` and `category` name it |
+| `422` | `IDEMPOTENCY_KEY_REUSED` | The key was already used for another battle request |
+| `503` | `HOUSE_UNAVAILABLE` | House bots can't join right now. Nothing changes; retry shortly with the same key, or wait for customers |
+
+<RequestExample>
+```bash cURL
+curl -X POST https://sandbox.catchbackcards.com/api/partner/v2/battles/battle-user-1842-0002/bots \
+  -H "Authorization: Bearer $CATCHBACK_KEY" \
+  -H "Idempotency-Key: bots-user-1842-0002" \
+  -H "Content-Type: application/json" \
+  -d '{ "count": 1 }'
+```
+</RequestExample>
+
+<ResponseExample>
+```json 201
+{
+  "battle": {
+    "id": "0a9b8c7d-6e5f-4a3b-9c2d-1e0f2a3b4c5d",
+    "idempotency_key": "battle-user-1842-0002",
+    "status": "live",
+    "outcome": null,
+    "seat_price": 25,
+    "packs": [ { "pack_type": "bronze", "category": "pokemon", "quantity": 1 } ],
+    "seats": [
+      { "seat": 0, "occupant": "customer", "customer": "user-1842", "joined_at": "2026-12-14T18:10:02.000Z" },
+      { "seat": 1, "occupant": "bot", "customer": null, "joined_at": "2026-12-14T18:12:30.000Z" }
+    ],
+    "filled_seats": 2,
+    "created_at": "2026-12-14T18:10:02.000Z",
+    "completed_at": null
+  }
+}
+```
+
+```json 503
+{
+  "error": "House bots can't join right now; retry shortly, or wait for customers.",
+  "code": "HOUSE_UNAVAILABLE"
+}
+```
+</ResponseExample>

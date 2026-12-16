@@ -1,0 +1,129 @@
+---
+title: "Get a battle"
+api: "GET /api/partner/v2/battles/{id}"
+description: "Non-crypto model, battles on: one battle, its seats, and once it is won or tied each seat's cards."
+---
+
+Scope: `nft:orders`
+
+For [Non-crypto model](/partner-api/v2/settlement) programs with [battles](/partner-api/v2/battles) switched on.
+
+The battle as it stands now. This is the shape every battle endpoint answers with and the `battle.updated` [webhook](/partner-api/v2/webhooks#events) carries. Poll it every 2-5 seconds while the battle is `live`, or wait for the webhook.
+
+<ParamField path="id" type="string" required>
+  The battle's `id`, or the `Idempotency-Key` you created it with.
+</ParamField>
+
+## Response
+
+<ResponseField name="battle" type="object">
+  <Expandable title="battle">
+    <ResponseField name="id" type="string">Our id for the battle.</ResponseField>
+    <ResponseField name="idempotency_key" type="string">The `Idempotency-Key` you created it with. Either works as `{id}`.</ResponseField>
+    <ResponseField name="status" type="string">`waiting` (seats open), `live` (opening) or `completed`.</ResponseField>
+    <ResponseField name="outcome" type="string | null">`null` until `completed`, then `won`, `tie`, `voided`, `cancelled` or `expired`. See [Lifecycle](/partner-api/v2/battles#lifecycle).</ResponseField>
+    <ResponseField name="seat_price" type="number">What each customer seat is charged to your statement, in dollars.</ResponseField>
+    <ResponseField name="packs" type="object[]">What every seat opens: each with `pack_type`, `category` and `quantity`.</ResponseField>
+    <ResponseField name="seats" type="object[]">
+      Every seat, in seat order, open ones included.
+      <Expandable title="seat">
+        <ResponseField name="seat" type="integer">The seat number, 0-based.</ResponseField>
+        <ResponseField name="occupant" type="string">`customer`, `bot` (a CatchBack house bot) or `open`.</ResponseField>
+        <ResponseField name="customer" type="string | null">Your id for the customer in the seat; `null` for a bot or an open seat.</ResponseField>
+        <ResponseField name="joined_at" type="string | null">When the seat was taken; `null` while it is open.</ResponseField>
+        <ResponseField name="cards" type="object[]">
+          Only once the battle is `won` or `tie`: the cards this seat opened, each with `card_id` (the vault's `card.id`), `category`, `name`, `image` and `market_value` (the card's value when it was opened, in dollars).
+        </ResponseField>
+        <ResponseField name="total_value" type="number">Only once `won` or `tie`: the sum of the seat's cards' `market_value`.</ResponseField>
+        <ResponseField name="is_winner" type="boolean">Only once `won` or `tie`: `true` for the winning seat, or for each tied seat.</ResponseField>
+        <ResponseField name="tie_share" type="number | null">Only once `won` or `tie`: on a tied customer seat, what was credited to your statement for it as a `battle_tie` entry, in dollars; `null` otherwise.</ResponseField>
+      </Expandable>
+    </ResponseField>
+    <ResponseField name="filled_seats" type="integer">How many seats are taken.</ResponseField>
+    <ResponseField name="created_at" type="string" />
+    <ResponseField name="completed_at" type="string | null">When it completed, however it ended; `null` before.</ResponseField>
+  </Expandable>
+</ResponseField>
+
+On a `won` battle every card in it goes to the winning seat's vault (or to CatchBack, if a bot won). On a `tie` each tied seat keeps its own cards. The seats' `cards` show what each seat opened, not where the cards went: read the [vault](/partner-api/v2/endpoints/get-customer-vault) for what your customer holds.
+
+## Errors
+
+| Status | Code | When |
+|---|---|---|
+| `400` | `NOT_PARTNER_SETTLED` | Your program is on the Crypto Wallet model |
+| `403` | `BATTLES_NOT_ENABLED` | Battles aren't switched on for your program |
+| `404` | `BATTLE_NOT_FOUND` | No battle with that `id` or `Idempotency-Key` in your program |
+
+<RequestExample>
+```bash cURL
+curl https://sandbox.catchbackcards.com/api/partner/v2/battles/battle-user-1842-0001 \
+  -H "Authorization: Bearer $CATCHBACK_KEY"
+```
+</RequestExample>
+
+<ResponseExample>
+```json 200
+{
+  "battle": {
+    "id": "6f1c2d3e-4b5a-4c69-8d7e-0f1a2b3c4d5e",
+    "idempotency_key": "battle-user-1842-0001",
+    "status": "completed",
+    "outcome": "won",
+    "seat_price": 50,
+    "packs": [ { "pack_type": "bronze", "category": "pokemon", "quantity": 2 } ],
+    "seats": [
+      {
+        "seat": 0,
+        "occupant": "customer",
+        "customer": "user-1842",
+        "joined_at": "2026-12-14T18:02:11.000Z",
+        "cards": [
+          { "card_id": "838a5e7f-dc62-4618-ad4a-cf015de20536", "category": "pokemon", "name": "Charizard ex PSA 10", "image": "https://images.catchbackcards.com/render.png", "market_value": 41 },
+          { "card_id": "2b7c9d1e-4f6a-4c8b-9e0d-1a2b3c4d5e6f", "category": "pokemon", "name": "Gengar PSA 9", "image": "https://images.catchbackcards.com/render2.png", "market_value": 22.5 }
+        ],
+        "total_value": 63.5,
+        "is_winner": true,
+        "tie_share": null
+      },
+      {
+        "seat": 1,
+        "occupant": "bot",
+        "customer": null,
+        "joined_at": "2026-12-14T18:02:11.000Z",
+        "cards": [
+          { "card_id": "5d2e1c0a-8b7f-4e6d-9c5b-4a3f2e1d0c9b", "category": "pokemon", "name": "Pikachu PSA 9", "image": "https://images.catchbackcards.com/render3.png", "market_value": 12 },
+          { "card_id": "9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d", "category": "pokemon", "name": "Eevee PSA 10", "image": "https://images.catchbackcards.com/render4.png", "market_value": 10 }
+        ],
+        "total_value": 22,
+        "is_winner": false,
+        "tie_share": null
+      }
+    ],
+    "filled_seats": 2,
+    "created_at": "2026-12-14T18:02:11.000Z",
+    "completed_at": "2026-12-14T18:02:19.000Z"
+  }
+}
+```
+
+```json 200 waiting
+{
+  "battle": {
+    "id": "0a9b8c7d-6e5f-4a3b-9c2d-1e0f2a3b4c5d",
+    "idempotency_key": "battle-user-1842-0002",
+    "status": "waiting",
+    "outcome": null,
+    "seat_price": 25,
+    "packs": [ { "pack_type": "bronze", "category": "pokemon", "quantity": 1 } ],
+    "seats": [
+      { "seat": 0, "occupant": "customer", "customer": "user-1842", "joined_at": "2026-12-14T18:10:02.000Z" },
+      { "seat": 1, "occupant": "open", "customer": null, "joined_at": null }
+    ],
+    "filled_seats": 1,
+    "created_at": "2026-12-14T18:10:02.000Z",
+    "completed_at": null
+  }
+}
+```
+</ResponseExample>
