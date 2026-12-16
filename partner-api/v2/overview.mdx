@@ -15,7 +15,7 @@ CatchBack is a platform where collectors can create mystery packs of collectible
 2. **The user receives the item they pulled.** The real item stays safe in our vault. Depending on your [payment model](/partner-api/v2/integration-models), the user gets it as a digital representation (NFT) in their own wallet, or it's held in their CatchBack vault and shown in your app.
 3. **The user keeps it, sells it back, or has it shipped.**
    - **Keep it**, or trade it with other collectors.
-   - **Sell it back to us:** on our standard terms, up to 100% of its value in the first 5 minutes, then a guaranteed 80% with no expiry. Your program's buyback rate is agreed with you ([Your program's terms](/partner-api/v2/integration-models#your-programs-terms)).
+   - **Sell it back to us:** if they choose to, on our standard terms: an offer of up to 100% of its value in the first 5 minutes, then 80% with no expiry. Your program's buyback rate is agreed with you ([Your program's terms](/partner-api/v2/integration-models#your-programs-terms)).
    - **Have it shipped:** we mail the real item to their door.
 
 ## How it works: two models
@@ -117,7 +117,7 @@ Your customer never holds a CatchBack balance: on the Crypto Wallet model, money
 - **A new product with no inventory.** We source, store and ship every item, and back every digital representation with the real thing.
 - **Revenue share on every pack.** The standard share is 3% of every pack opening. Premier partners earn more. See [your revenue statement](/partner-api/v2/endpoints/get-revenue).
 - **No inventory and no custody.** We hold every real item. On the Crypto Wallet model you don't prefund or touch money at all: your users pay us directly and their items and payouts go to their wallets. Non-crypto model needs no prefunding either: you settle a statement with us, within a credit limit.
-- **A safety net your users can see.** The guaranteed buyback means every item they pull keeps a cash value.
+- **An offer your users can see.** Every item they pull carries a sell-back offer they can take or leave.
 
 ## New to crypto?
 
@@ -150,7 +150,7 @@ Your platform is the storefront. CatchBack does everything behind it.
 |---|---|---|
 | **1. The user buys a pack** | Shows the packs and their odds. **Crypto Wallet model:** sends us the user's wallet address and opens our payment screen. **Non-crypto model:** charges the user its own way and sends us its id for them | Supplies the packs, prices and odds. **Crypto Wallet model:** takes the payment, and refunds it if anything goes wrong. **Non-crypto model:** puts the order on your statement |
 | **2. The user receives their item** | Shows what they pulled | Opens the pack fairly. **Crypto Wallet model:** delivers the digital representation to their wallet, paying the network fee. **Non-crypto model:** holds it in their CatchBack vault |
-| **3. The user keeps it, sells it back, or ships it** | Shows those options, and collects the shipping address | Buys it back at the guaranteed price, or packs and ships the real item with tracking |
+| **3. The user keeps it, sells it back, or ships it** | Shows those options, and collects the shipping address | Buys it back at its offer if the user chooses, or packs and ships the real item with tracking |
 
 <Note>
   **v2 replaces v1.** The v1 Partner API is retired. v2 has no prefunded partner balance: on the Crypto Wallet model each customer pays for their own pack, and on the non-crypto model you settle a statement within a credit limit.
