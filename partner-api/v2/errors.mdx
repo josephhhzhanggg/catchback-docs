@@ -43,7 +43,7 @@ The errors every endpoint can return before it does anything else (`401`, `403`,
 | `BAD_RECIPIENT` | `400` | orders | `recipient` is not a wallet address on your mint chain: a mixed-case EVM address with a bad EIP-55 checksum, or the zero address, your NFT contract, Permit2 or USDC |
 | `BAD_PACK` | `400` | orders, pool | `pack_type` missing, or sent with `custom` |
 | `BAD_CATEGORY` | `400` | catalog, orders, pool, customer card, customer sell-back | Unknown `category` |
-| `BAD_ODDS` | `400` | orders, pool | `odds` not `standard`, `hot`, `chill`, `fifty_fifty` or `classic`, or not one the pack sells to your program (`classic` is sold only on the classic-only packs (the CatchBox watch packs), where it is the only choice); in the second case the body's `odds` lists the choices it sells |
+| `BAD_ODDS` | `400` | orders, pool | `odds` not `standard`, `hot`, `chill`, `fifty_fifty`, `win70` or `classic`, or not one the pack sells to your program (`classic` is sold only on the classic-only packs (the CatchBox watch packs), where it is the only choice); in the second case the body's `odds` lists the choices it sells |
 | `BAD_QUANTITY` | `400` | orders | `quantity` isn't a whole number from 1 to 10, or isn't 1 with `custom` |
 | `BAD_WAIT` | `400` | orders (Non-crypto model) | `wait` isn't `true` or `false` |
 | `BAD_CUSTOM_PACK` | `400` | orders, custom pack price | A custom pack isn't 5-10 different cards, each with a `card_source` custom packs take, a well-formed `id` and `odds` above 0 and at most 1,000,000; the message names the card (`cards[<i>].odds must be a positive number` for 0 or below, `cards[<i>].odds must be at most 1,000,000` for above) |
