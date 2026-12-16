@@ -32,7 +32,7 @@ info:
       also carry a stable `code` (see `ErrorCode`). Branch on the status and the `code`, never on the
       message text. [Errors](/partner-api/v2/errors).
     - **Idempotency:** `POST /orders`, `POST /shipments`, `POST /tokens/{tokenId}/shipment`,
-      `POST /customers/{customer}/shipments` and `POST /keys/rotate` require an `Idempotency-Key`. [Idempotency](/partner-api/v2/idempotency).
+      `POST /customers/{customer}/shipments`, `POST /keys/rotate` and the battle `POST`s require an `Idempotency-Key`. [Idempotency](/partner-api/v2/idempotency).
     - **Sandbox:** the sandbox runs the same API with simulated payments on a public testnet. Set it up
       yourself: in your manager (`catchbackcards.com/<slug>/admin/api`), Get started, **Set up my sandbox**, then create a sandbox key there. The operations tagged `Sandbox` exist only there
       and answer `404` in production.
@@ -74,6 +74,8 @@ tags:
     description: Your revenue-share statement, by month (and by ISO week on weekly settlement).
   - name: Customers
     description: 'Non-crypto programs only: a customer''s vault, sell-backs and shipments, by your own id for the customer.'
+  - name: Battles
+    description: 'Non-crypto programs with battles on: pack battles between your customers and CatchBack house bots, seats on your statement.'
   - name: Settlement
     description: 'Non-crypto programs only: what you owe, your limits and your statement, by month or ISO week.'
   - name: Sandbox
@@ -2090,7 +2092,7 @@ paths:
             - `BAD_CATEGORY`: `category` isn't one of the catalogs.
             - `BAD_MIN_PAYOUT`: `min_payout` isn't a non-negative number.
             - `BAD_EXPECTED_PAYOUT`: `expected_payout` isn't a non-negative number, or was sent together with `min_payout`.
-            - `BAD_UNIT_ID`: `unit_id` isn't an order or unit `id` or `order_id`.
+            - `BAD_UNIT_ID`: `unit_id` isn't an order or unit `id` or `order_id`, or a battle `id`.
             - `BAD_IDEMPOTENCY_KEY`: `Idempotency-Key` isn't 8-128 characters of `A-Za-z0-9_-`.
             - `SELLBACK_REFUSED`: the sale itself was refused, for example a card that was shipped or is on its way out. The message says why. Nothing is sold.
           content:
@@ -2236,8 +2238,8 @@ paths:
 
         The response is the shipment (`processing`), with its `id`, as the whole body: unlike Create an order (`{ order }`) or Sell back a customer's card (`{ sellback }`), it is not wrapped. It then moves to `shipped` (with `carrier` and `tracking_number`) and `delivered`, or to `exception` or `returned`: follow it with List a customer's shipments or the `shipment.updated` webhook. Every recipient is screened against US government restricted-party lists; a shipment under review stays `processing`, and one that can't ship is cancelled and taken off your statement. A replay with the same `Idempotency-Key` answers `200` with the shipment as it stands now and `idempotent_replay: true`, and never charges twice. There is no daily limit on shipments. Until its label is bought you can cancel it with Cancel a customer shipment. [Non-crypto model](/partner-api/v2/settlement).
       parameters:
-        - $ref: '#/components/parameters/Customer'
         - $ref: '#/components/parameters/CustomerShipmentIdempotencyKey'
+        - $ref: '#/components/parameters/Customer'
       requestBody:
         required: true
         content:
@@ -2913,6 +2915,323 @@ paths:
               example: { error: 'tier must be one of bronze, silver, gold, emerald, diamond, sapphire, ruby, obsidian', code: BAD_TIER }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/RewardsForbidden' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+        '500': { $ref: '#/components/responses/ServerError' }
+        '503': { $ref: '#/components/responses/AuthUnavailable' }
+  /api/partner/v2/battles:
+    post:
+      tags: [Battles]
+      operationId: createBattle
+      x-moves-money: true
+      summary: Create a battle
+      description: |-
+        **non-crypto programs with battles on.** **Rate limit:** 30 a minute, shared with Create an order.
+
+        Creates a pack battle of 2-4 seats with your `customer` in `seat` and, if you ask, `bots` house bots. Every seat opens the same `packs` at `standard` odds, on your program's active pricing profile; the highest total value takes every card into the winner's vault. The customer's seat is charged to your statement (`battle_seat`) at the seat price: the packs' catalog prices times their quantity. Discount codes don't apply. Your credit limit and both daily limits apply, with `order_total` being the seat price.
+
+        Full at creation (your customer plus `seats - 1` bots), the battle answers `live` and usually completes within seconds; otherwise it is `waiting` for Join a battle or Add house bots. If house bots can't be seated just then, the battle is still created with those seats open. A refused battle creates nothing and charges nothing. [Battles](/partner-api/v2/battles).
+      parameters:
+        - $ref: '#/components/parameters/BattleIdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreateBattleRequest' }
+            example: { customer: user-1842, packs: [{ pack_type: bronze, category: pokemon, quantity: 2 }], seats: 2, bots: 1, max_price: 50 }
+      responses:
+        '201':
+          description: Created. `live` if every seat is filled, else `waiting`.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BattleResponse' }
+              example:
+                battle:
+                  id: 6f1c2d3e-4b5a-4c69-8d7e-0f1a2b3c4d5e
+                  idempotency_key: battle-user-1842-0001
+                  status: live
+                  outcome: null
+                  seat_price: 50
+                  packs: [{ pack_type: bronze, category: pokemon, quantity: 2 }]
+                  seats:
+                    - { seat: 0, occupant: customer, customer: user-1842, joined_at: '2026-12-14T18:02:11.000Z' }
+                    - { seat: 1, occupant: bot, customer: null, joined_at: '2026-12-14T18:02:11.000Z' }
+                  filled_seats: 2
+                  created_at: '2026-12-14T18:02:11.000Z'
+                  completed_at: null
+        '200':
+          description: A replay of the same request with the same `Idempotency-Key`. Nothing is charged again; bots the first call couldn't seat are seated now.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BattleResponse' }
+        '400':
+          description: |-
+            - `BAD_IDEMPOTENCY_KEY`, `BAD_JSON`, `NOT_PARTNER_SETTLED`, `BAD_CUSTOMER`, `BAD_MAX_PRICE`.
+            - `BAD_PACKS`: `packs` isn't a list of 1-10 entries, or they hold more than 10 packs in total.
+            - `BAD_PACK`: an entry has no `pack_type`.
+            - `BAD_CATEGORY`: unknown `category`, or the pack belongs to another category.
+            - `BAD_QUANTITY`: `quantity` isn't 1-10.
+            - `BAD_SEATS`: `seats` isn't 2-4. `BAD_BOTS`: `bots` isn't 0 to `seats - 1`. `BAD_SEAT`: `seat` isn't 0 to `seats - 1`.
+            - `PACK_NOT_BATTLEABLE`: that pack can't be battled (a sealed pack, the Starter, or a pack off the battle list); the message lists those that can.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+              example: { error: seats must be a whole number from 2 to 4, code: BAD_SEATS }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '402': { $ref: '#/components/responses/BattleCreditLimit' }
+        '403': { $ref: '#/components/responses/BattleSeatForbidden' }
+        '404':
+          description: '`PACK_NOT_OFFERED`: that pack isn''t sold through your program at `standard` odds (switched off for you, a specialty pack you aren''t offered, or a pack on a pack-wide sale).'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+              example: { error: That pack is not offered to this program., code: PACK_NOT_OFFERED }
+        '409':
+          description: |-
+            - `ODDS_UNAVAILABLE`: the pack's `standard` odds aren't selling right now; `reason` says why.
+            - `OUT_OF_STOCK`: a pack doesn't have enough cards for every seat; `pack_type` and `category` name it.
+            - `PRICE_CHANGED`: the seat price is above `max_price`; the body has `price` and `max_price`. Nothing is created, so the same key is still free.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+              example: { error: 'The pack now costs $50.00, above max_price.', code: PRICE_CHANGED, price: 50, max_price: 45 }
+        '422': { $ref: '#/components/responses/BattleKeyReused' }
+        '429': { $ref: '#/components/responses/BattleDailyLimit' }
+        '500': { $ref: '#/components/responses/ServerError' }
+        '503': { $ref: '#/components/responses/BattleCustomerUnavailable' }
+    get:
+      tags: [Battles]
+      operationId: listBattles
+      summary: List battles
+      description: |-
+        **non-crypto programs with battles on.** Your battles, newest first, each as Get a battle returns it.
+      parameters:
+        - name: status
+          in: query
+          description: '`waiting`, `live` or `completed` (every outcome). Default: all.'
+          schema: { type: string, enum: [waiting, live, completed] }
+        - name: customer
+          in: query
+          description: 'Only battles where this customer (your id for them) has a seat. Default: all.'
+          schema: { $ref: '#/components/schemas/CustomerId' }
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200':
+          description: One page of battles.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BattleList' }
+        '400':
+          description: '`NOT_PARTNER_SETTLED`, `BAD_STATUS`, `BAD_CUSTOMER`, `BAD_LIMIT` or `BAD_CURSOR`.'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+              example: { error: 'status must be one of waiting, live, completed', code: BAD_STATUS }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/BattlesForbidden' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+        '500': { $ref: '#/components/responses/ServerError' }
+        '503': { $ref: '#/components/responses/AuthUnavailable' }
+  /api/partner/v2/battles/{id}:
+    get:
+      tags: [Battles]
+      operationId: getBattle
+      summary: Get a battle
+      description: |-
+        **non-crypto programs with battles on.** The battle as it stands now: the shape every battle operation answers with and `battle.updated` carries. Once it is `won` or `tie`, each seat has its `cards`, `total_value`, `is_winner` and `tie_share`. Poll every 2-5 seconds while it is `live`, or take the webhook.
+      parameters:
+        - $ref: '#/components/parameters/BattleRef'
+      responses:
+        '200':
+          description: The battle.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BattleResponse' }
+              example:
+                battle:
+                  id: 6f1c2d3e-4b5a-4c69-8d7e-0f1a2b3c4d5e
+                  idempotency_key: battle-user-1842-0001
+                  status: completed
+                  outcome: won
+                  seat_price: 50
+                  packs: [{ pack_type: bronze, category: pokemon, quantity: 2 }]
+                  seats:
+                    - seat: 0
+                      occupant: customer
+                      customer: user-1842
+                      joined_at: '2026-12-14T18:02:11.000Z'
+                      cards:
+                        - { card_id: 838a5e7f-dc62-4618-ad4a-cf015de20536, category: pokemon, name: Charizard ex PSA 10, image: 'https://images.catchbackcards.com/render.png', market_value: 41 }
+                        - { card_id: 2b7c9d1e-4f6a-4c8b-9e0d-1a2b3c4d5e6f, category: pokemon, name: Gengar PSA 9, image: 'https://images.catchbackcards.com/render2.png', market_value: 22.5 }
+                      total_value: 63.5
+                      is_winner: true
+                      tie_share: null
+                    - seat: 1
+                      occupant: bot
+                      customer: null
+                      joined_at: '2026-12-14T18:02:11.000Z'
+                      cards:
+                        - { card_id: 5d2e1c0a-8b7f-4e6d-9c5b-4a3f2e1d0c9b, category: pokemon, name: Pikachu PSA 9, image: 'https://images.catchbackcards.com/render3.png', market_value: 12 }
+                        - { card_id: 9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d, category: pokemon, name: Eevee PSA 10, image: 'https://images.catchbackcards.com/render4.png', market_value: 10 }
+                      total_value: 22
+                      is_winner: false
+                      tie_share: null
+                  filled_seats: 2
+                  created_at: '2026-12-14T18:02:11.000Z'
+                  completed_at: '2026-12-14T18:02:19.000Z'
+        '400': { $ref: '#/components/responses/BattleNotSettled' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/BattlesForbidden' }
+        '404': { $ref: '#/components/responses/BattleNotFound' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+        '500': { $ref: '#/components/responses/ServerError' }
+        '503': { $ref: '#/components/responses/AuthUnavailable' }
+  /api/partner/v2/battles/{id}/join:
+    post:
+      tags: [Battles]
+      operationId: joinBattle
+      x-moves-money: true
+      summary: Join a battle
+      description: |-
+        **non-crypto programs with battles on.** **Rate limit:** 30 a minute, shared with Create an order.
+
+        Puts your `customer` in a seat of a `waiting` battle (`seat`, or the first open one) at the battle's `seat_price`, charged to your statement as a `battle_seat` entry. Your credit limit and both daily limits apply. The last seat starts the battle: the answer is `live`, and it usually completes within seconds. A refused join charges nothing.
+      parameters:
+        - $ref: '#/components/parameters/BattleIdempotencyKey'
+        - $ref: '#/components/parameters/BattleRef'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/JoinBattleRequest' }
+            example: { customer: user-2207, seat: 1, max_price: 50 }
+      responses:
+        '201':
+          description: Seated.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BattleResponse' }
+        '200':
+          description: A replay of the same join with the same `Idempotency-Key`; nothing is charged again.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BattleResponse' }
+        '400':
+          description: '`BAD_IDEMPOTENCY_KEY`, `BAD_JSON`, `NOT_PARTNER_SETTLED`, `BAD_CUSTOMER`, `BAD_MAX_PRICE`, or `BAD_SEAT` (`seat` isn''t a seat of this battle).'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+              example: { error: seat must be from 0 to 1, code: BAD_SEAT }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '402': { $ref: '#/components/responses/BattleCreditLimit' }
+        '403': { $ref: '#/components/responses/BattleSeatForbidden' }
+        '404': { $ref: '#/components/responses/BattleNotFound' }
+        '409':
+          description: |-
+            - `BATTLE_NOT_WAITING`: the battle has already started or ended.
+            - `BATTLE_FULL`: every seat is taken.
+            - `SEAT_TAKEN`: that seat is taken; send another, or none for the first open one.
+            - `ALREADY_SEATED`: this customer already has a seat in this battle.
+            - `OUT_OF_STOCK`: a pack doesn't have enough cards for every seat; `pack_type` and `category` name it.
+            - `PRICE_CHANGED`: the seat price is above `max_price`; the body has `price` and `max_price`.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+              example: { error: 'That seat is taken; send another seat, or none for the first open one.', code: SEAT_TAKEN }
+        '422': { $ref: '#/components/responses/BattleKeyReused' }
+        '429': { $ref: '#/components/responses/BattleDailyLimit' }
+        '500': { $ref: '#/components/responses/ServerError' }
+        '503': { $ref: '#/components/responses/BattleCustomerUnavailable' }
+  /api/partner/v2/battles/{id}/bots:
+    post:
+      tags: [Battles]
+      operationId: addBattleBots
+      summary: Add house bots
+      description: |-
+        **non-crypto programs with battles on.** **Rate limit:** 30 a minute, shared with Create an order.
+
+        Fills open seats of a `waiting` battle with CatchBack house bots: `count` of them, or every open seat. A bot's seat is paid by CatchBack and never reaches your statement; a bot that wins keeps the cards. If the bots fill the last seat, the battle goes `live`. A retry with the same key on the same battle seats no more bots.
+      parameters:
+        - $ref: '#/components/parameters/BattleIdempotencyKey'
+        - $ref: '#/components/parameters/BattleRef'
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                count: { type: integer, minimum: 1, maximum: 3, description: 'Open seats to fill. Default: every open seat.' }
+            example: { count: 1 }
+      responses:
+        '201':
+          description: Seated.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BattleResponse' }
+        '200':
+          description: A replay with the same `Idempotency-Key`; no more bots are seated.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BattleResponse' }
+        '400':
+          description: '`BAD_IDEMPOTENCY_KEY`, `BAD_JSON`, `NOT_PARTNER_SETTLED`, or `BAD_COUNT` (`count` isn''t 1-3).'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+              example: { error: count must be a whole number from 1 to 3, code: BAD_COUNT }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/BattlesForbidden' }
+        '404': { $ref: '#/components/responses/BattleNotFound' }
+        '409':
+          description: '`BATTLE_NOT_WAITING` (the battle has started or ended), `BATTLE_FULL` (fewer seats are open than `count`) or `OUT_OF_STOCK` (a pack doesn''t have enough cards for every seat).'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+              example: { error: Every seat in this battle is taken., code: BATTLE_FULL }
+        '422': { $ref: '#/components/responses/BattleKeyReused' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+        '500': { $ref: '#/components/responses/ServerError' }
+        '503':
+          description: '`HOUSE_UNAVAILABLE`: house bots can''t join right now. Nothing changes; retry shortly with the same key. Or `AUTH_UNAVAILABLE`, as on every endpoint.'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+              example: { error: 'House bots can''t join right now; retry shortly, or wait for customers.', code: HOUSE_UNAVAILABLE }
+  /api/partner/v2/battles/{id}/cancel:
+    post:
+      tags: [Battles]
+      operationId: cancelBattle
+      x-moves-money: true
+      summary: Cancel a battle
+      description: |-
+        **non-crypto programs with battles on.** **Rate limit:** 30 a minute, shared with Create an order.
+
+        No body. Ends a `waiting` battle that no customer has joined besides its creator (bots don't count), with `outcome: cancelled`: the creator's seat comes off your statement as a `battle_seat_refund` entry, and bot seats are refunded to CatchBack. A repeat answers the cancelled (or expired) battle with `idempotent_replay: true` and refunds nothing more. A battle still waiting about 24 hours after it was created expires with the same refunds.
+      parameters:
+        - $ref: '#/components/parameters/BattleIdempotencyKey'
+        - $ref: '#/components/parameters/BattleRef'
+      responses:
+        '200':
+          description: Cancelled, or already cancelled or expired (`idempotent_replay`).
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BattleResponse' }
+        '400':
+          description: '`BAD_IDEMPOTENCY_KEY` or `NOT_PARTNER_SETTLED`.'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+              example: { error: Idempotency-Key header is required, code: BAD_IDEMPOTENCY_KEY }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/BattlesForbidden' }
+        '404': { $ref: '#/components/responses/BattleNotFound' }
+        '409':
+          description: '`BATTLE_NOT_CANCELLABLE`: the battle has started or ended, or another customer has joined it. Nothing changes.'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+              example: { error: Only a waiting battle no other customer has joined can be cancelled., code: BATTLE_NOT_CANCELLABLE }
         '429': { $ref: '#/components/responses/RateLimited' }
         '500': { $ref: '#/components/responses/ServerError' }
         '503': { $ref: '#/components/responses/AuthUnavailable' }
@@ -3860,7 +4179,7 @@ webhooks:
                             - type: object
                               required: [customer]
                               properties:
-                                customer: { $ref: '#/components/schemas/CustomerId' }
+                                customer: { description: 'Your id for the customer, as on orders.', $ref: '#/components/schemas/CustomerId' }
             example:
               id: evt_3b5d7f9a1c3e5f709b2d4f6a8c0e2b4d
               type: shipment.updated
@@ -3987,6 +4306,58 @@ webhooks:
                 changed_at: '2026-12-10T18:02:11.000Z'
       responses:
         '200': { $ref: '#/components/responses/WebhookAck' }
+  battle.updated:
+    post:
+      tags: [Webhook events]
+      operationId: battleUpdatedEvent
+      summary: Battle updated (Non-crypto model)
+      description: |-
+        **We send this to your webhook URL.** Non-crypto model with battles on: a battle was created, a seat filled, it went `live`, or it completed (`outcome` `won`, `tie`, `voided`, `cancelled` or `expired`). One event per state the battle reaches. `data.battle` is the battle as Get a battle returns it. The completed event usually arrives within seconds of the last seat filling. Refunds and tie shares appear on your statement as their entries, with no separate event.
+
+        The payload is the current state, not a diff. Setup, signatures and retries: [Webhooks](/partner-api/v2/webhooks).
+      security:
+        - {}
+      parameters:
+        - $ref: '#/components/parameters/WebhookSignature'
+        - $ref: '#/components/parameters/WebhookEvent'
+        - $ref: '#/components/parameters/WebhookEventId'
+        - $ref: '#/components/parameters/WebhookAttempt'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: '#/components/schemas/WebhookEnvelope'
+                - type: object
+                  properties:
+                    type: { const: battle.updated }
+                    data:
+                      type: object
+                      required: [battle]
+                      properties:
+                        battle: { $ref: '#/components/schemas/Battle' }
+            example:
+              id: evt_5e7a9c1b3d5f7a9c1e3b5d7f9a1c3e5b
+              type: battle.updated
+              created_at: '2026-12-14T18:02:19.000Z'
+              data:
+                battle:
+                  id: 6f1c2d3e-4b5a-4c69-8d7e-0f1a2b3c4d5e
+                  idempotency_key: battle-user-1842-0001
+                  status: completed
+                  outcome: tie
+                  seat_price: 25
+                  packs: [{ pack_type: bronze, category: pokemon, quantity: 1 }]
+                  seats:
+                    - { seat: 0, occupant: customer, customer: user-1842, joined_at: '2026-12-14T18:02:11.000Z', cards: [{ card_id: 838a5e7f-dc62-4618-ad4a-cf015de20536, category: pokemon, name: Charizard ex PSA 10, image: 'https://images.catchbackcards.com/render.png', market_value: 20 }], total_value: 20, is_winner: true, tie_share: 6 }
+                    - { seat: 1, occupant: customer, customer: user-2207, joined_at: '2026-12-14T18:02:15.000Z', cards: [{ card_id: 2b7c9d1e-4f6a-4c8b-9e0d-1a2b3c4d5e6f, category: pokemon, name: Gengar PSA 9, image: 'https://images.catchbackcards.com/render2.png', market_value: 20 }], total_value: 20, is_winner: true, tie_share: 6 }
+                    - { seat: 2, occupant: bot, customer: null, joined_at: '2026-12-14T18:02:16.000Z', cards: [{ card_id: 5d2e1c0a-8b7f-4e6d-9c5b-4a3f2e1d0c9b, category: pokemon, name: Pikachu PSA 9, image: 'https://images.catchbackcards.com/render3.png', market_value: 12 }], total_value: 12, is_winner: false, tie_share: null }
+                  filled_seats: 3
+                  created_at: '2026-12-14T18:02:11.000Z'
+                  completed_at: '2026-12-14T18:02:19.000Z'
+      responses:
+        '200': { $ref: '#/components/responses/WebhookAck' }
   ping:
     post:
       tags: [Webhook events]
@@ -4066,6 +4437,20 @@ components:
       description: Your own shipment id, 8-128 characters of `A-Za-z0-9_-`. Keys are per program, not per customer. Retry a timed-out or `5xx` call with the same key. The same key with a different request (another customer, `card_ids`, `address`, `rate`, `max_cost`, `cover_amount`) is `422`.
       schema: { type: string, pattern: '^[A-Za-z0-9_-]{8,128}$' }
       example: acme-ship-1c9e04
+    BattleIdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: true
+      description: Your own id for this battle request, 8-128 characters of `A-Za-z0-9_-`. One key space per program, shared by battle creates, joins and bot requests. A retry with the same key and request returns the battle (`200`, `idempotent_replay`) and charges nothing again; the same key with a different request is `422`. On a create it becomes the battle's `idempotency_key`. On a cancel it is checked for format only.
+      schema: { type: string, pattern: '^[A-Za-z0-9_-]{8,128}$' }
+      example: battle-user-1842-0001
+    BattleRef:
+      name: id
+      in: path
+      required: true
+      description: The battle's `id`, or the `Idempotency-Key` you created it with (a key that looks like a UUID works too; our id wins if they ever match).
+      schema: { type: string, pattern: '^[A-Za-z0-9_-]{8,128}$' }
+      example: battle-user-1842-0001
     Customer:
       name: customer
       in: path
@@ -4185,7 +4570,7 @@ components:
           schema: { $ref: '#/components/schemas/Error' }
           example: { error: This partner program is not live, code: PROGRAM_INACTIVE }
     RateLimited:
-      description: '`RATE_LIMITED`: too many requests from this key. Wait `retry_after_seconds`. Limits per key: `POST /orders`, `POST /customers/{customer}/cards/{card_id}/sellback`, `POST /customers/{customer}/shipments`, `POST /customers/{customer}/shipments/{id}/cancel`, `POST /customers/{customer}/reward-packs/{pack_id}/open` and `POST /customers/{customer}/tier` 30 a minute together; `POST /shipments/estimate`, `POST /tokens/{tokenId}/shipment/estimate`, `POST /customers/{customer}/shipments/estimate`, `POST /custom-packs/price` and `POST /orders/estimate` 30 a minute together; `GET /customer-shipments` and `GET /customer-reward-packs` 60 a minute together, never raised for your program; every other endpoint 120 a minute together.'
+      description: '`RATE_LIMITED`: too many requests from this key. Wait `retry_after_seconds`. Limits per key: `POST /orders`, `POST /customers/{customer}/cards/{card_id}/sellback`, `POST /customers/{customer}/shipments`, `POST /customers/{customer}/shipments/{id}/cancel`, `POST /customers/{customer}/reward-packs/{pack_id}/open`, `POST /customers/{customer}/tier` and the battle `POST`s 30 a minute together; `POST /shipments/estimate`, `POST /tokens/{tokenId}/shipment/estimate`, `POST /customers/{customer}/shipments/estimate`, `POST /custom-packs/price` and `POST /orders/estimate` 30 a minute together; `GET /customer-shipments` and `GET /customer-reward-packs` 60 a minute together, never raised for your program; every other endpoint 120 a minute together.'
       headers:
         Retry-After: { $ref: '#/components/headers/RetryAfter' }
       content:
@@ -4345,6 +4730,61 @@ components:
         application/json:
           schema: { $ref: '#/components/schemas/Error' }
           example: { error: No customer with that id has bought from this program., code: CUSTOMER_NOT_FOUND }
+    BattleNotSettled:
+      description: '`NOT_PARTNER_SETTLED`: your program pays through customer wallets; battles are for the Non-crypto model.'
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+          example: { error: 'Battles are for partner-settled programs: a seat is charged to your statement.', code: NOT_PARTNER_SETTLED }
+    BattlesForbidden:
+      description: |-
+        - `BATTLES_NOT_ENABLED`: battles aren't switched on for your program. Ask your CatchBack contact.
+        - Or any of the key and program refusals every endpoint can give: a missing scope, `NO_PROGRAM`, `PROGRAM_INACTIVE`, `NOT_AVAILABLE`.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+          example: { error: Battles aren't turned on for your program. Ask your CatchBack contact., code: BATTLES_NOT_ENABLED }
+    BattleSeatForbidden:
+      description: |-
+        - `BATTLES_NOT_ENABLED`: battles aren't switched on for your program.
+        - `CUSTOMER_BLOCKED`: we can't sell to this customer. Don't retry.
+        - Or any of the key and program refusals every endpoint can give.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+          example: { error: This customer cannot play here., code: CUSTOMER_BLOCKED }
+    BattleNotFound:
+      description: '`BATTLE_NOT_FOUND`: no battle with that `id` or `Idempotency-Key` in your program.'
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+          example: { error: No battle with that id in this program., code: BATTLE_NOT_FOUND }
+    BattleKeyReused:
+      description: '`IDEMPOTENCY_KEY_REUSED`: this `Idempotency-Key` was already used for a different battle request. Nothing is charged.'
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+          example: { error: This Idempotency-Key was already used for a different battle request., code: IDEMPOTENCY_KEY_REUSED }
+    BattleCreditLimit:
+      description: '`CREDIT_LIMIT`: the seat would take what you owe past your credit limit. The body has `owed`, `credit_limit` and `order_total` (the seat price). Nothing is charged.'
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+          example: { error: This seat would take your statement past its credit limit., code: CREDIT_LIMIT, owed: 9980, credit_limit: 10000, order_total: 50 }
+    BattleDailyLimit:
+      description: '`CUSTOMER_DAILY_LIMIT`: the seat would take this customer past their limit for the UTC day. `DAILY_LIMIT`: it would take your program past its daily limit. The body has `spent_today`, `limit`, `order_total` and `retry_after_seconds`. Or `RATE_LIMITED`, as on every endpoint.'
+      headers:
+        Retry-After: { $ref: '#/components/headers/RetryAfter' }
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+          example: { error: This seat would take the customer past their daily limit., code: CUSTOMER_DAILY_LIMIT, spent_today: 480, limit: 500, order_total: 50, retry_after_seconds: 21600 }
+    BattleCustomerUnavailable:
+      description: '`CUSTOMER_CHECK_UNAVAILABLE`: we couldn''t set up or check the customer just now. Nothing is charged; retry shortly with the same key. Or `AUTH_UNAVAILABLE`, as on every endpoint.'
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+          example: { error: The customer account could not be confirmed just now., code: CUSTOMER_CHECK_UNAVAILABLE }
     CustomerShipmentBadRequest:
       description: |-
         - `NOT_PARTNER_SETTLED`: your program pays through customer wallets; ship with the token shipment operations.
@@ -4678,6 +5118,21 @@ components:
         - DISCOUNT_CODE_CUSTOMER_LIMIT
         - DISCOUNT_OVER_MAX
         - DISCOUNT_CODE_TAKEN
+        - BATTLES_NOT_ENABLED
+        - BATTLE_NOT_FOUND
+        - BATTLE_NOT_WAITING
+        - BATTLE_FULL
+        - SEAT_TAKEN
+        - ALREADY_SEATED
+        - BATTLE_NOT_CANCELLABLE
+        - HOUSE_UNAVAILABLE
+        - PACK_NOT_BATTLEABLE
+        - OUT_OF_STOCK
+        - BAD_PACKS
+        - BAD_SEATS
+        - BAD_BOTS
+        - BAD_SEAT
+        - BAD_COUNT
     ChainKey:
       type: string
       description: 'A chain as `<family>:<id>`: `evm:8453` is Base, `evm:<chainId>` any other EVM chain (e.g. `evm:10`, OP Mainnet), `solana:mainnet` Solana. The sandbox uses a public testnet.'
@@ -5970,8 +6425,9 @@ components:
             - $ref: '#/components/schemas/Item'
             - type: object
               required: [name, market_value]
-        order_id: { type: string, description: 'The `order_id` (your `Idempotency-Key`) of the order that pulled it.' }
-        unit_id: { type: string, format: uuid, description: 'The `id` of the order, or of the multi-pack unit, that pulled it. Send it as a sell-back''s `unit_id`.' }
+        order_id: { type: [string, 'null'], description: 'The `order_id` (your `Idempotency-Key`) of the order that pulled it; null for a card won or kept in a battle.' }
+        battle_id: { type: string, format: uuid, description: 'Only on a card won or kept in a battle: the battle''s `id`.' }
+        unit_id: { type: string, format: uuid, description: 'The `id` of the order, or of the multi-pack unit, that pulled it, or of the battle it came from. Send it as a sell-back''s `unit_id`.' }
         pulled_at: { type: string, format: date-time }
         value_at_pull: { type: number, description: 'The card''s value when it was pulled, in dollars. Never changes; `card.market_value` is today''s.' }
         sellback: { $ref: '#/components/schemas/VaultSellback' }
@@ -6002,7 +6458,7 @@ components:
         category: { $ref: '#/components/schemas/ItemCategory', description: 'The card''s `category` from the vault. Only needed when the customer holds two cards with the same id in different catalogs; without it, the one from the newest order is sold.' }
         expected_payout: { type: number, minimum: 0, description: 'The exact payout to accept, in dollars: the `sellback.amount` of a read made right before, as shown to your customer. A different current offer, lower or higher, is refused with `PRICE_CHANGED` and nothing is sold. Not with `min_payout` (`BAD_EXPECTED_PAYOUT`).' }
         min_payout: { type: number, minimum: 0, description: 'The least to accept, in dollars. A lower current offer is refused with `PRICE_CHANGED` and nothing is sold; a higher one sells at the higher amount. Prefer `expected_payout`. Not with `expected_payout`.' }
-        unit_id: { type: string, pattern: '^[A-Za-z0-9_-]{8,128}$', description: 'The vault card''s `unit_id`: pins the sale to that pull. The order''s `id` or your `order_id` works too; on a multi-pack order, the whole order''s `id` or `order_id` pins whichever unit pulled the card. A sold card returns to the pack pool and can be pulled again; with `unit_id` a late retry of the first sale returns it (`already_sold`) instead of selling the newer pull. A pull replaced by a newer pull of the same card and never sold is `409 PULL_NOT_HELD`. Recommended.' }
+        unit_id: { type: string, pattern: '^[A-Za-z0-9_-]{8,128}$', description: 'The vault card''s `unit_id`: pins the sale to that pull. The order''s `id` or your `order_id` works too; on a multi-pack order, the whole order''s `id` or `order_id` pins whichever unit pulled the card. For a battle card, the battle''s `id` (the vault''s `battle_id`) or your create `Idempotency-Key`. A sold card returns to the pack pool and can be pulled again; with `unit_id` a late retry of the first sale returns it (`already_sold`) instead of selling the newer pull. A pull replaced by a newer pull of the same card and never sold is `409 PULL_NOT_HELD`. Recommended.' }
     CustomerSellbackResponse:
       type: object
       required: [sellback]
@@ -6134,8 +6590,8 @@ components:
         created_at: '2026-11-24T18:12:40.551Z'
     SettlementKind:
       type: string
-      enum: [order, reward_order, order_refund, shipping, shipping_refund, sellback, revenue_share, payment, adjustment]
-      description: '`reward_order` is a customer''s reward pack you opened (Customer rewards), with its `pack_type`.'
+      enum: [order, reward_order, order_refund, shipping, shipping_refund, sellback, battle_seat, battle_seat_refund, battle_tie, revenue_share, payment, adjustment]
+      description: '`reward_order` is a customer''s reward pack you opened (Customer rewards), with its `pack_type`. `battle_seat` is a customer''s battle seat at the seat price, `battle_seat_refund` a seat handed back when a battle is voided, cancelled or expires, and `battle_tie` a tied seat''s share, credited.'
     SettlementEntry:
       type: object
       required: [id, kind, amount, created_at, customer, order_id]
@@ -6151,6 +6607,8 @@ components:
         pack_type: { type: string, description: 'On `order`, `reward_order` and `order_refund`: the pack (on `reward_order`, the reward pack opened).' }
         idempotency_key: { type: string, description: 'On `order`, `reward_order` and `order_refund`: your own order id, the Idempotency-Key you sent (the Order''s `order_id`).' }
         shipment_id: { type: string, description: 'On `shipping` and `shipping_refund`: the customer shipment''s `id`.' }
+        battle_id: { type: string, format: uuid, description: 'On `battle_seat`, `battle_seat_refund` and `battle_tie`: the battle''s `id`. `order_id` is null on these.' }
+        seat: { type: integer, minimum: 0, description: 'On `battle_seat`, `battle_seat_refund` and `battle_tie`: the seat, 0-based.' }
         reason: { type: [string, 'null'], description: 'On `order_refund` and `shipping_refund`: why (`partner_cancelled` for a shipment you cancelled).' }
         period: { type: [string, 'null'], description: 'On `revenue_share`: the month (`YYYY-MM`) or week (`YYYY-Www`) it is for.' }
         note: { type: [string, 'null'], description: 'On `payment` and `adjustment`: what it is for. A `payment` is positive when CatchBack paid you, negative when you paid us. An `adjustment` is a correction we make, such as a claim payout, the postage to return or re-ship an undeliverable parcel, or a goodwill credit.' }
@@ -6201,6 +6659,85 @@ components:
           type: array
           description: The period's entries, newest first.
           items: { $ref: '#/components/schemas/SettlementEntry' }
+        next_cursor: { $ref: '#/components/schemas/NextCursor' }
+    BattlePack:
+      type: object
+      required: [pack_type, category, quantity]
+      properties:
+        pack_type: { type: string, description: 'A `pack_type` from List packs that can be battled.' }
+        category: { type: string, enum: [pokemon, onepiece, sports, riftbound, watches], default: pokemon }
+        quantity: { type: integer, minimum: 1, maximum: 10, default: 1 }
+    CreateBattleRequest:
+      type: object
+      required: [customer, packs, seats]
+      properties:
+        customer: { description: 'Your id for the customer, as on orders.', $ref: '#/components/schemas/CustomerId' }
+        packs:
+          type: array
+          minItems: 1
+          maxItems: 10
+          description: What every seat opens, at `standard` odds. At most 10 packs in total.
+          items:
+            allOf:
+              - $ref: '#/components/schemas/BattlePack'
+              - required: [pack_type]
+        seats: { type: integer, minimum: 2, maximum: 4 }
+        bots: { type: integer, minimum: 0, maximum: 3, default: 0, description: 'House bots to seat now, 0 to `seats - 1`. Paid by CatchBack.' }
+        seat: { type: integer, minimum: 0, maximum: 3, default: 0, description: 'Your customer''s seat, 0 to `seats - 1`.' }
+        max_price: { type: number, exclusiveMinimum: 0, description: 'The most your customer agreed to pay for the seat (all its packs together), in dollars. A higher seat price is `409 PRICE_CHANGED`. Recommended.' }
+    JoinBattleRequest:
+      type: object
+      required: [customer]
+      properties:
+        customer: { description: 'Your id for the customer, as on orders.', $ref: '#/components/schemas/CustomerId' }
+        seat: { type: integer, minimum: 0, maximum: 3, description: 'The seat to take. Default: the first open seat.' }
+        max_price: { type: number, exclusiveMinimum: 0, description: 'The most your customer agreed to pay for the seat, in dollars. Above the battle''s `seat_price` is `409 PRICE_CHANGED`. Recommended.' }
+    BattleCard:
+      type: object
+      required: [card_id, category, name, image, market_value]
+      properties:
+        card_id: { type: string, description: 'The card''s id: its `card.id` in the vault.' }
+        category: { type: [string, 'null'] }
+        name: { type: [string, 'null'] }
+        image: { type: [string, 'null'], format: uri }
+        market_value: { type: number, description: 'The card''s value when it was opened, in dollars.' }
+    BattleSeat:
+      type: object
+      required: [seat, occupant, customer, joined_at]
+      properties:
+        seat: { type: integer, minimum: 0, description: 'The seat number, 0-based.' }
+        occupant: { type: string, enum: [customer, bot, open] }
+        customer: { type: [string, 'null'], description: 'Your id for the customer in the seat; null for a bot or an open seat.' }
+        joined_at: { type: [string, 'null'], format: date-time }
+        cards: { type: array, items: { $ref: '#/components/schemas/BattleCard' }, description: 'Only once the battle is `won` or `tie`: the cards this seat opened.' }
+        total_value: { type: number, description: 'Only once `won` or `tie`: the sum of the seat''s cards'' `market_value`.' }
+        is_winner: { type: boolean, description: 'Only once `won` or `tie`: true for the winning seat, or each tied seat.' }
+        tie_share: { type: [number, 'null'], description: 'Only once `won` or `tie`: on a tied customer seat, what was credited to your statement for it (`battle_tie`), in dollars; null otherwise.' }
+    Battle:
+      type: object
+      required: [id, idempotency_key, status, outcome, seat_price, packs, seats, filled_seats, created_at, completed_at]
+      properties:
+        id: { type: string, format: uuid }
+        idempotency_key: { type: [string, 'null'], description: 'The `Idempotency-Key` you created it with. Works as `{id}`.' }
+        status: { type: string, enum: [waiting, live, completed], description: '`waiting` (seats open), `live` (opening) or `completed`.' }
+        outcome: { type: [string, 'null'], enum: [won, tie, voided, cancelled, expired, null], description: 'Null until `completed`. `won`: every card goes to the winning seat. `tie`: each tied seat keeps its own cards and a tied customer seat''s `tie_share` is credited to your statement. `voided`, `cancelled`, `expired`: every customer seat is refunded.' }
+        seat_price: { type: number, description: 'What each customer seat is charged to your statement, in dollars: the packs'' catalog prices times their quantity.' }
+        packs: { type: array, items: { $ref: '#/components/schemas/BattlePack' } }
+        seats: { type: array, items: { $ref: '#/components/schemas/BattleSeat' }, description: 'Every seat, in seat order, open ones included.' }
+        filled_seats: { type: integer }
+        created_at: { type: string, format: date-time }
+        completed_at: { type: [string, 'null'], format: date-time }
+    BattleResponse:
+      type: object
+      required: [battle]
+      properties:
+        battle: { $ref: '#/components/schemas/Battle' }
+        idempotent_replay: { type: boolean, description: 'Present and true on a replay, or on a cancel of a battle already cancelled or expired.' }
+    BattleList:
+      type: object
+      required: [battles, next_cursor]
+      properties:
+        battles: { type: array, items: { $ref: '#/components/schemas/Battle' }, description: Newest first. }
         next_cursor: { $ref: '#/components/schemas/NextCursor' }
     RewardTierId:
       type: string

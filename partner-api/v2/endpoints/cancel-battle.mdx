@@ -1,0 +1,80 @@
+---
+title: "Cancel a battle"
+api: "POST /api/partner/v2/battles/{id}/cancel"
+description: "Non-crypto model, battles on: end a waiting battle no other customer has joined. Every seat is refunded."
+---
+
+Scope: `nft:orders` · Rate limit: 30 a minute, shared with [Create an order](/partner-api/v2/endpoints/create-order) and the other battle `POST`s
+
+For [Non-crypto model](/partner-api/v2/settlement) programs with [battles](/partner-api/v2/battles) switched on.
+
+No body. Ends a battle that is still `waiting` and that no customer has joined besides the one who created it (house bots don't count). The battle completes with `outcome: "cancelled"`:
+
+- the creator's seat comes off your statement as a `battle_seat_refund` entry;
+- bot seats are refunded to CatchBack, never to your statement;
+- a `battle.updated` [webhook](/partner-api/v2/webhooks#events) goes out.
+
+Once another customer has joined, or the battle is `live` or `completed`, it can't be cancelled (`409 BATTLE_NOT_CANCELLABLE`). A battle nobody joins is cancelled for you as `expired` about 24 hours after it was created, with the same refunds.
+
+The call is safe to retry: a repeat answers the cancelled (or expired) battle with `idempotent_replay: true` and refunds nothing more.
+
+<ParamField header="Idempotency-Key" type="string" required>
+  8-128 characters of `A-Za-z0-9_-`. Required for consistency with the other battle `POST`s; a repeat is safe whatever key it sends.
+</ParamField>
+<ParamField path="id" type="string" required>
+  The battle's `id`, or the `Idempotency-Key` it was created with.
+</ParamField>
+
+## Response
+
+**200**.
+
+<ResponseField name="battle" type="object">The battle, as [Get a battle](/partner-api/v2/endpoints/get-battle) returns it, `completed` with `outcome: "cancelled"` (or `"expired"`, if it had already expired).</ResponseField>
+<ResponseField name="idempotent_replay" type="boolean">Present and `true` when the battle had already been cancelled or had expired.</ResponseField>
+
+## Errors
+
+| Status | Code | When |
+|---|---|---|
+| `400` | `BAD_IDEMPOTENCY_KEY` | `Idempotency-Key` missing or malformed |
+| `400` | `NOT_PARTNER_SETTLED` | Your program is on the Crypto Wallet model |
+| `403` | `BATTLES_NOT_ENABLED` | Battles aren't switched on for your program |
+| `404` | `BATTLE_NOT_FOUND` | No battle with that `id` or `Idempotency-Key` in your program |
+| `409` | `BATTLE_NOT_CANCELLABLE` | The battle has started or ended, or another customer has joined it. Nothing changes |
+
+<RequestExample>
+```bash cURL
+curl -X POST https://sandbox.catchbackcards.com/api/partner/v2/battles/battle-user-1842-0002/cancel \
+  -H "Authorization: Bearer $CATCHBACK_KEY" \
+  -H "Idempotency-Key: cancel-user-1842-0002"
+```
+</RequestExample>
+
+<ResponseExample>
+```json 200
+{
+  "battle": {
+    "id": "0a9b8c7d-6e5f-4a3b-9c2d-1e0f2a3b4c5d",
+    "idempotency_key": "battle-user-1842-0002",
+    "status": "completed",
+    "outcome": "cancelled",
+    "seat_price": 25,
+    "packs": [ { "pack_type": "bronze", "category": "pokemon", "quantity": 1 } ],
+    "seats": [
+      { "seat": 0, "occupant": "customer", "customer": "user-1842", "joined_at": "2026-12-14T18:10:02.000Z" },
+      { "seat": 1, "occupant": "open", "customer": null, "joined_at": null }
+    ],
+    "filled_seats": 1,
+    "created_at": "2026-12-14T18:10:02.000Z",
+    "completed_at": "2026-12-14T18:11:15.000Z"
+  }
+}
+```
+
+```json 409
+{
+  "error": "Only a waiting battle no other customer has joined can be cancelled.",
+  "code": "BATTLE_NOT_CANCELLABLE"
+}
+```
+</ResponseExample>

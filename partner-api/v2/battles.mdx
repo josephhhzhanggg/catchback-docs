@@ -1,0 +1,210 @@
+---
+title: "Battles"
+description: "Non-crypto model: your customers open the same packs side by side, against each other or CatchBack house bots, and the best pulls take every card. Seats, ties and refunds settle on your statement."
+---
+
+A pack battle seats 2-4 players who each open the same packs. When every seat has opened, the seat whose cards are worth the most in total wins every card in the battle, straight into that customer's vault. You build the battle screen in your own app; CatchBack runs the battle and tells you how it went.
+
+<Note>
+  Battles are **off by default**. CatchBack switches them on for your program when you ask your contact; until then every battle endpoint answers `403 BATTLES_NOT_ENABLED`. They are for the [Non-crypto model](/partner-api/v2/settlement) only: a Crypto Wallet program gets `400 NOT_PARTNER_SETTLED`.
+</Note>
+
+## Who plays
+
+- **Your own customers**, by your id for them (`customer`), as on orders. A customer's first seat creates their CatchBack account, as a first order does.
+- **CatchBack house bots**, which fill seats at once so a customer never has to wait for an opponent. A bot's seat is paid by CatchBack, never by you, and a bot that wins keeps the cards.
+- **Nobody else.** Your battles never include CatchBack app players or another partner's customers, and they never show up in the CatchBack app.
+
+A customer takes one seat per battle (`409 ALREADY_SEATED` for a second).
+
+## Lifecycle
+
+| `status` | Meaning |
+|---|---|
+| `waiting` | Seats are still open. [Join](/partner-api/v2/endpoints/join-battle) seats another customer and [Add house bots](/partner-api/v2/endpoints/add-battle-bots) fills seats with bots |
+| `live` | The last seat filled and the packs are opening. This usually takes a few seconds |
+| `completed` | The battle is over; `outcome` says how it ended |
+
+`outcome` is `null` until the battle is `completed`, then one of:
+
+| `outcome` | What happened | Cards | Your statement |
+|---|---|---|---|
+| `won` | One seat had the highest total value | Every card in the battle goes to the winning seat | Nothing more: the seats were charged when taken |
+| `tie` | Two or more seats shared the highest total | Each tied seat keeps its own cards; the other seats' cards go back to CatchBack | Each tied customer seat's `tie_share` is credited as a `battle_tie` entry |
+| `voided` | The battle couldn't be opened, for example a pack ran out of stock before every seat opened | Nobody gets cards | Every customer seat is refunded as a `battle_seat_refund` entry |
+| `cancelled` | You [cancelled](/partner-api/v2/endpoints/cancel-battle) it while it was waiting, before any other customer joined | Nobody gets cards | Every customer seat is refunded |
+| `expired` | It was still `waiting` about 24 hours after it was created | Nobody gets cards | Every customer seat is refunded |
+
+A battle with every seat filled at creation (a customer plus bots) goes straight to `live` and usually completes within seconds.
+
+Once a battle is `won` or `tie`, each seat in [Get a battle](/partner-api/v2/endpoints/get-battle) carries its `cards` (each with `card_id`, `category`, `name`, `image` and `market_value`, the card's value when it was opened), its `total_value`, `is_winner` and `tie_share`.
+
+## Money on your statement
+
+Battles use the same statement, credit limit and daily limits as orders ([Your statement](/partner-api/v2/settlement#your-statement-get-settlement)):
+
+- **A seat costs the seat price**: the battle's packs at the prices your catalog shows ([List packs](/partner-api/v2/endpoints/list-packs)), times their quantity, the same price an order for those packs would be charged. [Discount codes](/partner-api/v2/discount-codes) don't apply to battles. Each customer seat is one `battle_seat` entry, written when the seat is taken.
+- **Limits:** a seat counts against your credit limit and both daily limits exactly as an order does. A refused seat (`402 CREDIT_LIMIT`, `429 CUSTOMER_DAILY_LIMIT`, `429 DAILY_LIMIT`) charges nothing; in its body `order_total` is the seat price.
+- **Refunds:** a voided, cancelled or expired battle refunds every customer seat as a `battle_seat_refund` entry, the seat price back off what you owe. Each seat is refunded once, however often it is retried.
+- **Ties:** a tied customer seat's `tie_share` (the seat's equal share of the other seats' cards, at what they sell back for) is credited to your statement as a `battle_tie` entry. Pay your customer their share your way.
+- **Winning:** a won battle writes nothing to the statement. The cards are in the winner's vault and become money only when you [sell one back](/partner-api/v2/endpoints/sell-back-customer-card), as a normal `sellback` entry.
+- **Revenue share:** seats count toward your revenue share as orders do, and a refunded seat comes back off it.
+
+Each battle entry carries `battle_id` (the battle's `id`), `seat` (0-based) and `customer`, with `order_id: null`.
+
+With [customer rewards](/partner-api/v2/rewards) on, a customer's seat earns XP on its seat price, as an order does.
+
+## Pricing profile
+
+A battle is priced and opened on your program's active pricing profile at the moment it is created: the seat price, the odds every seat opens at, and the sell-back terms of every card it pulls. If your profile changes while a battle is open, that battle keeps the terms it was created with; every seat in a battle always pays the same price. A profile change sends [`pricing_profile.changed`](/partner-api/v2/webhooks#events).
+
+## Which packs
+
+- **Standard odds only.** Every battle opens at `standard` odds; you don't choose odds for a battle. A pack your catalog doesn't sell at `standard` odds is refused.
+- **Packs that can be battled:** the tier packs and some specialty packs, as your catalog sells them. Sealed packs, including the Starter and sealed mystery packs, are never battled: anything outside the battle list is `400 PACK_NOT_BATTLEABLE`, and its message lists the packs that can be.
+- **Your program's catalog rules apply.** A pack that isn't sold through your program (switched off for you, a specialty pack you aren't offered, or a pack on a pack-wide sale) is `404 PACK_NOT_OFFERED`.
+- **Stock for every seat.** Each pack must have enough cards for every seat, or the battle is refused with `409 OUT_OF_STOCK`, naming the pack. Joining and adding bots check stock again.
+- **Size:** 1-10 packs in total per seat, in up to 10 entries of `pack_type`, `category` and `quantity`.
+
+## Idempotency
+
+Every battle `POST` requires an `Idempotency-Key` (8-128 characters of `A-Z a-z 0-9 _ -`). Battle keys are one key space per program, shared by creates, joins and bot requests, and separate from order keys.
+
+- **Create and join:** a retry with the same key and the same body returns the battle (`200`, `"idempotent_replay": true`) and charges nothing again. The same key with a different body, or used for another battle request, is `422 IDEMPOTENCY_KEY_REUSED`.
+- **A refused request creates nothing**, so after `409 PRICE_CHANGED` you can retry with the same key and a new `max_price`.
+- **Bots:** a retry with the same key on the same battle returns the battle and seats no more bots.
+- **Cancel** takes a key too, but a repeat is always safe: it answers the cancelled battle with `"idempotent_replay": true` and refunds nothing more.
+- **Your create key names the battle.** Every battle endpoint takes it as `{id}` in place of our `id`.
+
+See [Idempotency](/partner-api/v2/idempotency).
+
+## Following a battle
+
+Send the [`battle.updated`](/partner-api/v2/webhooks#events) webhook to your server, or poll [Get a battle](/partner-api/v2/endpoints/get-battle).
+
+- `battle.updated` is sent when a battle is created, as seats fill, when it goes `live` and when it completes, with the battle as Get a battle returns it. The payload is the current state, so quick changes can arrive as one event. A battle that is full when created (its bots fill it) sends no `waiting` event; its first event is `live`.
+- The completed event usually arrives within seconds of the last seat filling.
+- Poll Get a battle every 2-5 seconds while it is `live`; while it is `waiting`, poll as often as your screen needs.
+- [List battles](/partner-api/v2/endpoints/list-battles) catches up after downtime: filter by `status` or `customer`, newest first.
+- In the sandbox, [`POST /sandbox/tick`](/partner-api/v2/endpoints/sandbox-tick) sends any waiting events at once.
+
+## Battle cards in the vault
+
+A card won or kept in a battle is in the customer's [vault](/partner-api/v2/endpoints/get-customer-vault) like any other card, with `order_id: null` and `battle_id` (the battle's `id`), and its `unit_id` is the battle's `id`. It sells back and ships like a card from an order, on the same terms. To pin a sell-back to it, send the battle's `id` (or your create `Idempotency-Key`) as the sell-back's `unit_id`.
+
+A battle's cards reach the vault when it completes; while it is `live` they are held by the battle.
+
+## Limits
+
+| | |
+|---|---|
+| Seats | 2-4 |
+| Packs per seat | 1-10 in total |
+| House bots at creation | 0 to `seats - 1` |
+| Bots per [Add house bots](/partner-api/v2/endpoints/add-battle-bots) call | 1-3, or every open seat |
+| A waiting battle expires | About 24 hours after it was created |
+| Request rate | The `POST`s share the 30-a-minute limit with Create an order; the `GET`s share the general limit ([Limits](/partner-api/v2/limits-and-compliance#request-rate)) |
+
+## Example: a battle against a bot
+
+**1. Create the battle** with your customer in seat 0 and one house bot. `max_price` is the seat price you showed your customer.
+
+```bash
+curl -X POST "$CATCHBACK_BASE_URL/api/partner/v2/battles" \
+  -H "Authorization: Bearer $CATCHBACK_KEY" \
+  -H "Idempotency-Key: battle-user-1842-0001" \
+  -H "Content-Type: application/json" \
+  -d '{"customer": "user-1842", "packs": [{"pack_type": "bronze", "category": "pokemon", "quantity": 2}], "seats": 2, "bots": 1, "max_price": 50}'
+```
+
+Every seat is filled, so the response is `201` with the battle already `live`, and the $50 seat is a `battle_seat` entry on your statement:
+
+```json
+{
+  "battle": {
+    "id": "6f1c2d3e-4b5a-4c69-8d7e-0f1a2b3c4d5e",
+    "idempotency_key": "battle-user-1842-0001",
+    "status": "live",
+    "outcome": null,
+    "seat_price": 50,
+    "packs": [ { "pack_type": "bronze", "category": "pokemon", "quantity": 2 } ],
+    "seats": [
+      { "seat": 0, "occupant": "customer", "customer": "user-1842", "joined_at": "2026-12-14T18:02:11.000Z" },
+      { "seat": 1, "occupant": "bot", "customer": null, "joined_at": "2026-12-14T18:02:11.000Z" }
+    ],
+    "filled_seats": 2,
+    "created_at": "2026-12-14T18:02:11.000Z",
+    "completed_at": null
+  }
+}
+```
+
+To battle another of your customers instead, create it with `"bots": 0` and have the second customer [join](/partner-api/v2/endpoints/join-battle) it: `POST /battles/{id}/join` with `{"customer": "user-2207", "max_price": 50}`. Their seat is charged when they take it, and the last seat starts the battle.
+
+**2. Wait for the result.** Take the `battle.updated` event, or poll:
+
+```bash
+curl "$CATCHBACK_BASE_URL/api/partner/v2/battles/battle-user-1842-0001" \
+  -H "Authorization: Bearer $CATCHBACK_KEY"
+```
+
+```json
+{
+  "battle": {
+    "id": "6f1c2d3e-4b5a-4c69-8d7e-0f1a2b3c4d5e",
+    "idempotency_key": "battle-user-1842-0001",
+    "status": "completed",
+    "outcome": "won",
+    "seat_price": 50,
+    "packs": [ { "pack_type": "bronze", "category": "pokemon", "quantity": 2 } ],
+    "seats": [
+      {
+        "seat": 0, "occupant": "customer", "customer": "user-1842", "joined_at": "2026-12-14T18:02:11.000Z",
+        "cards": [
+          { "card_id": "838a5e7f-dc62-4618-ad4a-cf015de20536", "category": "pokemon", "name": "Charizard ex PSA 10", "image": "https://images.catchbackcards.com/render.png", "market_value": 41 },
+          { "card_id": "2b7c9d1e-4f6a-4c8b-9e0d-1a2b3c4d5e6f", "category": "pokemon", "name": "Gengar PSA 9", "image": "https://images.catchbackcards.com/render2.png", "market_value": 22.5 }
+        ],
+        "total_value": 63.5, "is_winner": true, "tie_share": null
+      },
+      {
+        "seat": 1, "occupant": "bot", "customer": null, "joined_at": "2026-12-14T18:02:11.000Z",
+        "cards": [
+          { "card_id": "5d2e1c0a-8b7f-4e6d-9c5b-4a3f2e1d0c9b", "category": "pokemon", "name": "Pikachu PSA 9", "image": "https://images.catchbackcards.com/render3.png", "market_value": 12 },
+          { "card_id": "9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d", "category": "pokemon", "name": "Eevee PSA 10", "image": "https://images.catchbackcards.com/render4.png", "market_value": 10 }
+        ],
+        "total_value": 22, "is_winner": false, "tie_share": null
+      }
+    ],
+    "filled_seats": 2,
+    "created_at": "2026-12-14T18:02:11.000Z",
+    "completed_at": "2026-12-14T18:02:19.000Z"
+  }
+}
+```
+
+**3. The cards are in the vault.** All four cards are now in `user-1842`'s [vault](/partner-api/v2/endpoints/get-customer-vault), each with `battle_id` and `unit_id` set to the battle's `id`.
+
+**4. Sell one back** if your customer wants the money. Read the vault, then send the card's `sellback.amount` as `expected_payout` and the battle as `unit_id`:
+
+```bash
+curl -X POST "$CATCHBACK_BASE_URL/api/partner/v2/customers/user-1842/cards/5d2e1c0a-8b7f-4e6d-9c5b-4a3f2e1d0c9b/sellback" \
+  -H "Authorization: Bearer $CATCHBACK_KEY" \
+  -H "Idempotency-Key: sb-user-1842-0002" \
+  -H "Content-Type: application/json" \
+  -d '{"expected_payout": 12, "unit_id": "6f1c2d3e-4b5a-4c69-8d7e-0f1a2b3c4d5e"}'
+```
+
+The payout is credited to your statement as a `sellback` entry, as for any vault card.
+
+## Endpoints
+
+| Endpoint | Does |
+|---|---|
+| [`POST /battles`](/partner-api/v2/endpoints/create-battle) | Start a battle with your customer in a seat, plus any house bots |
+| [`GET /battles`](/partner-api/v2/endpoints/list-battles) | Your battles, newest first |
+| [`GET /battles/{id}`](/partner-api/v2/endpoints/get-battle) | One battle, with each seat's cards once it is won or tied |
+| [`POST /battles/{id}/join`](/partner-api/v2/endpoints/join-battle) | Seat another of your customers |
+| [`POST /battles/{id}/bots`](/partner-api/v2/endpoints/add-battle-bots) | Fill open seats with house bots |
+| [`POST /battles/{id}/cancel`](/partner-api/v2/endpoints/cancel-battle) | Cancel a waiting battle no other customer joined, and refund it |
+
+On the [MCP server](/partner-api/v2/mcp) they are `create_battle`, `list_battles`, `get_battle`, `join_battle`, `add_battle_bots` and `cancel_battle`.

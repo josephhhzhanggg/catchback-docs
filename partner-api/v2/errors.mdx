@@ -17,8 +17,8 @@ Error bodies are `{ "error": "<message>" }`. Errors your integration should act 
 | `401` | Missing, malformed, disabled, expired or unknown API key |
 | `402` | Not enough money: your credit limit (`CREDIT_LIMIT`), or the holder's shipping payment on a one-tap burn (`INSUFFICIENT_FUNDS`) |
 | `403` | Scope, program, or a wallet or customer we can't serve |
-| `404` | No such order, token, quote, shipment, payment, webhook, customer, card or pack in your program, or no such endpoint (`NOT_FOUND`) |
-| `409` | The token, shipment, key, rate or price is not in the state the request needs |
+| `404` | No such order, token, quote, shipment, payment, webhook, customer, card, battle or pack in your program, or no such endpoint (`NOT_FOUND`) |
+| `409` | The token, shipment, battle, key, rate or price is not in the state the request needs |
 | `422` | An `Idempotency-Key` reused for a different request, or a shipping address the carrier can't find (`ADDRESS_INVALID`) |
 | `429` | A request-rate limit (`RATE_LIMITED`), or a daily or unpaid-order limit; each carries `retry_after_seconds` |
 | `500` | Our fault: retry with backoff, with the same `Idempotency-Key` where the endpoint takes one |
@@ -38,16 +38,16 @@ The errors every endpoint can return before it does anything else (`401`, `403`,
 | `AUTH_UNAVAILABLE` | `503` | all | We couldn't check your key right now (never means the key is bad); retry after `Retry-After` |
 | `SANDBOX_KEY` | `401` | all | A sandbox key (`cb_test_`) sent to production; send it to `https://sandbox.catchbackcards.com` |
 | `NOT_FOUND` | `404` | any unknown path | No endpoint at that path under `/api/partner/v2`. Answered before any key check |
-| `BAD_IDEMPOTENCY_KEY` | `400` | orders, shipments, keys rotate, customer sell-back | `Idempotency-Key` missing (where required), or not 8-128 characters of `A-Z a-z 0-9 _ -` |
-| `IDEMPOTENCY_KEY_REUSED` | `422` | orders, shipments, customer sell-back | The key was already used for a different order or shipment, or sold back a different card ([Idempotency](/partner-api/v2/idempotency)). Shipment keys are per program: one-token and multi-token shipments share them, and on the Non-crypto model the same key for another customer is a different request. A Crypto Wallet shipment replay compares the tokens, holder, address, rate and cover, never `max_cost` or `payment_method`; a customer shipment replay also compares `max_cost` |
+| `BAD_IDEMPOTENCY_KEY` | `400` | orders, shipments, keys rotate, customer sell-back, battles | `Idempotency-Key` missing (where required), or not 8-128 characters of `A-Z a-z 0-9 _ -` |
+| `IDEMPOTENCY_KEY_REUSED` | `422` | orders, shipments, customer sell-back, battles | The key was already used for a different order, shipment or battle request, or sold back a different card ([Idempotency](/partner-api/v2/idempotency)). Shipment keys are per program: one-token and multi-token shipments share them, and on the Non-crypto model the same key for another customer is a different request. A Crypto Wallet shipment replay compares the tokens, holder, address, rate and cover, never `max_cost` or `payment_method`; a customer shipment replay also compares `max_cost` |
 | `BAD_RECIPIENT` | `400` | orders | `recipient` is not a wallet address on your mint chain: a mixed-case EVM address with a bad EIP-55 checksum, or the zero address, your NFT contract, Permit2 or USDC |
-| `BAD_PACK` | `400` | orders, pool | `pack_type` missing, or sent with `custom` |
-| `BAD_CATEGORY` | `400` | catalog, orders, pool, customer card, customer sell-back | Unknown `category` |
+| `BAD_PACK` | `400` | orders, pool, battle create | `pack_type` missing, or sent with `custom` |
+| `BAD_CATEGORY` | `400` | catalog, orders, pool, customer card, customer sell-back, battle create | Unknown `category`; on battle create, also a pack that belongs to another category |
 | `BAD_ODDS` | `400` | orders, pool | `odds` not `standard`, `hot`, `chill`, `fifty_fifty` or `classic`, or not one the pack sells to your program (`classic` is sold only on the classic-only packs (the CatchBox watch packs), where it is the only choice); in the second case the body's `odds` lists the choices it sells |
-| `BAD_QUANTITY` | `400` | orders | `quantity` isn't a whole number from 1 to 10, or isn't 1 with `custom` |
+| `BAD_QUANTITY` | `400` | orders, battle create | `quantity` isn't a whole number from 1 to 10, or isn't 1 with `custom` |
 | `BAD_WAIT` | `400` | orders (Non-crypto model) | `wait` isn't `true` or `false` |
 | `BAD_CUSTOM_PACK` | `400` | orders, custom pack price | A custom pack isn't 5-10 different cards, each with a `card_source` custom packs take, a well-formed `id` and `odds` above 0 and at most 1,000,000; the message names the card (`cards[<i>].odds must be a positive number` for 0 or below, `cards[<i>].odds must be at most 1,000,000` for above) |
-| `BAD_MAX_PRICE` | `400` | orders | `max_price` isn't a positive number of dollars |
+| `BAD_MAX_PRICE` | `400` | orders, battle create and join | `max_price` isn't a positive number of dollars |
 | `BAD_DISCOUNT_CODE` | `400` | orders, order estimate, discount codes | `discount_code` isn't 4-32 characters of `A-Z 0-9 -`; on the discount code endpoints, also terms that don't make a code (the message says which) |
 | `DISCOUNT_CODE_NOT_FOUND` | `404` | orders, order estimate, discount codes | No such [discount code](/partner-api/v2/discount-codes) in your program |
 | `DISCOUNT_CODE_NOT_ELIGIBLE` | `400` | orders, order estimate | The code can't apply to this order; `reason` is `quantity` (a code is for one pack), `custom_pack`, `pack`, `category` or `over_max_discount` (on this pack it would take more than your program's cap; the body has `max_discount_pct`). Nothing is created |
@@ -58,9 +58,9 @@ The errors every endpoint can return before it does anything else (`401`, `403`,
 | `DISCOUNT_CODE_TAKEN` | `409` | discount codes | Your program already has a code with that name |
 | `BAD_QUERY` | `400` | custom pack cards | `q` is over 100 characters, `min_value` or `max_value` isn't an amount in dollars, `limit` isn't 1-100, or `sort` isn't `value_desc` or `value_asc` |
 | `CUSTOM_CARDS_UNAVAILABLE` | `409` | orders, custom pack price | Some of a custom pack's cards can't go in one now (pulled, sold, or unknown); `unavailable` lists them. Nothing is created |
-| `ODDS_UNAVAILABLE` | `409` | orders, pool | Those odds aren't selling right now; try another choice or later. On orders, `reason` says why: `Out of stock`, `Odds maintenance in progress` or `Not available right now`. Nothing is created |
+| `ODDS_UNAVAILABLE` | `409` | orders, pool, battle create | Those odds aren't selling right now; try another choice or later. On orders, `reason` says why: `Out of stock`, `Odds maintenance in progress` or `Not available right now`. Nothing is created |
 | `BAD_REFUND_ADDRESS` | `400` | orders | No usable EVM `refund_address` (required when you mint on Solana), or one of the addresses refused for `recipient` |
-| `PACK_NOT_OFFERED` | `404` | orders, order estimate, pool, custom pack cards and price | That pack isn't sold through your program: an unknown pack, a pack on a pack-wide sale, a pack [switched off for your program](/partner-api/v2/orders#packs-switched-off-for-your-program) (tier and custom packs included), or a specialty pack that isn't enabled for your program or is outside its sales window ([Specialty packs](/partner-api/v2/orders#specialty-packs)) |
+| `PACK_NOT_OFFERED` | `404` | orders, order estimate, pool, custom pack cards and price, battle create | That pack isn't sold through your program: an unknown pack, a pack on a pack-wide sale, a pack [switched off for your program](/partner-api/v2/orders#packs-switched-off-for-your-program) (tier and custom packs included), or a specialty pack that isn't enabled for your program or is outside its sales window ([Specialty packs](/partner-api/v2/orders#specialty-packs)) |
 | `WALLET_REFUSED` | `403` | orders, quote, shipments | A wallet in the request failed sanctions screening |
 | `WALLET_BLOCKED` | `403` | orders | This wallet may not buy from CatchBack |
 | `TOO_MANY_UNPAID_ORDERS` | `429` | orders | This wallet has too many unpaid packs in your program ([Limits](/partner-api/v2/limits-and-compliance#unpaid-packs)); the body has `unpaid_packs`, `limit` and `retry_after_seconds`. Have it pay one, or wait. Nothing is created |
@@ -71,7 +71,7 @@ The errors every endpoint can return before it does anything else (`401`, `403`,
 | `BAD_CURSOR` | `400` | lists | `cursor` isn't a `next_cursor` from a previous page |
 | `BAD_LIMIT` | `400` | lists | `limit` isn't 1-100 |
 | `BAD_SINCE` | `400` | shipment changes, reward pack grants | Neither `since` nor `cursor` was sent, or `since` isn't an ISO 8601 time with an offset |
-| `BAD_STATUS` | `400` | order, shipment and reward pack lists | `status` isn't one the list filters on; the message lists them |
+| `BAD_STATUS` | `400` | order, shipment, reward pack and battle lists | `status` isn't one the list filters on; the message lists them |
 | `BAD_ADDRESS` | `400` | lists, wallet tokens, shipments, estimates | A wallet (`wallet`, or the path's address) is not an address on your mint chain; on a shipment or estimate, the shipping address is invalid (for example a control or invisible character, or an unknown US state) and `fields` maps each bad field to a message |
 | `ADDRESS_NOT_LATIN` | `400` | shipments, estimates, customer shipments | An address field a carrier prints (`name`, `address1`, `address2`, `city`, `state`, `zip`) isn't in Latin script; `fields` names each one. Romanize it (accents are fine). [Address checks](/partner-api/v2/shipping#latin-script) |
 | `ADDRESS_INVALID` | `422` | shipments, customer shipments | The carrier can't find the address. The body's `address_validation` has the carrier's `messages` and any `suggested_address`; correct it and estimate again. Nothing is created or charged. [Carrier validation](/partner-api/v2/shipping#carrier-validation) |
@@ -106,18 +106,33 @@ The errors every endpoint can return before it does anything else (`401`, `403`,
 | `RATE_UNAVAILABLE` | `409` | shipments, customer shipments | The carrier no longer offers that rate (on an export over $2,500, with a signature); estimate again. Nothing is charged |
 | `SIZE_REQUIRED` | `400` | shipments, customer shipments | A streetwear item sold by size has no size in `sizes`; `items` lists each with its `sizes_in_stock` |
 | `SIZE_UNAVAILABLE` | `409` | shipments, customer shipments | A chosen size is out of stock (`card_id`, `size`, `sizes_in_stock`) |
-| `PRICE_CHANGED` | `409` | orders, shipments, customer shipments, customer sell-back | The pack (a catalog pack's price after any discount code, or a custom pack's live price) now costs more than `max_price` (the body has the new `price` and your `max_price`), the shipment now costs more than `max_cost` (the body has the current `amount`, which is the postage, the insurance premium and the card processing fee, and `processing_fee`; customer shipments add `max_cost` and `shipping_cost`, the postage, and when they apply `signature_cost` and `insurance_premium`; send the estimate rate's `total` as `max_cost`, not its `amount`), or a customer card's offer isn't `expected_payout` (lower or higher) or is below `min_payout` (with the current `payout_amount` and `payout_rate`; nothing is sold) |
-| `NOT_PARTNER_SETTLED` | `400` | customer tools, settlement, orders, leaderboard, shipment changes, reward pack grants | Your program is on the Crypto Wallet model: use the token endpoints, and send `recipient` (not `customer`) on an order |
+| `PRICE_CHANGED` | `409` | orders, shipments, customer shipments, customer sell-back, battle create and join | The pack (a catalog pack's price after any discount code, or a custom pack's live price) now costs more than `max_price` (the body has the new `price` and your `max_price`), the shipment now costs more than `max_cost` (the body has the current `amount`, which is the postage, the insurance premium and the card processing fee, and `processing_fee`; customer shipments add `max_cost` and `shipping_cost`, the postage, and when they apply `signature_cost` and `insurance_premium`; send the estimate rate's `total` as `max_cost`, not its `amount`), or a customer card's offer isn't `expected_payout` (lower or higher) or is below `min_payout` (with the current `payout_amount` and `payout_rate`; nothing is sold); on a battle, the seat price is above `max_price` (`price`, `max_price`) |
+| `NOT_PARTNER_SETTLED` | `400` | customer tools, settlement, orders, leaderboard, shipment changes, reward pack grants, battles | Your program is on the Crypto Wallet model: use the token endpoints, and send `recipient` (not `customer`) on an order |
 | `CRYPTO_WALLET_MODEL_ONLY` | `400` | wallet tokens, token GET, quote, quote list and GET, burn, every shipment and token-shipment endpoint | Non-crypto model: your program has no wallets or tokens; use the `/customers/{customer}` endpoints |
 | `WALLET_FIELDS_NOT_ACCEPTED` | `400` | orders, customer shipments and estimates | Non-crypto model: a wallet field (`recipient`, `refund_address`, `partner_user_ref`, `holder`, `payout_chain` or `payout_address`) was sent; `fields` lists them. Send `customer` only |
-| `BAD_CUSTOMER` | `400` | orders, customer tools | `customer` missing, only dots, starting with `pool:`, or not 1-128 characters of `A-Z a-z 0-9 _ . : -` |
+| `BAD_CUSTOMER` | `400` | orders, customer tools, battles | `customer` missing, only dots, starting with `pool:`, or not 1-128 characters of `A-Z a-z 0-9 _ . : -` |
 | `CUSTOMER_NOT_FOUND` | `404` | customer tools | No customer with that id has bought from your program |
-| `CUSTOMER_BLOCKED` | `403` | orders, customer shipments, reward pack open | We can't sell to, ship for, or open reward packs for this customer. Don't retry. On a reward pack, the pack stays unopened |
+| `CUSTOMER_BLOCKED` | `403` | orders, customer shipments, reward pack open, battle create and join | We can't sell to, ship for, or open reward packs for this customer. Don't retry. On a reward pack, the pack stays unopened |
 | `CUSTOMER_UNAVAILABLE` | `403` | customer shipments | This customer's account is unavailable |
-| `CUSTOMER_CHECK_UNAVAILABLE` | `503` | orders, reward pack open | Non-crypto model: we couldn't check the customer just now. Nothing is charged; retry shortly (on an order, with the same `Idempotency-Key`) |
-| `CREDIT_LIMIT` | `402` | orders, customer shipments, reward pack open | It would take what you owe past your credit limit; the body has `owed` and `credit_limit`, plus `order_total` on orders and reward pack opens and `shipment_total` on shipments. Nothing is charged |
-| `CUSTOMER_DAILY_LIMIT` | `429` | orders | This customer hit their daily limit (UTC day); the body has `spent_today`, `limit`, `order_total` and `retry_after_seconds` |
-| `DAILY_LIMIT` | `429` | orders | Your program hit its daily limit; same fields |
+| `CUSTOMER_CHECK_UNAVAILABLE` | `503` | orders, reward pack open, battle create and join | Non-crypto model: we couldn't check the customer just now. Nothing is charged; retry shortly (on an order, with the same `Idempotency-Key`) |
+| `CREDIT_LIMIT` | `402` | orders, customer shipments, reward pack open, battle create and join | It would take what you owe past your credit limit; the body has `owed` and `credit_limit`, plus `order_total` on orders, reward pack opens and battle seats (the seat price) and `shipment_total` on shipments. Nothing is charged |
+| `CUSTOMER_DAILY_LIMIT` | `429` | orders, battle create and join | This customer hit their daily limit (UTC day); the body has `spent_today`, `limit`, `order_total` and `retry_after_seconds` |
+| `DAILY_LIMIT` | `429` | orders, battle create and join | Your program hit its daily limit; same fields |
+| `BATTLES_NOT_ENABLED` | `403` | battles | [Battles](/partner-api/v2/battles) aren't switched on for your program; ask your CatchBack contact |
+| `BATTLE_NOT_FOUND` | `404` | battle GET, join, bots, cancel | No battle with that `id` (or create `Idempotency-Key`) in your program |
+| `BATTLE_NOT_WAITING` | `409` | battle join, bots | The battle has already started or ended |
+| `BATTLE_FULL` | `409` | battle join, bots | Every seat is taken, or fewer seats are open than `count` |
+| `SEAT_TAKEN` | `409` | battle join | That seat is taken; send another, or none for the first open one |
+| `ALREADY_SEATED` | `409` | battle join | This customer already has a seat in this battle |
+| `BATTLE_NOT_CANCELLABLE` | `409` | battle cancel | The battle has started or ended, or another customer has joined it |
+| `HOUSE_UNAVAILABLE` | `503` | battle bots | House bots can't join right now; retry shortly with the same key |
+| `PACK_NOT_BATTLEABLE` | `400` | battle create | That pack can't be battled: sealed packs, the Starter, and packs off the battle list; the message lists those that can |
+| `OUT_OF_STOCK` | `409` | battle create, join, bots | A pack doesn't have enough cards for every seat right now; `pack_type` and `category` name it. Nothing is charged |
+| `BAD_PACKS` | `400` | battle create | `packs` isn't a list of 1-10 entries, or they hold more than 10 packs in total |
+| `BAD_SEATS` | `400` | battle create | `seats` isn't 2-4 |
+| `BAD_BOTS` | `400` | battle create | `bots` isn't 0 to `seats - 1` |
+| `BAD_SEAT` | `400` | battle create, join | `seat` isn't a seat of the battle |
+| `BAD_COUNT` | `400` | battle bots | `count` isn't a whole number from 1 to 3 |
 | `BAD_CARD` | `400` | customer card, customer sell-back | `card_id` isn't 1-128 characters of `A-Z a-z 0-9 _ . : -`. A well-formed id that isn't in this customer's vault is `404 CARD_NOT_IN_VAULT` |
 | `CARD_NOT_IN_VAULT` | `404` | customer card, customer sell-back | Your program didn't pull that card into this customer's vault; on Get a customer's card, also a card sold back or shipped since |
 | `SELLBACK_REFUSED` | the refusal's | customer sell-back | The sale was refused for a reason with no code of its own, for example the card was shipped or is on its way out; the message says why. Nothing is sold |
@@ -130,7 +145,7 @@ The errors every endpoint can return before it does anything else (`401`, `403`,
 | `CARDS_NOT_SHIPPABLE` | `409` | customer shipments | A card was pulled into this vault but can't ship now: sold back, already shipping, listed or on hold. On estimate and create, `cards` gives each one's `reason`; at the last step it means a card left the vault meanwhile. Nothing is charged |
 | `BAD_MIN_PAYOUT` | `400` | customer sell-back | `min_payout` isn't a non-negative number |
 | `BAD_EXPECTED_PAYOUT` | `400` | customer sell-back | `expected_payout` isn't a non-negative number, or was sent together with `min_payout` |
-| `BAD_UNIT_ID` | `400` | customer sell-back | `unit_id` isn't an order or unit id |
+| `BAD_UNIT_ID` | `400` | customer sell-back | `unit_id` isn't an order, unit or battle id |
 | `PULL_NOT_HELD` | `409` | customer sell-back | The `unit_id` names a pull that was never sold but has been replaced by a newer pull of the same card; sell the newer one (its `unit_id` is in the vault) |
 | `BAD_CARD_IDS` | `400` | customer shipments | `card_ids` isn't 1-10 distinct card ids from the vault |
 | `BAD_RATE` | `400` | customer shipments | `rate` is missing or isn't an object with string `carrier` and `token`. A well-formed rate the carrier doesn't offer is `409 RATE_UNAVAILABLE` |

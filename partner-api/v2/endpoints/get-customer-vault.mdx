@@ -37,7 +37,9 @@ Keep reading while `next_cursor` isn't `null`: only `next_cursor: null` means yo
         <ResponseField name="market_value_last_updated" type="string | null">When `market_value` was last set. Can be `null` for an item priced by hand.</ResponseField>
       </Expandable>
     </ResponseField>
-    <ResponseField name="order_id" type="string">The `order_id` (your `Idempotency-Key`) of the order that pulled it.</ResponseField>
+    <ResponseField name="order_id" type="string | null">The `order_id` (your `Idempotency-Key`) of the order that pulled it; `null` for a card won or kept in a [battle](/partner-api/v2/battles).</ResponseField>
+    <ResponseField name="battle_id" type="string">Only on a card won or kept in a battle: the battle's `id`.</ResponseField>
+    <ResponseField name="unit_id" type="string">The `id` of the order (or, on a multi-pack order, the unit) that pulled the card, or of the battle it came from. Send it as a [sell-back](/partner-api/v2/endpoints/sell-back-customer-card)'s `unit_id` to pin the sale to this pull.</ResponseField>
     <ResponseField name="pulled_at" type="string" />
     <ResponseField name="value_at_pull" type="number">The card's value when it was pulled, in dollars. Never changes; `card.market_value` is today's.</ResponseField>
     <ResponseField name="sellback" type="object">
@@ -91,6 +93,7 @@ curl "https://sandbox.catchbackcards.com/api/partner/v2/customers/user-1842/vaul
         "thumb_url": "https://..."
       },
       "order_id": "acme-ord-7f3a91",
+      "unit_id": "9c4e1a7b-2d3f-4e5a-8b6c-0d1e2f3a4b5c",
       "pulled_at": "2026-11-24T18:02:11.317Z",
       "value_at_pull": 31,
       "sellback": { "amount": 31, "rate": 1, "fresh": true, "fresh_until": "2026-11-24T18:07:11.317Z", "locked_until": "2026-12-01T18:02:11.317Z" }

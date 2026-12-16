@@ -112,7 +112,8 @@
             "group": "Non-crypto model",
             "pages": [
               "partner-api/v2/settlement",
-              "partner-api/v2/rewards"
+              "partner-api/v2/rewards",
+              "partner-api/v2/battles"
             ]
           },
           {
@@ -200,6 +201,17 @@
             ]
           },
           {
+            "group": "Battles",
+            "pages": [
+              "partner-api/v2/endpoints/create-battle",
+              "partner-api/v2/endpoints/list-battles",
+              "partner-api/v2/endpoints/get-battle",
+              "partner-api/v2/endpoints/join-battle",
+              "partner-api/v2/endpoints/add-battle-bots",
+              "partner-api/v2/endpoints/cancel-battle"
+            ]
+          },
+          {
             "group": "Sandbox",
             "pages": [
               "partner-api/v2/endpoints/sandbox-pay",
@@ -284,13 +296,24 @@
               "POST /api/partner/v2/customers/{customer}/shipments/estimate",
               "POST /api/partner/v2/customers/{customer}/shipments",
               "GET /api/partner/v2/customers/{customer}/shipments",
-      "POST /api/partner/v2/customers/{customer}/shipments/{id}/cancel",
+              "POST /api/partner/v2/customers/{customer}/shipments/{id}/cancel",
               "GET /api/partner/v2/customers/{customer}/rewards",
               "GET /api/partner/v2/customers/{customer}/reward-packs",
               "POST /api/partner/v2/customers/{customer}/reward-packs/{pack_id}/open",
               "POST /api/partner/v2/customers/{customer}/tier",
               "GET /api/partner/v2/leaderboard",
               "GET /api/partner/v2/settlement"
+            ]
+          },
+          {
+            "group": "Battles",
+            "pages": [
+              "POST /api/partner/v2/battles",
+              "GET /api/partner/v2/battles",
+              "GET /api/partner/v2/battles/{id}",
+              "POST /api/partner/v2/battles/{id}/join",
+              "POST /api/partner/v2/battles/{id}/bots",
+              "POST /api/partner/v2/battles/{id}/cancel"
             ]
           },
           {
@@ -309,6 +332,7 @@
               "WEBHOOK sellback.updated",
               "WEBHOOK nft_shipment.updated",
               "WEBHOOK reward.granted",
+              "WEBHOOK battle.updated",
               "WEBHOOK ping"
             ]
           },
