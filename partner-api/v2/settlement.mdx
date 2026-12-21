@@ -148,7 +148,7 @@ Send an `Idempotency-Key` header (optional, recommended), a new one per sell-bac
 1. [`POST /customers/{customer}/shipments/estimate`](#ship-estimate-then-create) with 1-10 `card_ids` (from the vault, one box) and an `address` returns `rates`, each with a `carrier`, `service`, `token`, `amount` (the postage), `insurance_premium`, `processing_fee` ($5.99 for each card) and `total`, the shipment's price. Every shipment is insured for the cards' full value, up to $10,000, so there is no insurance choice to make: the response's `cover_amount` is what it is insured for, null when the cards are worth $100 or less (not insured, and no `insurance_premium`). It also returns `address_validation`, the carrier's check of the address (`valid`, `corrected` with a "did you mean" `suggested_address`, `invalid` or `unverified`); the address must be in Latin script. See [What shipping costs](/partner-api/v2/shipping#what-shipping-costs), [Insurance](/partner-api/v2/shipping#insurance) and [Address checks and screening](/partner-api/v2/shipping#address-checks-and-screening).
 2. `POST /customers/{customer}/shipments` with the same `card_ids` and `address` (or the `suggested_address`, if your customer chose it), the chosen `rate: { carrier, token }`, `max_cost` (that rate's `total`) and, for a streetwear item sold by size, `sizes: { "<card_id>": "M" }`, plus an `Idempotency-Key` (shipment keys are per program: the same key for another customer is `422 IDEMPOTENCY_KEY_REUSED`). An address the carrier can't find is refused with `422 ADDRESS_INVALID`, and nothing is charged. The shipment's `total` (postage, any signature, insurance premium and card processing fee) goes on your statement as one `shipping` entry; past your credit limit it is refused with `402 CREDIT_LIMIT` (with `owed`, `credit_limit` and `shipment_total`). There is no daily limit on shipments. The response is the shipment, with its `id`.
 3. We ship within **3 business days** of the day the shipment was placed (US Pacific time, Monday to Friday, not counting US federal holidays). While a shipment waits for its label it carries `ship_by`, that last day as `YYYY-MM-DD`; it is `null` once the shipment moves on.
-4. Follow it with [`shipment.updated`](/partner-api/v2/webhooks#events) or `GET /customers/{customer}/shipments` (the customer's latest 100, newest first). To catch up on changes your receiver missed, across all your customers, use [`GET /customer-shipments`](/partner-api/v2/endpoints/list-customer-shipment-changes). `status` moves `processing` → `shipped` (with `carrier` and `tracking_number`) → `delivered`, or to `exception` or `returned` ([Shipment statuses](#shipment-statuses)). The first webhook, at `processing`, comes when the shipment is created, and each change after it sends another. Every shipment also carries `export_filing_required`, `signature_required` and `signature_cost`.
+4. Follow it with [`shipment.updated`](/partner-api/v2/webhooks#events), [`GET /customers/{customer}/shipments/{id}`](/partner-api/v2/endpoints/get-customer-shipment) (one shipment, by its `id` or the `Idempotency-Key` you created it with) or `GET /customers/{customer}/shipments` (the customer's latest 100, newest first). To catch up on changes your receiver missed, across all your customers, use [`GET /customer-shipments`](/partner-api/v2/endpoints/list-customer-shipment-changes). `status` moves `processing` → `shipped` (with `carrier` and `tracking_number`) → `delivered`, or to `exception` or `returned` ([Shipment statuses](#shipment-statuses)). The first webhook, at `processing`, comes when the shipment is created, and each change after it sends another. Every shipment also carries `export_filing_required`, `signature_required` and `signature_cost`.
    A shipment's times (`created_at`, `status_updated_at`, `shipped_at`, `delivered_at`) are ISO 8601 in UTC, written with a `+00:00` offset (`2026-12-09T18:43:42.613+00:00`) where most other times in this API end in `Z`. Both are the same instant: parse them as dates rather than comparing them as text.
 
 A rate that rose above `max_cost` since the estimate is refused with `PRICE_CHANGED`. A card refusal has one of two codes:
@@ -172,18 +172,138 @@ Such a parcel also needs a signature on delivery: the estimate has `signature_re
 
 ### Shipment statuses
 
-| `status` | Meaning |
-|---|---|
-| `pending` | Being created (only seen if you read it mid-create). |
-| `processing` | Created and charged; we're packing it. It also stays here while our team reviews the shipment ([recipient screening](/partner-api/v2/shipping#recipient-screening)). |
-| `shipped` | The carrier has it: `carrier`, `tracking_number` and `tracking_url` are set. |
-| `delivered` | The carrier marked it delivered (`delivered_at`). |
-| `exception` | The carrier reported a problem: a failed delivery attempt, a customs or address hold. It can still move on to `delivered` or `returned`. |
-| `returned` | The carrier is sending it back to us. We re-ship it or return the cards to the customer's vault ([below](#duties-undeliverable-parcels-and-returns)). |
-| `cancelled` | You [cancelled it](#cancel-a-shipment), or we did (it couldn't ship, or you asked us to). Its charge comes off your statement. |
-| `needs_review` | We couldn't confirm it went through (after `SHIPMENT_OUTCOME_UNKNOWN`). It is with our team; retry only with the same `Idempotency-Key`. If our team finds it never went through, it moves to `cancelled` (with `shipment.updated`) and its charge comes off your statement; a retry with the same key then returns it `cancelled`, so ship the cards again under a new key. |
+Every status a customer shipment can have, whether it sends `shipment.updated`, and the [sandbox](#in-the-sandbox) call that puts a shipment there ([`POST /sandbox/shipments/{id}`](/partner-api/v2/endpoints/sandbox-ship) with this body):
 
-Each change sends a [`shipment.updated`](/partner-api/v2/webhooks#events) webhook. In the sandbox, a shipment is marked `shipped` on its own about an hour after it is created and `delivered` about three hours later; [`POST /sandbox/shipments/{id}`](/partner-api/v2/endpoints/sandbox-ship) gets there sooner and plays the carrier's problems too: `exception` or `returned` (which puts the cards back in the customer's vault).
+| `status` | Meaning | Sends `shipment.updated` | Sandbox body |
+|---|---|---|---|
+| `pending` | Being created: you only see it if you read the shipment while its create call is still running. | Never | None: it lasts only while the create call runs (the simulator answers `409 NOT_CREATED` for one). |
+| `needs_review` | We couldn't confirm it went through (after `SHIPMENT_OUTCOME_UNKNOWN` or `SHIPMENT_NOT_CREATED`). It is with our team; retry only with the same `Idempotency-Key`. If our team finds it never went through, it moves to `cancelled` and its charge comes off your statement; a retry with the same key then returns it `cancelled`, so ship the cards again under a new key. | Never | `{ "status": "needs_review" }`, from `processing` before a label exists |
+| `processing` | Created and charged; we're packing it. It also stays here while our team reviews the shipment ([recipient screening](/partner-api/v2/shipping#recipient-screening)). | Yes, when it is created | None: every shipment starts here |
+| `shipped` | The carrier has it: `carrier`, `tracking_number` and `tracking_url` are set. | Yes | `{ "status": "shipped" }`, from `processing`, or from `returned` to re-ship it with a new `tracking_number` |
+| `delivered` | The carrier marked it delivered (`delivered_at`). | Yes | `{ "status": "delivered" }`, from `shipped` or `exception` |
+| `exception` | The carrier stopped trying: a failed delivery, a customs or address hold. `tracking_detail` is `delivery_exception`, with `exception_reason` when the carrier gave one. It can still move on to `delivered` or `returned`. | Yes | `{ "status": "exception" }`, or with `"exception_reason": "address_issue"`, from `shipped` |
+| `returned` | The carrier is sending it back to us. We re-ship it (back to `shipped`, new `tracking_number`) or return the cards to the customer's vault ([below](#duties-undeliverable-parcels-and-returns)). | Yes | `{ "status": "returned" }`, from `shipped` or `exception` |
+| `cancelled` | You [cancelled it](#cancel-a-shipment), or we did (it couldn't ship, or you asked us to). Its charge comes off your statement. | Yes | `{ "status": "cancelled" }` (our team cancelling it), from `processing` before a label exists, or from `needs_review`. Your own cancel is [Cancel a customer shipment](/partner-api/v2/endpoints/cancel-customer-shipment), as in production |
+
+While a parcel is `shipped`, the carrier's scans change its tracking fields without changing `status`, and each change sends `shipment.updated`:
+
+| What the carrier says | What the shipment shows | Sandbox body (from `shipped`) |
+|---|---|---|
+| Out for delivery | `status: "shipped"`, `tracking_detail: "out_for_delivery"` | `{ "status": "out_for_delivery" }` |
+| Delayed | `status: "shipped"`, `tracking_detail: "delayed"`, `delayed: true`, `expected_delivery` later than `original_expected_delivery` | `{ "status": "delayed" }` (moves `expected_delivery` two days later) |
+| A failed delivery attempt, still trying | `status: "shipped"`, `tracking_detail: "delivery_exception"`, `exception_reason` set | `{ "status": "delivery_exception" }` (reason `delivery_attempted`), or with `"exception_reason": "notice_left"`; sent again, it is another failed attempt with another webhook |
+
+So a delivery exception is one of two things: `status: "exception"` when the carrier has stopped, or `status: "shipped"` with `tracking_detail: "delivery_exception"` while it keeps trying. Both carry `exception_reason`. See [The tracking fields](/partner-api/v2/settlement#the-tracking-fields).
+
+<Note>
+`pending` and `needs_review` never send `shipment.updated`: neither has a shipping order behind it yet, and the webhook follows the shipping order.
+Read them with [Get a customer shipment](/partner-api/v2/endpoints/get-customer-shipment) (by the `shipment_id` an error gave you, or by your `Idempotency-Key`) or [List a customer's shipments](/partner-api/v2/endpoints/list-customer-shipments).
+The webhook does fire when such a shipment leaves that state: at `processing` once its order exists, or at `cancelled` when our team settles it as never sent.
+The catch-up feed, [`GET /customer-shipments`](/partner-api/v2/endpoints/list-customer-shipment-changes), lists the same changes the webhook sends, so it never lists them either.
+</Note>
+
+Every other change sends a [`shipment.updated`](/partner-api/v2/webhooks#events) webhook, and so does a change in tracking while the status stays the same (a new `tracking_number`, a new `expected_delivery` day, a new `tracking_detail`, each new failed delivery attempt). A shipment that changes twice between two of our webhook runs sends one event, with its latest state. In the sandbox, a shipment is marked `shipped` on its own about an hour after it is created and `delivered` about three hours after it shipped; [`POST /sandbox/shipments/{id}`](/partner-api/v2/endpoints/sandbox-ship) gets there sooner and reaches every other status and tracking detail, with the bodies in the tables above.
+
+### The tracking fields
+
+Every customer shipment carries these, in the create response, [Get a customer shipment](/partner-api/v2/endpoints/get-customer-shipment), the list, the catch-up feed and `shipment.updated`:
+
+| Field | Meaning |
+|---|---|
+| `carrier` | The carrier the label was bought from, else the one its tracking number names (`USPS`, `UPS`, `FedEx`, `DHL`); `null` only before a label exists |
+| `tracking_number`, `tracking_url` | The carrier's number and its own tracking page. A re-shipped parcel gets a new `tracking_number` |
+| `expected_delivery` | The carrier's current delivery date (`YYYY-MM-DD`), `null` until the carrier gives one |
+| `original_expected_delivery` | The first delivery date we were given for this parcel (`YYYY-MM-DD`). Later dates don't move it; a re-ship gives the new parcel its own |
+| `delayed` | `true` when `expected_delivery` is later than `original_expected_delivery`, or the carrier reports a delay; it stays `true` after delivery when the parcel arrived late |
+| `tracking_detail` | What the latest carrier scan says beyond `status`: `out_for_delivery`, `delayed` (the carrier reported a delay, with or without a new date) or `delivery_exception` (delivery is stopped until someone acts: a failed attempt, a notice left, an address problem, a lost parcel); `null` otherwise, and always `null` once delivered or returned |
+| `exception_reason` | With `tracking_detail: "delivery_exception"`, the carrier's reason code: `delivery_attempted`, `notice_left`, `address_issue`, `location_inaccessible`, `package_lost`, `package_undeliverable`, `package_unclaimed`, `package_disposed` or `return_to_sender`, or `null` when it gave none; otherwise `null` |
+| `items` | What is in the box: `card_id`, `name`, `grade` and `grading_company` for each item |
+
+What to tell your customer, from the webhook:
+
+| Tell your customer | When the shipment shows |
+|---|---|
+| It has shipped | `status: "shipped"`, with `carrier`, `tracking_number`, `tracking_url` and `expected_delivery` |
+| It is out for delivery | `tracking_detail: "out_for_delivery"` |
+| It is delayed | `delayed: true` (the new date is `expected_delivery`, the first one `original_expected_delivery`), or `tracking_detail: "delayed"` when the carrier gave no new date |
+| There is a delivery problem | `tracking_detail: "delivery_exception"` with `exception_reason`, while `status` is still `shipped` (the carrier keeps trying) or once it is `exception` (the carrier stopped) |
+| It was delivered | `status: "delivered"`, with `delivered_at` |
+| It is coming back | `status: "returned"` |
+
+A repeat of the same carrier scan sends nothing new; each new failed delivery attempt is a new event.
+
+### When a shipment is with our team
+
+Three errors leave a shipment with our team. These are their bodies.
+
+<Warning>
+Branch on `code` (and `needs_review`), never on `error`. The `error` text is for people and can change, and one code can come with different texts: `SHIPMENT_OUTCOME_UNKNOWN` has two, below.
+</Warning>
+
+None of the three can be triggered in the [sandbox](#in-the-sandbox): build their handling from these bodies.
+
+**`500 SHIPMENT_OUTCOME_UNKNOWN`**: we couldn't confirm what happened. When the shipping order may or may not have been created:
+
+```json
+{
+  "error": "We could not confirm whether this shipment went through. It is with our team; retrying with the same Idempotency-Key is safe and will not charge again.",
+  "code": "SHIPMENT_OUTCOME_UNKNOWN",
+  "shipment_id": "80ba23e1-58ae-45d1-ba15-f88fdea1fb52",
+  "needs_review": true
+}
+```
+
+When the shipping order was never created, but we couldn't confirm whether its postage went on your statement:
+
+```json
+{
+  "error": "We could not confirm the postage for this shipment. It is with our team; retrying with the same Idempotency-Key is safe and will not charge again.",
+  "code": "SHIPMENT_OUTCOME_UNKNOWN",
+  "shipment_id": "80ba23e1-58ae-45d1-ba15-f88fdea1fb52",
+  "needs_review": true
+}
+```
+
+Handle both the same way. A retry with the same `Idempotency-Key` never charges again. Until our team settles it, the retry answers `409 IDEMPOTENCY_IN_PROGRESS`:
+
+```json
+{
+  "error": "We could not confirm whether this shipment went through. It is with our team; do not resend it under a new key until you hear from us.",
+  "code": "IDEMPOTENCY_IN_PROGRESS",
+  "shipment_id": "80ba23e1-58ae-45d1-ba15-f88fdea1fb52",
+  "started_at": "2026-12-18T19:02:11.208+00:00",
+  "needs_review": true
+}
+```
+
+Once it is settled, the same retry answers `200` with the shipment and `idempotent_replay: true`: at `processing` (or later) if it went through, at `cancelled` if it never did. Meanwhile [Get a customer shipment](/partner-api/v2/endpoints/get-customer-shipment) shows it at `needs_review`.
+
+A shipment that ends up at `needs_review` after either error never sends `shipment.updated` at `processing` first: its create call answered with the error, and its first webhook comes when our team settles it, at `processing` if it went through or at `cancelled` if it never did.
+
+**`503 SHIPMENT_NOT_CREATED`**: the shipment did not go through and nothing ships, but we couldn't take its charge back off your statement yet. Our team does. `needs_review` is always `true`.
+
+```json
+{
+  "error": "The shipment did not go through. Its postage is being taken off your statement.",
+  "code": "SHIPMENT_NOT_CREATED",
+  "shipment_id": "80ba23e1-58ae-45d1-ba15-f88fdea1fb52",
+  "needs_review": true
+}
+```
+
+A retry with the same key answers `409 IDEMPOTENCY_IN_PROGRESS` as above until it is settled, then the shipment at `cancelled`. Ship the cards again under a new key.
+
+**`503 CANCEL_INCOMPLETE`** (from [Cancel a shipment](#cancel-a-shipment)): it is cancelled and its charge is off your statement, but its cards are not back in the vault yet. It has `shipment_id` and no `needs_review`.
+
+```json
+{
+  "error": "The shipment is cancelled and its charge is off your statement, but its cards are not back in the vault yet. They will be back within minutes; retrying this call finishes it now.",
+  "code": "CANCEL_INCOMPLETE",
+  "shipment_id": "80ba23e1-58ae-45d1-ba15-f88fdea1fb52"
+}
+```
+
+The `shipment.updated` webhook at `cancelled` is still sent, and we finish returning the cards on our own within minutes; retrying the same cancel finishes it at once.
 
 ### Duties, undeliverable parcels and returns
 
@@ -295,7 +415,7 @@ When CatchBack turns rewards on for your program, your customers earn XP on the 
 
 ## In the sandbox
 
-Get started's guide for this model runs every step against the sandbox: an order for a test customer, the vault, a sell-back, the statement, and a shipment. In the sandbox a shipment ships on its own about an hour after it is created and is delivered about three hours later; to move it sooner, or to test `"exception"` and `"returned"`, play our shipping team and the carrier with `POST /sandbox/shipments/{id}` and `{"status":"shipped"}`, then `"delivered"`, `"exception"` or `"returned"`, using the shipment's `id`. The sandbox prices insurance at a flat 1.7% of the insured value, so a $420 card's shipment is $22.98 ($9.85 + $7.14 + $5.99). An export over $2,500 is quoted one UPS rate, with a signature at $6.25 before the 15% ($7.19). The sandbox has no carrier address check: a street containing `INVALID` is `invalid`, a street written all in lowercase is `corrected`, and a recipient name containing `sanctioned` is held for review, staying `processing` ([details](/partner-api/v2/shipping#in-the-sandbox)).
+Get started's guide for this model runs every step against the sandbox: an order for a test customer, the vault, a sell-back, the statement, and a shipment. In the sandbox a shipment ships on its own about an hour after it is created and is delivered about three hours after it shipped. To move it sooner, or to reach any other status or tracking detail (`needs_review`, `exception`, `returned` and a re-ship, `cancelled` by our team, out for delivery, a delay, a failed delivery attempt), play our shipping team and the carrier with [`POST /sandbox/shipments/{id}`](/partner-api/v2/endpoints/sandbox-ship), using the shipment's `id` or its create `Idempotency-Key`: the body for each is in [Shipment statuses](#shipment-statuses). The sandbox prices insurance at a flat 1.7% of the insured value, so a $420 card's shipment is $22.98 ($9.85 + $7.14 + $5.99). An export over $2,500 is quoted one UPS rate, with a signature at $6.25 before the 15% ($7.19). The sandbox has no carrier address check: a street containing `INVALID` is `invalid`, a street written all in lowercase is `corrected` (street and city title-cased, state in capitals), and a recipient name containing `sanctioned` is held for review, staying `processing` ([details](/partner-api/v2/shipping#in-the-sandbox)).
 
 Sandbox stock is limited, so the sandbox takes cards back. A card left in a test customer's vault for 7 days is sold back for them at its current offer, exactly as [`POST /customers/{customer}/cards/{card_id}/sellback`](/partner-api/v2/endpoints/sell-back-customer-card) would: you get its `sellback.updated` event and a sell-back credit on your sandbox statement, and the card leaves the vault. A card shipped and marked shipped goes back a day later, with no event (you already have the shipment's). Another test customer may then pull the same card.
 

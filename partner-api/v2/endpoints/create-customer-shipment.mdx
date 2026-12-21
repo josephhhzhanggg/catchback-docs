@@ -52,8 +52,9 @@ The response is the shipment (`processing`) with its `id`, as the whole body. It
 </Note>
 
 <ResponseField name="id" type="string">The shipment. In the sandbox, pass it to [Move a shipment along](/partner-api/v2/endpoints/sandbox-ship).</ResponseField>
-<ResponseField name="status" type="string">`processing` once created; then `shipped` and `delivered`, or `exception` or `returned`. Also `pending` (being created), `cancelled` and `needs_review` (we couldn't confirm it; our team resolves it). Every status is in [Shipment statuses](/partner-api/v2/settlement#shipment-statuses).</ResponseField>
+<ResponseField name="status" type="string">`processing` once created; then `shipped` and `delivered`, or `exception` or `returned`. Also `pending` (being created), `cancelled` and `needs_review` (we couldn't confirm it; our team resolves it). `pending` and `needs_review` send no webhook: read them with [Get a customer shipment](/partner-api/v2/endpoints/get-customer-shipment). Every status is in [Shipment statuses](/partner-api/v2/settlement#shipment-statuses).</ResponseField>
 <ResponseField name="card_ids" type="string[]" />
+<ResponseField name="items" type="object[]">What is in the box, in `card_ids` order: `card_id`, `name`, `grade` and `grading_company` for each item.</ResponseField>
 <ResponseField name="carrier" type="string | null" />
 <ResponseField name="service" type="string | null" />
 <ResponseField name="service_token" type="string | null">The rate's `token`.</ResponseField>
@@ -67,20 +68,25 @@ The response is the shipment (`processing`) with its `id`, as the whole body. It
 <ResponseField name="tracking_number" type="string | null">Set once shipped.</ResponseField>
 <ResponseField name="tracking_url" type="string | null">The carrier's own tracking page.</ResponseField>
 <ResponseField name="created_at" type="string">ISO 8601 in UTC, written with a `+00:00` offset rather than `Z`. The same goes for `status_updated_at`, `shipped_at` and `delivered_at`: parse them as dates rather than comparing them as text.</ResponseField>
-<ResponseField name="status_updated_at" type="string | null" />
+<ResponseField name="ship_by" type="string | null">While `processing`: the last day it ships by, `YYYY-MM-DD`, 3 business days after the day it was placed. Null otherwise.</ResponseField>
+<ResponseField name="status_updated_at" type="string | null">When the shipment last changed; on the `201`, when it was created and charged. The same time the `processing` [`shipment.updated`](/partner-api/v2/webhooks#events) carries.</ResponseField>
 <ResponseField name="shipped_at" type="string | null" />
-<ResponseField name="expected_delivery" type="string | null">A `YYYY-MM-DD` date.</ResponseField>
+<ResponseField name="expected_delivery" type="string | null">The carrier's current delivery date, `YYYY-MM-DD`.</ResponseField>
+<ResponseField name="original_expected_delivery" type="string | null">The first delivery date we were given for this parcel, `YYYY-MM-DD`. Later dates don't move it; a re-shipped parcel gets its own.</ResponseField>
+<ResponseField name="delayed" type="boolean">`true` when the delivery date moved later, or the carrier reports a delay.</ResponseField>
+<ResponseField name="tracking_detail" type="string | null">`out_for_delivery`, `delayed` or `delivery_exception` while the parcel moves; null otherwise. See [The tracking fields](/partner-api/v2/settlement#the-tracking-fields).</ResponseField>
+<ResponseField name="exception_reason" type="string | null">With `delivery_exception`, the carrier's reason code; otherwise null.</ResponseField>
 <ResponseField name="delivered_at" type="string | null" />
 <ResponseField name="needs_review" type="boolean">Present and `true` when `status` is `needs_review`.</ResponseField>
 <ResponseField name="address_removed" type="boolean">Present and `true` once the address has been deleted.</ResponseField>
 <ResponseField name="idempotent_replay" type="boolean">Present and `true` on a replay.</ResponseField>
-<ResponseField name="address_validation" type="object">On the `201` only: the carrier's check of the address, as the estimate returns it.</ResponseField>
+<ResponseField name="address_validation" type="object">On a `201` that created the shipment: the carrier's check of the address, as the estimate returns it. Left out of a replay (`200`), and of the rare `201` that answers a create whose outcome we first couldn't confirm but then found went through, so read it as optional.</ResponseField>
 
 We never return the delivery address.
 
 ## Errors
 
-Nothing is created or charged on any refusal below, except `SHIPMENT_OUTCOME_UNKNOWN`.
+Nothing is created or charged on any refusal below, except `SHIPMENT_OUTCOME_UNKNOWN` (it may have been created) and `SHIPMENT_NOT_CREATED` (not created, but its charge is still being taken off your statement). The exact bodies of those two, and what a retry answers, are in [When a shipment is with our team](/partner-api/v2/settlement#when-a-shipment-is-with-our-team).
 
 | Status | Code | When |
 |---|---|---|
@@ -88,6 +94,7 @@ Nothing is created or charged on any refusal below, except `SHIPMENT_OUTCOME_UNK
 | `400` | | Any `400` of [Estimate a customer shipment](/partner-api/v2/endpoints/estimate-customer-shipment#errors) |
 | `400` | `BAD_RATE` | `rate` is missing or isn't an object with string `carrier` and `token` (a well-formed rate the carrier doesn't offer is `RATE_UNAVAILABLE`) |
 | `400` | `BAD_MAX_COST` | `max_cost` is missing, not positive or over 10,000 |
+| `400` | `PARTNER_GOODS` | An item is held by its brand partner: it ships from the partner, not through this API (it can still be sold back). Nothing is charged |
 | `400` | `SIZE_REQUIRED` | A streetwear item sold by size has no size in `sizes`; `items` lists each with its `sizes_in_stock` |
 | `402` | `CREDIT_LIMIT` | The shipment's cost would take what you owe past your credit limit; the body has `owed`, `credit_limit` and `shipment_total` |
 | `403` | `CUSTOMER_BLOCKED` | This customer may not ship cards |
@@ -102,10 +109,13 @@ Nothing is created or charged on any refusal below, except `SHIPMENT_OUTCOME_UNK
 | `409` | `IDEMPOTENCY_RETRY` | An earlier attempt with this key just failed and charged nothing; retry with the same key |
 | `422` | `ADDRESS_INVALID` | The carrier can't find the address; the body's `address_validation` has its `messages` and any `suggested_address`. Correct it and estimate again |
 | `422` | `IDEMPOTENCY_KEY_REUSED` | The key was already used in your program for a different shipment, including one for another customer |
-| `500` | `SHIPMENT_OUTCOME_UNKNOWN` | We couldn't confirm whether it went through; it is with our team (`shipment_id`, `needs_review`). Retrying with the same key is safe and never charges twice; don't resend under a new key |
+| `500` | `SHIPMENT_OUTCOME_UNKNOWN` | We couldn't confirm whether it went through; it is with our team (`shipment_id`, `needs_review: true`). It comes with one of two `error` texts, so branch on `code`. Retrying with the same key is safe and never charges twice: it answers `409 IDEMPOTENCY_IN_PROGRESS` until our team settles it. Don't resend under a new key. [Exact bodies](/partner-api/v2/settlement#when-a-shipment-is-with-our-team) |
+| `500` | | No `code`: it didn't go through and nothing was charged; retry with the same key. Unlike `SHIPMENT_OUTCOME_UNKNOWN`, nothing is with our team |
 | `502` | | We couldn't confirm the carrier rate; retry |
-| `503` | `SHIPMENT_NOT_CREATED` | It didn't go through, and its cost is being taken off your statement |
+| `503` | `SHIPMENT_NOT_CREATED` | It didn't go through and nothing ships, but its cost is still being taken off your statement; it is with our team (`shipment_id`, `needs_review: true`). A retry with the same key answers `409 IDEMPOTENCY_IN_PROGRESS` until it is settled, then the shipment at `cancelled` |
 | `503` | | It didn't go through and nothing was charged, or a check couldn't run; retry with the same key |
+
+Always branch on `code` (and `needs_review`), never on the `error` text. None of the `500` and `503` answers can be triggered in the sandbox.
 
 <RequestExample>
 ```bash cURL
@@ -128,6 +138,7 @@ curl -X POST https://sandbox.catchbackcards.com/api/partner/v2/customers/user-18
   "id": "80ba23e1-58ae-45d1-ba15-f88fdea1fb52",
   "status": "processing",
   "card_ids": ["838a5e7f-dc62-4618-ad4a-cf015de20536"],
+  "items": [{ "card_id": "838a5e7f-dc62-4618-ad4a-cf015de20536", "name": "Charizard ex", "grade": 10, "grading_company": "PSA" }],
   "carrier": "USPS",
   "service": "Priority Mail",
   "service_token": "sbx_usps_priority",
@@ -141,9 +152,14 @@ curl -X POST https://sandbox.catchbackcards.com/api/partner/v2/customers/user-18
   "tracking_number": null,
   "tracking_url": null,
   "created_at": "2026-11-24T18:20:02.114+00:00",
-  "status_updated_at": null,
+  "ship_by": "2026-11-30",
+  "status_updated_at": "2026-11-24T18:20:03.410+00:00",
   "shipped_at": null,
   "expected_delivery": null,
+  "original_expected_delivery": null,
+  "delayed": false,
+  "tracking_detail": null,
+  "exception_reason": null,
   "delivered_at": null,
   "address_validation": { "status": "valid", "messages": [], "suggested_address": null }
 }

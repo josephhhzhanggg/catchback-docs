@@ -143,13 +143,13 @@ The errors every endpoint can return before it does anything else (`401`, `403`,
 | `TERMS_CHANGED` | `409` | orders, reward pack open | Your pricing profile changed while the order was being placed. Nothing is charged: send it again |
 | `REWARD_PACK_UNAVAILABLE` | `503` | reward pack open | The pack can't open right now (restocking, or not on sale to your program at the moment); the body has `retryable: true`. Nothing is charged and the pack stays unopened: retry later |
 | `BAD_TIER` | `400` | tier | `tier` isn't one of `bronze`, `silver`, `gold`, `emerald`, `diamond`, `sapphire`, `ruby`, `obsidian` |
-| `SHIPMENT_OUTCOME_UNKNOWN` | `500` | customer shipments | We couldn't confirm it went through; it's with our team. Retrying with the same `Idempotency-Key` is safe and never charges twice |
-| `SHIPMENT_NOT_CREATED` | `503` | customer shipments | It didn't go through, and its charge is being taken off your statement; retry |
-| `BAD_SHIPMENT_ID` | `400` | customer shipment cancel | The shipment id isn't a UUID |
-| `SHIPMENT_NOT_FOUND` | `404` | customer shipment cancel | No shipment with that id for this customer |
+| `SHIPMENT_OUTCOME_UNKNOWN` | `500` | customer shipments | We couldn't confirm it went through; it's with our team (`shipment_id`, `needs_review: true`). Retrying with the same `Idempotency-Key` is safe and never charges twice: it answers `409 IDEMPOTENCY_IN_PROGRESS` until our team settles it. [Exact bodies](/partner-api/v2/settlement#when-a-shipment-is-with-our-team) |
+| `SHIPMENT_NOT_CREATED` | `503` | customer shipments | It didn't go through, and we couldn't take its charge back off your statement yet; it's with our team, who do (`shipment_id`, `needs_review: true`). Nothing ships. A retry with the same key answers `409 IDEMPOTENCY_IN_PROGRESS` until it is settled, then the shipment at `cancelled`; ship the cards again under a new key |
+| `BAD_SHIPMENT_ID` | `400` | customer shipment GET, cancel | `id` is neither a shipment id (a UUID) nor an `Idempotency-Key` (8-128 characters of `A-Z a-z 0-9 _ -`) |
+| `SHIPMENT_NOT_FOUND` | `404` | customer shipment GET, cancel | No shipment with that id or `Idempotency-Key` for this customer |
 | `SHIPMENT_NOT_CANCELLABLE` | `409` | customer shipment cancel | Its label has been bought, it has shipped, or it is with our team for review. Nothing changes; contact us |
 | `SHIPMENT_IN_PROGRESS` | `409` | customer shipment cancel | The shipment is still being created; retry the cancel shortly |
-| `CANCEL_INCOMPLETE` | `503` | customer shipment cancel | It is cancelled and its charge is off your statement, but its cards are not back in the vault yet; retry the same call to finish |
+| `CANCEL_INCOMPLETE` | `503` | customer shipment cancel | It is cancelled and its charge is off your statement, but its cards are not back in the vault yet (`shipment_id`, no `needs_review`). The `cancelled` webhook is still sent and we return the cards within minutes; retrying the same call finishes it at once |
 | `UNKNOWN_SHIPMENT` | `404` | shipment GET, renew, sandbox shipments | No such shipment in your program |
 | `NOT_PAID` | `409` | renew, burn | The shipping isn't paid yet |
 | `ALREADY_REDEEMED` | `409` | renew | The token (every token, on a multi-token shipment) was already burned and the box is shipping, or the grace period closed the box |
@@ -178,9 +178,11 @@ The errors every endpoint can return before it does anything else (`401`, `403`,
 | `BAD_AMOUNT` | `400` | sandbox payments | `amount` isn't a positive JSON number |
 | `ALREADY_PAID` | `409` | sandbox payments | The payment isn't awaiting payment any more; `status` says where it is |
 | `NOT_BURNED` | `409` | sandbox shipments | The shipment has no shipping order yet: burn it, then tick |
-| `NOT_CREATED` | `409` | sandbox shipments | Non-crypto model: that customer shipment was never created |
-| `NO_SHIPPING_ORDER` | `409` | sandbox shipments | The shipment has no shipping order yet; try again shortly |
-| `BAD_TRANSITION` | `409` | sandbox shipments | A shipment moves only forward: `processing` → `shipped` → `delivered`, `returned` or `exception`, and `exception` → `delivered` or `returned`; `status` says where it is. Sending its current status again is a no-op (`replay: true`) |
+| `NOT_CREATED` | `409` | sandbox shipments | Non-crypto model: that customer shipment is still `pending` (its create call hasn't finished) |
+| `NO_SHIPPING_ORDER` | `409` | sandbox shipments | The shipment has no shipping order |
+| `BAD_TRANSITION` | `409` | sandbox shipments | That step can't be taken from where the shipment is; `status` says where it is. The steps: `processing` → `shipped`, `needs_review` or `cancelled`; `shipped` → `delivered`, `returned`, `exception`, or a scan (`out_for_delivery`, `delayed`, `delivery_exception`, which leave it `shipped`); `exception` → `delivered` or `returned`; `returned` → `shipped` (a re-ship); `needs_review` → `cancelled`. `needs_review` and `cancelled` are Non-crypto only, and need a shipment with no label. Sending the step it is already at is a no-op (`replay: true`). Also sent when the shipment moved while your call ran. See [Move a shipment along](/partner-api/v2/endpoints/sandbox-ship) |
+| `BAD_STATUS` | `400` | sandbox shipments | `status` isn't one of the simulator's steps |
+| `BAD_EXCEPTION_REASON` | `400` | sandbox shipments | `exception_reason` sent with a step other than `exception` or `delivery_exception`, or not one of the carrier's reason codes |
 | `UNKNOWN_PROGRAM` | `404` | public pack feeds (`/api/partner-public/{program}/...`, no key) | No live partner program by that name |
 
 ## MCP server codes

@@ -16,6 +16,8 @@ No body. Until we buy the shipment's label, this cancels it:
 
 Once the label is bought, the shipment has shipped, or it is with our team for review, it can't be cancelled here (`409 SHIPMENT_NOT_CANCELLABLE`): contact us.
 
+A shipment our team is reviewing after [recipient screening](/partner-api/v2/shipping#recipient-screening) reads as `processing` on [Get a customer shipment](/partner-api/v2/endpoints/get-customer-shipment) and the list, but cancel answers `409 SHIPMENT_NOT_CANCELLABLE` with "it is with our team for review". That is expected: the review is not shown as its own status. If it can't ship, we cancel it and you get `shipment.updated` at `cancelled`.
+
 The call is safe to retry. A repeat answers the same cancelled shipment with `idempotent_replay: true` and refunds nothing more, so no `Idempotency-Key` is needed.
 
 <ParamField path="customer" type="string" required>
@@ -38,12 +40,12 @@ The call is safe to retry. A repeat answers the same cancelled shipment with `id
 |---|---|---|
 | `400` | `NOT_PARTNER_SETTLED` | Your program pays through customer wallets |
 | `400` | `BAD_CUSTOMER` | `customer` isn't 1-128 characters of `A-Z a-z 0-9 _ . : -`, or is only dots, or starts with `pool:` |
-| `400` | `BAD_SHIPMENT_ID` | `id` isn't a shipment id (a UUID) |
+| `400` | `BAD_SHIPMENT_ID` | `id` is neither a shipment id (a UUID) nor an `Idempotency-Key` (8-128 characters of `A-Z a-z 0-9 _ -`) |
 | `404` | `CUSTOMER_NOT_FOUND` | No customer with that id has bought from your program |
-| `404` | `SHIPMENT_NOT_FOUND` | No shipment with that id for this customer |
+| `404` | `SHIPMENT_NOT_FOUND` | No shipment with that id or `Idempotency-Key` for this customer |
 | `409` | `SHIPMENT_NOT_CANCELLABLE` | Its label has been bought, it has shipped, or it is with our team for review. Nothing changes; contact us |
 | `409` | `SHIPMENT_IN_PROGRESS` | It is still being created; retry the cancel shortly |
-| `503` | `CANCEL_INCOMPLETE` | It is cancelled and its charge is off your statement, but its cards are not back in the vault yet. Retry the same call to finish (`shipment_id` names it) |
+| `503` | `CANCEL_INCOMPLETE` | It is cancelled and its charge is off your statement, but its cards are not back in the vault yet (`shipment_id` names it; no `needs_review`). The `cancelled` webhook is still sent and we return the cards within minutes; retrying the same call finishes it at once. It can't be triggered in the sandbox: [exact body](/partner-api/v2/settlement#when-a-shipment-is-with-our-team) |
 
 <RequestExample>
 ```bash cURL
@@ -58,6 +60,7 @@ curl -X POST https://sandbox.catchbackcards.com/api/partner/v2/customers/user-18
   "id": "80ba23e1-58ae-45d1-ba15-f88fdea1fb52",
   "status": "cancelled",
   "card_ids": ["838a5e7f-dc62-4618-ad4a-cf015de20536"],
+  "items": [{ "card_id": "838a5e7f-dc62-4618-ad4a-cf015de20536", "name": "Charizard ex", "grade": 10, "grading_company": "PSA" }],
   "carrier": "USPS",
   "service": "Priority Mail",
   "service_token": "sbx_usps_priority",
@@ -71,9 +74,14 @@ curl -X POST https://sandbox.catchbackcards.com/api/partner/v2/customers/user-18
   "tracking_number": null,
   "tracking_url": null,
   "created_at": "2026-11-24T18:20:02.114+00:00",
+  "ship_by": null,
   "status_updated_at": "2026-11-24T18:31:40.208+00:00",
   "shipped_at": null,
   "expected_delivery": null,
+  "original_expected_delivery": null,
+  "delayed": false,
+  "tracking_detail": null,
+  "exception_reason": null,
   "delivered_at": null,
   "refunded": 22.98
 }

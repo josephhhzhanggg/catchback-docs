@@ -1781,8 +1781,10 @@ paths:
     get:
       tags: [Shipments]
       operationId: getShipment
-      summary: Get a shipment
+      summary: Get a wallet shipment
       description: |-
+        **Crypto Wallet programs only.** On the Non-crypto model use Get a customer shipment (`GET /customers/{customer}/shipments/{id}`), a different object.
+
         One shipment: its burn details once paid, then the box's tracking. `{id}` is a `shipment_id`, any `quote_id` (a token in a multi-token shipment returns its whole shipment), or the `Idempotency-Key` you created the shipment with.
 
         Once the shipping payment settles, `status` becomes `ready` and each token's `burn` holds what the holder burns it with: on EVM the signed quote for `burnWithQuote` (`kind` 2, `amount` "0"), on Solana a fresh transaction built on every GET (fetch it right before signing). The burn window is 24 hours from payment (`expires_at`), shared by every token in the shipment. We never return the delivery address or the shipping label, and never the `payment`: replay the create POST to get it.
@@ -2236,7 +2238,7 @@ paths:
 
         The response is the shipment (`processing`), with its `id`, as the whole body: unlike Create an order (`{ order }`) or Sell back a customer's card (`{ sellback }`), it is not wrapped. It then moves to `shipped` (with `carrier` and `tracking_number`) and `delivered`, or to `exception` or `returned`: follow it with List a customer's shipments or the `shipment.updated` webhook. Every recipient is screened against US government restricted-party lists; a shipment under review stays `processing`, and one that can't ship is cancelled and taken off your statement. A replay with the same `Idempotency-Key` answers `200` with the shipment as it stands now and `idempotent_replay: true`, and never charges twice. There is no daily limit on shipments. Until its label is bought you can cancel it with Cancel a customer shipment. [Non-crypto model](/partner-api/v2/settlement).
       parameters:
-        - $ref: '#/components/parameters/Customer'
+        - $ref: '#/components/parameters/Customer'  # path parameter
         - $ref: '#/components/parameters/CustomerShipmentIdempotencyKey'
       requestBody:
         required: true
@@ -2250,20 +2252,21 @@ paths:
               max_cost: 22.98
       responses:
         '201':
-          description: Created. The shipment's total is on your statement.
+          description: Created. The shipment's total is on your statement. `address_validation` is on a `201` that created the shipment; it is left out of the rare `201` that answers a create whose outcome we first couldn't confirm but then found went through.
           content:
             application/json:
               schema:
                 allOf:
                   - $ref: '#/components/schemas/CustomerShipment'
                   - type: object
-                    required: [address_validation]
                     properties:
                       address_validation: { $ref: '#/components/schemas/AddressValidation' }
               example:
                 id: 80ba23e1-58ae-45d1-ba15-f88fdea1fb52
                 status: processing
                 card_ids: [838a5e7f-dc62-4618-ad4a-cf015de20536]
+                items:
+                  - { card_id: 838a5e7f-dc62-4618-ad4a-cf015de20536, name: Charizard ex, grade: 10, grading_company: PSA }
                 carrier: USPS
                 service: Priority Mail
                 service_token: sbx_usps_priority
@@ -2277,9 +2280,14 @@ paths:
                 tracking_number: null
                 tracking_url: null
                 created_at: '2026-11-24T18:20:02.114+00:00'
-                status_updated_at: null
+                ship_by: '2026-11-30'
+                status_updated_at: '2026-11-24T18:20:03.410+00:00'
                 shipped_at: null
                 expected_delivery: null
+                original_expected_delivery: null
+                delayed: false
+                tracking_detail: null
+                exception_reason: null
                 delivered_at: null
                 address_validation: { status: valid, messages: [], suggested_address: null }
         '200':
@@ -2300,6 +2308,7 @@ paths:
             - `BAD_RATE`: `rate` isn't the `carrier` and `token` of a rate from the estimate.
             - `BAD_MAX_COST`: `max_cost` is missing, not positive or over 10,000.
             - `SIZE_REQUIRED`: a streetwear item sold by size has no size in `sizes`; `items` lists each with its `sizes_in_stock`.
+            - `PARTNER_GOODS`: an item is held by its brand partner and ships from the partner, not through this API. Nothing is charged.
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
@@ -2352,12 +2361,22 @@ paths:
               example: { error: Too many requests. Slow down., code: RATE_LIMITED, retry_after_seconds: 23 }
         '500':
           description: |-
-            - `SHIPMENT_OUTCOME_UNKNOWN`: we couldn't confirm whether the shipment went through; it is with our team (`shipment_id`, `needs_review`). Retrying with the same `Idempotency-Key` is safe and never charges twice. Don't resend under a new key.
-            - No `code`: our fault; retry with the same `Idempotency-Key`.
+            - `SHIPMENT_OUTCOME_UNKNOWN`: we couldn't confirm whether the shipment went through; it is with our team (`shipment_id`, `needs_review` always `true`). Retrying with the same `Idempotency-Key` is safe and never charges twice: it answers `409 IDEMPOTENCY_IN_PROGRESS` (with `shipment_id`, `started_at` and `needs_review: true`) until our team settles it, then `200` with the shipment and `idempotent_replay: true`. Don't resend under a new key. Read it meanwhile with Get a customer shipment. It comes with one of two `error` texts (the second: `We could not confirm the postage for this shipment...`), so branch on `code`, never on `error`.
+            - No `code`: the shipment didn't go through and nothing was charged; nothing is with our team. Retry with the same `Idempotency-Key`.
+            Neither can be triggered in the sandbox.
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
-              example: { error: 'We could not confirm whether this shipment went through. It is with our team; retrying with the same Idempotency-Key is safe and will not charge again.', code: SHIPMENT_OUTCOME_UNKNOWN, shipment_id: 80ba23e1-58ae-45d1-ba15-f88fdea1fb52, needs_review: true }
+              examples:
+                outcome_unknown:
+                  summary: Outcome unknown, with our team
+                  value: { error: 'We could not confirm whether this shipment went through. It is with our team; retrying with the same Idempotency-Key is safe and will not charge again.', code: SHIPMENT_OUTCOME_UNKNOWN, shipment_id: 80ba23e1-58ae-45d1-ba15-f88fdea1fb52, needs_review: true }
+                postage_unknown:
+                  summary: Postage unknown, with our team
+                  value: { error: 'We could not confirm the postage for this shipment. It is with our team; retrying with the same Idempotency-Key is safe and will not charge again.', code: SHIPMENT_OUTCOME_UNKNOWN, shipment_id: 80ba23e1-58ae-45d1-ba15-f88fdea1fb52, needs_review: true }
+                not_charged:
+                  summary: Nothing charged
+                  value: { error: The shipment did not go through and nothing was charged. Please try again. }
         '502':
           description: We couldn't confirm the carrier rate (no `code`). Nothing was charged; retry.
           content:
@@ -2366,12 +2385,18 @@ paths:
               example: { error: Could not confirm the carrier rate. Please try again. }
         '503':
           description: |-
-            - `SHIPMENT_NOT_CREATED`: the shipment didn't go through and its charge is being taken off your statement (`needs_review`).
+            - `SHIPMENT_NOT_CREATED`: the shipment didn't go through and nothing ships, but we couldn't take its charge back off your statement yet; it is with our team, who do (`shipment_id`, `needs_review` always `true`). A retry with the same `Idempotency-Key` answers `409 IDEMPOTENCY_IN_PROGRESS` until it is settled, then the shipment at `cancelled`: ship the cards again under a new key.
             - No `code`: the shipment didn't go through and nothing was charged, or we couldn't run a check; retry with the same `Idempotency-Key`. Or `AUTH_UNAVAILABLE`.
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
-              example: { error: The shipment did not go through and nothing was charged. Please try again. }
+              examples:
+                not_created:
+                  summary: Not created, with our team
+                  value: { error: The shipment did not go through. Its postage is being taken off your statement., code: SHIPMENT_NOT_CREATED, shipment_id: 80ba23e1-58ae-45d1-ba15-f88fdea1fb52, needs_review: true }
+                retry:
+                  summary: Nothing charged
+                  value: { error: The shipment did not go through and nothing was charged. Please try again. }
     get:
       tags: [Customers]
       operationId: listCustomerShipments
@@ -2402,6 +2427,8 @@ paths:
                   - id: 80ba23e1-58ae-45d1-ba15-f88fdea1fb52
                     status: shipped
                     card_ids: [838a5e7f-dc62-4618-ad4a-cf015de20536]
+                    items:
+                      - { card_id: 838a5e7f-dc62-4618-ad4a-cf015de20536, name: Charizard ex, grade: 10, grading_company: PSA }
                     carrier: USPS
                     service: Priority Mail
                     service_token: sbx_usps_priority
@@ -2415,14 +2442,94 @@ paths:
                     tracking_number: '9400111899223344556677'
                     tracking_url: 'https://tools.usps.com/go/TrackConfirmAction?tRef=fullpage&tLc=2&text28777=&tLabels=9400111899223344556677'
                     created_at: '2026-11-24T18:20:02.114+00:00'
+                    ship_by: null
                     status_updated_at: '2026-11-25T15:02:40+00:00'
                     shipped_at: '2026-11-25T15:02:40+00:00'
                     expected_delivery: '2026-11-28'
+                    original_expected_delivery: '2026-11-28'
+                    delayed: false
+                    tracking_detail: null
+                    exception_reason: null
                     delivered_at: null
         '400': { $ref: '#/components/responses/CustomerBadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/CustomerNotFound' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+        '500': { $ref: '#/components/responses/ServerError' }
+        '503': { $ref: '#/components/responses/AuthUnavailable' }
+  /api/partner/v2/customers/{customer}/shipments/{id}:
+    get:
+      tags: [Customers]
+      operationId: getCustomerShipment
+      summary: Get a customer shipment
+      description: |-
+        **non-crypto programs only.** [Non-crypto model](/partner-api/v2/settlement). On the Crypto Wallet model use Get a wallet shipment (`GET /shipments/{id}`), a different object.
+
+        One of the customer's shipments, by its `id` or the `Idempotency-Key` you created it with, in exactly the shape of one item of List a customer's shipments (and of `data.shipment` in `shipment.updated`, which adds `customer`). The response is the shipment itself, not wrapped. Never the address.
+
+        Every status reads here, including `pending` (its create call is still running) and `needs_review` (it is with our team). Those two never send `shipment.updated`, so read them here: for example the `shipment_id` that `SHIPMENT_OUTCOME_UNKNOWN` or `SHIPMENT_NOT_CREATED` returned, or your `Idempotency-Key` when the create call never answered.
+      parameters:
+        - $ref: '#/components/parameters/Customer'
+        - name: id
+          in: path
+          required: true
+          description: The customer shipment's `id`, or the `Idempotency-Key` you created it with. A UUID matches our `id` first, then a UUID-shaped key. Only this customer's shipments match.
+          schema: { type: string, pattern: '^[A-Za-z0-9_-]{8,128}$' }
+          example: 80ba23e1-58ae-45d1-ba15-f88fdea1fb52
+      responses:
+        '200':
+          description: The shipment.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CustomerShipment' }
+              example:
+                id: 80ba23e1-58ae-45d1-ba15-f88fdea1fb52
+                status: shipped
+                card_ids: [838a5e7f-dc62-4618-ad4a-cf015de20536]
+                items:
+                  - { card_id: 838a5e7f-dc62-4618-ad4a-cf015de20536, name: Charizard ex, grade: 10, grading_company: PSA }
+                carrier: USPS
+                service: Priority Mail
+                service_token: sbx_usps_priority
+                cost: 22.98
+                cover_amount: 420
+                insurance_cost: 7.14
+                signature_cost: 0
+                export_filing_required: false
+                signature_required: false
+                destination_country: US
+                tracking_number: '9400111899223344556677'
+                tracking_url: 'https://tools.usps.com/go/TrackConfirmAction?tRef=fullpage&tLc=2&text28777=&tLabels=9400111899223344556677'
+                created_at: '2026-12-18T19:02:11.208+00:00'
+                ship_by: null
+                status_updated_at: '2026-12-19T15:02:40.114+00:00'
+                shipped_at: '2026-12-19T15:02:40.114+00:00'
+                expected_delivery: '2026-12-22'
+                original_expected_delivery: '2026-12-22'
+                delayed: false
+                tracking_detail: null
+                exception_reason: null
+                delivered_at: null
+        '400':
+          description: |-
+            - `NOT_PARTNER_SETTLED`: your program pays through customer wallets; use Get a wallet shipment.
+            - `BAD_CUSTOMER`: `customer` isn't 1-128 characters of `A-Za-z0-9_.:-`, or is only dots, or starts with `pool:`.
+            - `BAD_SHIPMENT_ID`: `id` is neither a UUID nor 8-128 characters of `A-Za-z0-9_-`.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+              example: { error: id must be the shipment id or the Idempotency-Key it was created with, code: BAD_SHIPMENT_ID }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404':
+          description: |-
+            - `CUSTOMER_NOT_FOUND`: no customer with that id has bought from your program.
+            - `SHIPMENT_NOT_FOUND`: no shipment with that id or `Idempotency-Key` for this customer.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+              example: { error: No shipment with that id for this customer., code: SHIPMENT_NOT_FOUND }
         '429': { $ref: '#/components/responses/RateLimited' }
         '500': { $ref: '#/components/responses/ServerError' }
         '503': { $ref: '#/components/responses/AuthUnavailable' }
@@ -2463,6 +2570,8 @@ paths:
                 id: 80ba23e1-58ae-45d1-ba15-f88fdea1fb52
                 status: cancelled
                 card_ids: [838a5e7f-dc62-4618-ad4a-cf015de20536]
+                items:
+                  - { card_id: 838a5e7f-dc62-4618-ad4a-cf015de20536, name: Charizard ex, grade: 10, grading_company: PSA }
                 carrier: USPS
                 service: Priority Mail
                 service_token: sbx_usps_priority
@@ -2476,20 +2585,25 @@ paths:
                 tracking_number: null
                 tracking_url: null
                 created_at: '2026-11-24T18:20:02.114+00:00'
+                ship_by: null
                 status_updated_at: '2026-11-24T18:31:40.208+00:00'
                 shipped_at: null
                 expected_delivery: null
+                original_expected_delivery: null
+                delayed: false
+                tracking_detail: null
+                exception_reason: null
                 delivered_at: null
                 refunded: 22.98
         '400':
           description: |-
             - `NOT_PARTNER_SETTLED`: your program pays through customer wallets; contact CatchBack support to cancel a wallet shipment.
             - `BAD_CUSTOMER`: `customer` isn't 1-128 characters of `A-Za-z0-9_.:-`, or is only dots, or starts with `pool:`.
-            - `BAD_SHIPMENT_ID`: `id` isn't a shipment id (a UUID).
+            - `BAD_SHIPMENT_ID`: `id` is neither a UUID nor 8-128 characters of `A-Za-z0-9_-` (a shipment id or the `Idempotency-Key` it was created with).
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
-              example: { error: id is not a shipment id, code: BAD_SHIPMENT_ID }
+              example: { error: id must be the shipment id or the Idempotency-Key it was created with, code: BAD_SHIPMENT_ID }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404':
@@ -2513,12 +2627,12 @@ paths:
         '500': { $ref: '#/components/responses/ServerError' }
         '503':
           description: |-
-            - `CANCEL_INCOMPLETE`: it is cancelled and its charge is off your statement, but its cards are not back in the vault yet. Retry the same call to finish (`shipment_id` names it).
+            - `CANCEL_INCOMPLETE`: it is cancelled and its charge is off your statement, but its cards are not back in the vault yet (`shipment_id` names it; there is no `needs_review`). The `shipment.updated` webhook at `cancelled` is still sent, and we finish returning the cards on our own within minutes; retrying the same call finishes it at once. It can't be triggered in the sandbox.
             - `AUTH_UNAVAILABLE`.
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
-              example: { error: 'The shipment is cancelled and its charge is off your statement, but its cards are not back in the vault yet. Retry this call to finish.', code: CANCEL_INCOMPLETE, shipment_id: 80ba23e1-58ae-45d1-ba15-f88fdea1fb52 }
+              example: { error: 'The shipment is cancelled and its charge is off your statement, but its cards are not back in the vault yet. They will be back within minutes; retrying this call finishes it now.', code: CANCEL_INCOMPLETE, shipment_id: 80ba23e1-58ae-45d1-ba15-f88fdea1fb52 }
   /api/partner/v2/customer-shipments:
     get:
       tags: [Customers]
@@ -2562,6 +2676,8 @@ paths:
                     customer: user-1842
                     status: shipped
                     card_ids: [838a5e7f-dc62-4618-ad4a-cf015de20536]
+                    items:
+                      - { card_id: 838a5e7f-dc62-4618-ad4a-cf015de20536, name: Charizard ex, grade: 10, grading_company: PSA }
                     carrier: USPS
                     service: Priority Mail
                     service_token: sbx_usps_priority
@@ -2579,6 +2695,10 @@ paths:
                     status_updated_at: '2026-11-25T15:02:40+00:00'
                     shipped_at: '2026-11-25T15:02:40+00:00'
                     expected_delivery: '2026-11-28'
+                    original_expected_delivery: '2026-11-28'
+                    delayed: false
+                    tracking_detail: null
+                    exception_reason: null
                     delivered_at: null
                 next_cursor: WyIyMDI2LTExLTI1VDE1OjAyOjQwKzAwOjAwIiwiODBiYTIzZTEtNThhZS00NWQxLWJhMTUtZjg4ZmRlYTFmYjUyIl0
                 has_more: false
@@ -3473,17 +3593,25 @@ paths:
       description: |-
         **Sandbox only: `404` in production.**
 
-        Plays our shipping team and the carrier, so you can build and test your tracking screens. `shipped` marks a burned shipment shipped, with a test USPS tracking number, a tracking link, `shipped_at` and an `expected_delivery` three days out; `delivered` then sets `delivered_at`. A shipped shipment also takes `exception` (a failed delivery attempt or a hold) or `returned` (on its way back to us), and an `exception` can still move on to `delivered` or `returned`. Read the result with Get a shipment. It also delivers any webhooks the change produced.
+        Plays our shipping team and the carrier through every shipment status and tracking detail, so you can build and test your tracking screens. Each step runs the code the real change runs, so it sends the webhook a real one would, and the call delivers any webhooks it produced before it answers.
 
-        On a non-crypto program, `{id}` is a customer shipment's `id` from Create a customer shipment (there is nothing to burn); read the result with List a customer's shipments. A shipment marked `returned` puts its cards back in the customer's vault.
+        Steps (`status`, and where from):
+        - `shipped`: from `processing`, with a test USPS tracking number, a tracking link, `shipped_at` and an `expected_delivery` three days out; or from `returned`, a re-ship with a new `tracking_number` (its cards leave the vault again; `409 CARDS_NOT_IN_VAULT` if one no longer is there).
+        - `delivered` or `returned`: from `shipped` or `exception`. In the sandbox `returned` puts the cards back in the customer's vault.
+        - `exception`: from `shipped`, the carrier stopping (`tracking_detail: delivery_exception`, with `exception_reason` when sent).
+        - `out_for_delivery`, `delayed` (`expected_delivery` two days later) or `delivery_exception` (`exception_reason`, default `delivery_attempted`): scans on a `shipped` parcel; its `status` stays `shipped` and `tracking_detail` changes. Each `delivery_exception` is another failed attempt.
+        - `needs_review` (non-crypto programs): from `processing` before a label exists, as after `SHIPMENT_OUTCOME_UNKNOWN`; its cards go back to the vault, its charge stays on your statement, and, as in production, no webhook is sent. It is not an exact copy of production: here the create already answered `201` and sent `processing`, while in production a shipment that ends up at `needs_review` answered its create with `SHIPMENT_OUTCOME_UNKNOWN` or `SHIPMENT_NOT_CREATED` and never sends `processing` first.
+        - `cancelled` (non-crypto programs): from `processing` before a label exists, or from `needs_review`: our team cancelling it; its cards go back to the vault, its charge comes off your statement, and `shipment.updated` goes out at `cancelled`.
 
-        You don't have to call this: the sandbox also marks every shipment `shipped` about an hour after it is created and `delivered` about three hours after that, sending `shipment.updated` each time. Call it to get there sooner, or to test `returned` and `exception`.
+        `pending` can't be simulated: it lasts only while a create call runs. Nor can a failing create or cancel: `500 SHIPMENT_OUTCOME_UNKNOWN`, `503 SHIPMENT_NOT_CREATED` and `503 CANCEL_INCOMPLETE` only happen in production. Sending the step a shipment is already at changes nothing and answers `200` with `replay: true`.
+
+        On a non-crypto program, `{id}` is a customer shipment's `id` from Create a customer shipment, or the `Idempotency-Key` you created it with (there is nothing to burn); read the result with Get a customer shipment. You don't have to call this: the sandbox also marks every created shipment `shipped` about an hour after it is created and `delivered` about three hours after it shipped, sending the webhook each time.
       parameters:
         - name: id
           in: path
           required: true
-          description: A `shipment_id` (a UUID) or any token's `quote_id` (`0x` + 64 hex). On a non-crypto program, a customer shipment's `id` (a UUID).
-          schema: { type: string, pattern: '^(0x[0-9a-f]{64}|[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$' }
+          description: A `shipment_id` (a UUID) or any token's `quote_id` (`0x` + 64 hex). On a non-crypto program, a customer shipment's `id` (a UUID) or the `Idempotency-Key` it was created with (8-128 characters of `A-Za-z0-9_-`).
+          schema: { type: string, minLength: 8, maxLength: 128 }
           example: 7e2a91c4-5b0d-4f3e-8a6c-1d9b0e2f4a73
       requestBody:
         required: true
@@ -3493,8 +3621,15 @@ paths:
               type: object
               required: [status]
               properties:
-                status: { type: string, enum: [shipped, delivered, returned, exception] }
-            example: { status: shipped }
+                status: { type: string, enum: [shipped, delivered, returned, exception, out_for_delivery, delayed, delivery_exception, needs_review, cancelled], description: '`needs_review` and `cancelled` on non-crypto programs only.' }
+                exception_reason: { type: string, enum: [delivery_attempted, notice_left, address_issue, location_inaccessible, package_lost, package_undeliverable, package_unclaimed, package_disposed, return_to_sender], description: 'With `exception` or `delivery_exception` only. It comes back as the shipment''s `exception_reason`.' }
+            examples:
+              shipped:
+                summary: Ship it
+                value: { status: shipped }
+              failed_attempt:
+                summary: A failed delivery attempt
+                value: { status: delivery_exception, exception_reason: notice_left }
       responses:
         '200':
           description: Done.
@@ -3505,16 +3640,19 @@ paths:
                 required: [ok, status, webhooks]
                 properties:
                   ok: { type: boolean, const: true }
-                  status: { type: string, enum: [shipped, delivered, returned, exception], description: 'The status you set.' }
-                  replay: { type: boolean, const: true, description: 'Present when the shipment already had that status; nothing changed.' }
+                  status: { type: string, enum: [shipped, delivered, returned, exception, out_for_delivery, delayed, delivery_exception, needs_review, cancelled], description: 'The step taken.' }
+                  replay: { type: boolean, const: true, description: 'Present when the shipment was already there; nothing changed.' }
                   webhooks: { $ref: '#/components/schemas/SandboxWebhookDeliveries' }
               example: { ok: true, status: shipped, webhooks: { delivered: 1, retrying: 0 } }
         '400':
-          description: '`status` isn''t `shipped`, `delivered`, `returned` or `exception` (no `code`).'
+          description: |-
+            - `BAD_STATUS`: `status` isn't one of the steps.
+            - `BAD_EXCEPTION_REASON`: `exception_reason` sent with another step, or not one of the reasons.
+            - `NOT_PARTNER_SETTLED`: `needs_review` or `cancelled` on a Crypto Wallet program.
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
-              example: { error: "status must be 'shipped', 'delivered', 'returned' or 'exception'" }
+              example: { error: "status must be one of 'shipped', 'delivered', 'returned', 'exception', 'out_for_delivery', 'delayed', 'delivery_exception', 'needs_review', 'cancelled'", code: BAD_STATUS }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404':
@@ -3528,13 +3666,14 @@ paths:
         '409':
           description: |-
             - `NOT_BURNED`: the shipment has no shipping order yet: burn every token, then tick.
-            - `NOT_CREATED`: non-crypto program: that customer shipment was never created (it was refused, or is still being created).
-            - `NO_SHIPPING_ORDER`: the shipment has no shipping order yet; try again shortly.
-            - `BAD_TRANSITION`: a shipment only moves forward: `processing` → `shipped` → `delivered`, `returned` or `exception`, and `exception` → `delivered` or `returned`; `status` says where it is. Sending the status it already has changes nothing and answers `200` with `replay: true`. Also sent when the shipment moved on (for example on its own) while your call was updating it: read it and try again.
+            - `NOT_CREATED`: non-crypto program: that customer shipment is still `pending` (being created).
+            - `NO_SHIPPING_ORDER`: the shipment has no shipping order.
+            - `BAD_TRANSITION`: that step can't be taken from where the shipment is; `status` says where it is. Also sent when the shipment moved on (for example on its own) while your call was updating it: read it and try again.
+            - `CARDS_NOT_IN_VAULT`: re-shipping a `returned` shipment whose cards are no longer all in the customer's vault.
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
-              example: { error: 'No shipping order for this shipment yet: burn it and tick first', code: NOT_BURNED }
+              example: { error: 'This shipment is delivered: it has no further step.', code: BAD_TRANSITION, status: delivered }
         '429': { $ref: '#/components/responses/RateLimited' }
         '500': { $ref: '#/components/responses/ServerError' }
         '503': { $ref: '#/components/responses/AuthUnavailable' }
@@ -3860,7 +3999,7 @@ webhooks:
                             - type: object
                               required: [customer]
                               properties:
-                                customer: { $ref: '#/components/schemas/CustomerId' }
+                                customer: { description: Your own id for the customer this shipment belongs to, $ref: '#/components/schemas/CustomerId' }
             example:
               id: evt_3b5d7f9a1c3e5f709b2d4f6a8c0e2b4d
               type: shipment.updated
@@ -3871,6 +4010,8 @@ webhooks:
                   status: returned
                   customer: user-1842
                   card_ids: [838a5e7f-dc62-4618-ad4a-cf015de20536]
+                  items:
+                    - { card_id: 838a5e7f-dc62-4618-ad4a-cf015de20536, name: Charizard ex, grade: 10, grading_company: PSA }
                   carrier: USPS
                   service: Priority Mail
                   service_token: usps_priority
@@ -3880,12 +4021,18 @@ webhooks:
                   signature_cost: 0
                   export_filing_required: false
                   signature_required: false
+                  destination_country: US
                   tracking_number: '9400111899223456789012'
                   tracking_url: https://tools.usps.com/go/TrackConfirmAction?tLabels=9400111899223456789012
                   created_at: '2026-11-17T15:20:02.114+00:00'
+                  ship_by: null
                   status_updated_at: '2026-11-21T16:02:11+00:00'
                   shipped_at: '2026-11-17T16:02:11+00:00'
                   expected_delivery: '2026-11-20'
+                  original_expected_delivery: '2026-11-20'
+                  delayed: false
+                  tracking_detail: null
+                  exception_reason: null
                   delivered_at: null
       responses:
         '200': { $ref: '#/components/responses/WebhookAck' }
@@ -4630,6 +4777,8 @@ components:
         - SHIPMENT_IN_PROGRESS
         - CANCEL_INCOMPLETE
         - BAD_SHIPMENT_ID
+        - BAD_STATUS
+        - BAD_EXCEPTION_REASON
         - SIZE_REQUIRED
         - SIZE_UNAVAILABLE
         - NOT_CREATED
@@ -4657,6 +4806,7 @@ components:
         - BAD_ARGUMENT
         - CRYPTO_WALLET_MODEL_ONLY
         - BAD_TRANSITION
+        - NO_SHIPPING_ORDER
         - ALREADY_PAID
         - SANDBOX_KEY
         - NOT_FOUND
@@ -5486,7 +5636,7 @@ components:
           description: What the carrier said, if anything.
         suggested_address:
           type: [object, 'null']
-          description: 'On `corrected`: the address the carrier would use. Offer it to your customer as "did you mean". It has no `name` or `phone`: keep the ones you sent.'
+          description: 'The carrier''s standardised form of the address you sent, never a different place. Set on `corrected`, and can also be set on `invalid`; it can be `null` on either, and is always `null` on `valid` and `unverified`. A field the carrier did not give is the one you sent, in plain letters (accents removed). Offer it to your customer as "did you mean"; create ships exactly the address you send. It has no `name` or `phone`: keep the ones you sent.'
           required: [address1, address2, city, state, zip, country]
           properties:
             address1: { type: string }
@@ -5555,7 +5705,7 @@ components:
         status:
           type: string
           enum: [pending, processing, shipped, delivered, exception, returned, cancelled, needs_review]
-          description: '`pending`: burns seen, the shipping order is being created. `processing`: being packed (or with our team for review). `shipped`: on its way, with tracking. `delivered`. `exception`: the carrier reported a problem (a failed delivery attempt, a customs or address hold); it can still move on to `delivered` or `returned`. `returned`: the carrier is sending it back to us. `cancelled`: by our team (rare); contact us. `needs_review`: we couldn''t create the shipment; our team resolves it.'
+          description: '`pending`: burns seen, the shipping order is being created. `processing`: being packed (or with our team for review). `shipped`: on its way, with tracking. `delivered`. `exception`: the carrier stopped trying (a failed delivery, a customs or address hold); it can still move on to `delivered` or `returned`. `returned`: the carrier is sending it back to us. `cancelled`: by our team (rare); contact us. `needs_review`: we couldn''t create the shipment; our team resolves it.'
         carrier: { type: [string, 'null'] }
         service: { type: [string, 'null'] }
         tracking_number: { type: [string, 'null'] }
@@ -6082,21 +6232,32 @@ components:
     CustomerShipment:
       type: object
       description: A customer shipment. Never the address.
-      required: [id, status, card_ids, carrier, service, service_token, cost, cover_amount, insurance_cost, signature_cost, export_filing_required, signature_required, destination_country, tracking_number, tracking_url, created_at, status_updated_at, shipped_at, expected_delivery, delivered_at]
+      required: [id, status, card_ids, items, carrier, service, service_token, cost, cover_amount, insurance_cost, signature_cost, export_filing_required, signature_required, destination_country, tracking_number, tracking_url, created_at, ship_by, status_updated_at, shipped_at, expected_delivery, original_expected_delivery, delayed, tracking_detail, exception_reason, delivered_at]
       properties:
         id: { type: string, format: uuid, description: 'The shipment. In the sandbox, pass it to Move a shipment along.' }
         status:
           type: string
           enum: [pending, processing, shipped, delivered, exception, returned, cancelled, needs_review]
-          description: '`pending`: being created. `processing`: created and charged; being packed, or with our team for review. `shipped`: on its way, with tracking. `delivered`. `exception`: the carrier reported a problem (a failed delivery attempt, a customs or address hold); it can still move on to `delivered` or `returned`. `returned`: the carrier is sending it back to us; we re-ship it or return the cards to the vault. `cancelled`: by you (Cancel a customer shipment) or by us; its charge comes off your statement. `needs_review`: we couldn''t confirm it; our team resolves it. [Shipment statuses](/partner-api/v2/settlement#shipment-statuses).'
+          description: '`pending`: being created. `processing`: created and charged; being packed, or with our team for review. `shipped`: on its way, with tracking. `delivered`. `exception`: the carrier stopped trying (a failed delivery, a customs or address hold), with `tracking_detail: delivery_exception`; it can still move on to `delivered` or `returned`. A failed attempt while the carrier keeps trying stays `shipped`, with `tracking_detail: delivery_exception`. `returned`: the carrier is sending it back to us; we re-ship it or return the cards to the vault. `cancelled`: by you (Cancel a customer shipment) or by us; its charge comes off your statement. `needs_review`: we couldn''t confirm it; our team resolves it. [Shipment statuses](/partner-api/v2/settlement#shipment-statuses).'
         card_ids:
           type: array
           items: { type: string }
+        items:
+          type: array
+          description: 'What is in the box, in `card_ids` order. `name`, `grade` and `grading_company` are null while the shipment has no shipping order: at `pending`, at `needs_review`, and once `cancelled` if it was cancelled before its order existed.'
+          items:
+            type: object
+            required: [card_id, name, grade, grading_company]
+            properties:
+              card_id: { type: string }
+              name: { type: [string, 'null'] }
+              grade: { type: [string, number, 'null'] }
+              grading_company: { type: [string, 'null'] }
         carrier: { type: [string, 'null'] }
         service: { type: [string, 'null'] }
         service_token: { type: [string, 'null'], description: 'The rate''s `token`.' }
         cost: { type: [number, 'null'], description: 'What went on your statement: the postage, any signature, the insurance premium and the card processing fee ($5.99 for each card).' }
-        cover_amount: { type: [number, 'null'], description: 'What the shipment is insured for: the cards'' full value, up to $10,000. Null when they are worth $100 or less (not insured).' }
+        cover_amount: { type: [number, 'null'], description: 'What the shipment is insured for: the cards'' full value, up to $10,000. Null when they are worth $100 or less (not insured). `cover_amount`, `insurance_cost` and `signature_cost` are also null while the shipment has no shipping order (`pending`, `needs_review`, or `cancelled` before its order existed), since they come from that order.' }
         insurance_cost: { type: [number, 'null'], description: 'The insurance premium (0 when not insured).' }
         signature_cost: { type: [number, 'null'], description: 'The signature charge in `cost` (0 when none).' }
         export_filing_required: { type: boolean, description: '`true` for an export over $2,500 outside the US and Canada: we file the US export declaration before it ships.' }
@@ -6106,9 +6267,13 @@ components:
         tracking_url: { type: [string, 'null'], description: 'The carrier''s own tracking page.' }
         created_at: { type: string, format: date-time, description: 'ISO 8601 in UTC, written with a `+00:00` offset rather than `Z`, as are `status_updated_at`, `shipped_at` and `delivered_at`. Parse them as dates rather than comparing them as text.' }
         ship_by: { type: [string, 'null'], description: 'While `processing`: the last day it ships by, `YYYY-MM-DD`, 3 business days after the day it was placed (US Pacific time, weekdays, not counting US federal holidays). Null otherwise.' }
-        status_updated_at: { type: [string, 'null'], format: date-time }
+        status_updated_at: { type: [string, 'null'], format: date-time, description: 'When the shipment last changed (its status, or its tracking while the status stays the same), the same time its latest `shipment.updated` carried; on a just-created shipment, when it was created and charged. `null` only while `pending`, or at `needs_review` when it never had a shipping order.' }
         shipped_at: { type: [string, 'null'], format: date-time }
-        expected_delivery: { type: [string, 'null'], description: 'A date, not a moment.' }
+        expected_delivery: { type: [string, 'null'], description: 'The carrier''s current delivery date, `YYYY-MM-DD`: a date, not a moment.' }
+        original_expected_delivery: { type: [string, 'null'], description: 'The first delivery date we were given for this parcel, `YYYY-MM-DD`. Later dates do not move it, but a re-ship (from `returned` back to `shipped`) gives the new parcel its own.' }
+        delayed: { type: boolean, description: '`true` when `expected_delivery` is later than `original_expected_delivery`, or the carrier reports a delay.' }
+        tracking_detail: { type: [string, 'null'], enum: [out_for_delivery, delayed, delivery_exception, null], description: 'What the latest carrier scan says beyond `status`. Null otherwise, and always null once delivered or returned.' }
+        exception_reason: { type: [string, 'null'], description: 'With `tracking_detail: delivery_exception`, the carrier''s reason code (`delivery_attempted`, `notice_left`, `address_issue`, `location_inaccessible`, `package_lost`, `package_undeliverable`, `package_unclaimed`, `package_disposed`, `return_to_sender`); otherwise null.' }
         delivered_at: { type: [string, 'null'], format: date-time }
         needs_review: { type: boolean, description: 'Present and true when `status` is `needs_review`.' }
         address_removed: { type: boolean, description: 'Present and true once the address has been deleted.' }
