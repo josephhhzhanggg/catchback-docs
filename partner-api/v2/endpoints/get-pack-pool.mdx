@@ -66,6 +66,43 @@ Every full card object (pool items, a customer's [vault](/partner-api/v2/endpoin
 - A card's links don't change, but its render is occasionally regenerated at the same link, so refresh your copies when you re-sync.
 - A scan hosted by the grader (PSA, CGC) is passed through as is and is not resized.
 
+
+## Watch and goods fields
+
+Four attribute fields belong to watches and luxury goods only: `brand`, `reference_number` (a watch's model reference), `size` (a watch's case size, or a streetwear size) and `condition` (for example `New` or `New with tags`), plus `video_url`.
+
+- On a `watches` or `goods` item they are always present, each `null` when we have no value (a goods item often has no `reference_number`, and many have no `size`).
+- On every card category (`pokemon`, `onepiece`, `sports`, `riftbound`, `singles`) they are left out entirely, not sent as `null`.
+- A `goods` item also has `description` and `goods_category`, its own kind (`streetwear`, `jewelry`, …); its `category` stays `goods`.
+- Watches and goods aren't graded: `grading_company`, `grading_rank`, `slab_label` and `cert_number` are `null`, and `card_condition` is left out: it is a Pokémon slab field, sent on no other category.
+
+This holds for every full item: this pool, a customer's [vault](/partner-api/v2/endpoints/get-customer-vault) and [card](/partner-api/v2/endpoints/get-customer-card), and [token reads](/partner-api/v2/endpoints/get-token).
+
+```json A watch
+{
+  "id": "4b0f6a2e-…", "category": "watches", "name": "Citizen Eco-Drive Weekender Chronograph Ivory Dial",
+  "set": null, "year": "2026", "number": null, "variant": null, "card_type": "watch", "language": "English",
+  "grading_company": null, "grading_rank": null, "slab_label": null, "cert_number": null,
+  "brand": "Citizen", "reference_number": "CA0649-06X", "size": "44mm", "condition": "New", "video_url": null,
+  "market_value": 194.01, "market_value_last_updated": "2026-12-15T17:04:12Z", "price": 194.01,
+  "front_image": "https://…", "back_image": null, "render_image": "https://…", "image_url": "https://…", "display_url": "https://…", "thumb_url": "https://…"
+}
+```
+
+```json A goods item
+{
+  "id": "9d27c1b8-…", "category": "goods", "goods_category": "streetwear", "name": "Supreme Washed Chino Camp Cap",
+  "description": "Five-panel camp cap, box logo patch.",
+  "set": null, "year": null, "number": null, "variant": null, "card_type": null, "language": null,
+  "grading_company": null, "grading_rank": null, "slab_label": null, "cert_number": null,
+  "brand": "Supreme", "reference_number": null, "size": null, "condition": "New with tags", "video_url": null,
+  "market_value": 85, "market_value_last_updated": "2026-12-15T17:04:12Z", "price": 85,
+  "front_image": "https://…", "back_image": null, "render_image": null, "image_url": "https://…", "display_url": "https://…", "thumb_url": "https://…"
+}
+```
+
+In the pool each item also has its `band`. Items may also carry `name_i18n` and `translations` (see [Chinese names](/partner-api/v2/localization)).
+
 ## Errors
 
 | Status | Code | When |

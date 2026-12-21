@@ -1,10 +1,14 @@
 ---
-title: "Get a shipment"
+title: "Get a wallet shipment"
+sidebarTitle: "Get a shipment (Crypto Wallet)"
 api: "GET /api/partner/v2/shipments/{id}"
-description: "One shipment: the burn details once paid, then carrier tracking."
+description: "Crypto Wallet model: one token shipment, with the burn details once paid, then carrier tracking."
 ---
 
 Scope: `nft:orders`
+
+For [Crypto Wallet model](/partner-api/v2/shipping) programs only; a Non-crypto program gets `400 CRYPTO_WALLET_MODEL_ONLY`.
+On the Non-crypto model, read one shipment with [Get a customer shipment](/partner-api/v2/endpoints/get-customer-shipment) (`GET /customers/{customer}/shipments/{id}`) instead: it is a different object, with no tokens or burns.
 
 Once the shipping payment settles, `status` becomes `ready` and each token's `burn` holds what the holder burns it with. After every burn is seen, `fulfilment` carries the delivery. Statuses: [Shipping](/partner-api/v2/shipping#statuses).
 

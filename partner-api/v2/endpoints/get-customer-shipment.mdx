@@ -1,0 +1,141 @@
+---
+title: "Get a customer shipment"
+api: "GET /api/partner/v2/customers/{customer}/shipments/{id}"
+description: "Non-crypto model: one customer shipment, by its id or the Idempotency-Key you created it with, with its status and tracking."
+---
+
+Scope: `nft:orders`
+
+For [Non-crypto model](/partner-api/v2/settlement) programs only; a Crypto Wallet program gets `400 NOT_PARTNER_SETTLED`.
+On the Crypto Wallet model, read a shipment with [Get a wallet shipment](/partner-api/v2/endpoints/get-shipment) instead: it is a different object, with tokens, burns and a `fulfilment`.
+
+One of the customer's shipments, in exactly the shape of one item of [List a customer's shipments](/partner-api/v2/endpoints/list-customer-shipments), and of `data.shipment` in the [`shipment.updated`](/partner-api/v2/webhooks#events) webhook (which adds `customer`).
+The response is the shipment itself, not wrapped in `{ "shipment": ... }`.
+We never return the delivery address.
+
+Every status reads here, including `pending` (its create call is still running) and `needs_review` (it is with our team).
+Those two never send `shipment.updated`, so this is how you follow them: for example after `SHIPMENT_OUTCOME_UNKNOWN` or `SHIPMENT_NOT_CREATED`, read the `shipment_id` the error gave you, or your `Idempotency-Key` when the create call never answered.
+See [Shipment statuses](/partner-api/v2/settlement#shipment-statuses).
+
+<ParamField path="customer" type="string" required>
+  Your own id for the customer.
+</ParamField>
+<ParamField path="id" type="string" required>
+  The shipment's `id`, or the `Idempotency-Key` you created it with. A UUID matches our `id` first, then a UUID-shaped key. Only this customer's shipments match.
+</ParamField>
+
+## Response
+
+<ResponseField name="id" type="string">The shipment. In the sandbox, pass it to [Move a shipment along](/partner-api/v2/endpoints/sandbox-ship).</ResponseField>
+<ResponseField name="status" type="string">`pending`, `processing`, `shipped`, `delivered`, `exception`, `returned`, `cancelled` or `needs_review`. See [Shipment statuses](/partner-api/v2/settlement#shipment-statuses).</ResponseField>
+<ResponseField name="card_ids" type="string[]">The vault cards in the box.</ResponseField>
+<ResponseField name="items" type="object[]">What is in the box, in `card_ids` order: `card_id`, `name`, `grade` and `grading_company` for each item (`name`, `grade` and `grading_company` are `null` while the shipment has no shipping order: at `pending`, at `needs_review`, and once `cancelled` if it was cancelled before its order existed).</ResponseField>
+<ResponseField name="carrier" type="string | null">The carrier the label was bought from, else the one its tracking number names.</ResponseField>
+<ResponseField name="service" type="string | null" />
+<ResponseField name="service_token" type="string | null">The rate's `token`.</ResponseField>
+<ResponseField name="cost" type="number | null">What went on your statement: the postage, any signature, the insurance premium and the card processing fee ($5.99 for each card).</ResponseField>
+<ResponseField name="cover_amount" type="number | null">What it is insured for: the cards' full value, up to $10,000. Null at $100 or less (not insured), and null with no shipping order (below).</ResponseField>
+<ResponseField name="insurance_cost" type="number | null">The insurance premium (0 when not insured).</ResponseField>
+<ResponseField name="signature_cost" type="number | null">The signature charge in `cost` (0 when none).</ResponseField>
+
+`cover_amount`, `insurance_cost` and `signature_cost` are `null` while the shipment has no shipping order: at `pending`, at `needs_review`, and once `cancelled` if it was cancelled before its order existed. They come from the shipping order, so a $420 card's shipment at `needs_review` reads `cover_amount: null` even though it would be insured. `cost`, what went on your statement, is set from the create on.
+
+<ResponseField name="export_filing_required" type="boolean" />
+<ResponseField name="signature_required" type="boolean" />
+<ResponseField name="destination_country" type="string" />
+<ResponseField name="tracking_number" type="string | null" />
+<ResponseField name="tracking_url" type="string | null">The carrier's own tracking page.</ResponseField>
+<ResponseField name="created_at" type="string">ISO 8601 in UTC, written with a `+00:00` offset rather than `Z`, as are `status_updated_at`, `shipped_at` and `delivered_at`. Parse them as dates rather than comparing them as text.</ResponseField>
+<ResponseField name="ship_by" type="string | null">While `processing`: the last day it ships by, `YYYY-MM-DD`. Null otherwise.</ResponseField>
+<ResponseField name="status_updated_at" type="string | null">When the shipment last changed: its status, or its tracking while the status stays the same. It is the same time its latest [`shipment.updated`](/partner-api/v2/webhooks#events) carried, and on a just-created shipment it is when it was created and charged. `null` only while `pending`, or at `needs_review` when the shipment never had a shipping order.</ResponseField>
+<ResponseField name="shipped_at" type="string | null" />
+<ResponseField name="expected_delivery" type="string | null">The carrier's current delivery date, `YYYY-MM-DD`.</ResponseField>
+<ResponseField name="original_expected_delivery" type="string | null">The first delivery date we were given for this parcel, `YYYY-MM-DD`. Later dates don't move it; a re-shipped parcel gets its own.</ResponseField>
+<ResponseField name="delayed" type="boolean">`true` when `expected_delivery` is later than `original_expected_delivery`, or the carrier reports a delay.</ResponseField>
+<ResponseField name="tracking_detail" type="string | null">`out_for_delivery`, `delayed` or `delivery_exception`; null otherwise, and always null once delivered or returned. See [The tracking fields](/partner-api/v2/settlement#the-tracking-fields).</ResponseField>
+<ResponseField name="exception_reason" type="string | null">With `delivery_exception`, the carrier's reason code; otherwise null.</ResponseField>
+<ResponseField name="delivered_at" type="string | null" />
+<ResponseField name="needs_review" type="boolean">Present and `true` when `status` is `needs_review`.</ResponseField>
+<ResponseField name="address_removed" type="boolean">Present and `true` once the delivery address has been deleted.</ResponseField>
+
+## Errors
+
+| Status | Code | When |
+|---|---|---|
+| `400` | `NOT_PARTNER_SETTLED` | Your program pays through customer wallets; use [Get a wallet shipment](/partner-api/v2/endpoints/get-shipment) |
+| `400` | `BAD_CUSTOMER` | `customer` isn't 1-128 characters of `A-Z a-z 0-9 _ . : -`, or is only dots, or starts with `pool:` |
+| `400` | `BAD_SHIPMENT_ID` | `id` is neither a UUID nor 8-128 characters of `A-Z a-z 0-9 _ -` |
+| `404` | `CUSTOMER_NOT_FOUND` | No customer with that id has bought from your program |
+| `404` | `SHIPMENT_NOT_FOUND` | No shipment with that id or `Idempotency-Key` for this customer |
+
+<RequestExample>
+```bash cURL
+curl https://sandbox.catchbackcards.com/api/partner/v2/customers/user-1842/shipments/80ba23e1-58ae-45d1-ba15-f88fdea1fb52 \
+  -H "Authorization: Bearer $CATCHBACK_KEY"
+```
+</RequestExample>
+
+<ResponseExample>
+```json 200 shipped
+{
+  "id": "80ba23e1-58ae-45d1-ba15-f88fdea1fb52",
+  "status": "shipped",
+  "card_ids": ["838a5e7f-dc62-4618-ad4a-cf015de20536"],
+  "items": [{ "card_id": "838a5e7f-dc62-4618-ad4a-cf015de20536", "name": "Charizard ex", "grade": 10, "grading_company": "PSA" }],
+  "carrier": "USPS",
+  "service": "Priority Mail",
+  "service_token": "sbx_usps_priority",
+  "cost": 22.98,
+  "cover_amount": 420,
+  "insurance_cost": 7.14,
+  "signature_cost": 0,
+  "export_filing_required": false,
+  "signature_required": false,
+  "destination_country": "US",
+  "tracking_number": "9400111899223344556677",
+  "tracking_url": "https://tools.usps.com/go/TrackConfirmAction?tRef=fullpage&tLc=2&text28777=&tLabels=9400111899223344556677",
+  "created_at": "2026-12-18T19:02:11.208+00:00",
+  "ship_by": null,
+  "status_updated_at": "2026-12-19T15:02:40.114+00:00",
+  "shipped_at": "2026-12-19T15:02:40.114+00:00",
+  "expected_delivery": "2026-12-22",
+  "original_expected_delivery": "2026-12-22",
+  "delayed": false,
+  "tracking_detail": null,
+  "exception_reason": null,
+  "delivered_at": null
+}
+```
+
+```json 200 needs_review
+{
+  "id": "80ba23e1-58ae-45d1-ba15-f88fdea1fb52",
+  "status": "needs_review",
+  "card_ids": ["838a5e7f-dc62-4618-ad4a-cf015de20536"],
+  "items": [{ "card_id": "838a5e7f-dc62-4618-ad4a-cf015de20536", "name": null, "grade": null, "grading_company": null }],
+  "carrier": "USPS",
+  "service": "Priority Mail",
+  "service_token": "sbx_usps_priority",
+  "cost": 22.98,
+  "cover_amount": null,
+  "insurance_cost": null,
+  "signature_cost": null,
+  "export_filing_required": false,
+  "signature_required": false,
+  "destination_country": "US",
+  "tracking_number": null,
+  "tracking_url": null,
+  "created_at": "2026-12-18T19:02:11.208+00:00",
+  "ship_by": null,
+  "status_updated_at": "2026-12-18T19:02:13.540+00:00",
+  "shipped_at": null,
+  "expected_delivery": null,
+  "original_expected_delivery": null,
+  "delayed": false,
+  "tracking_detail": null,
+  "exception_reason": null,
+  "delivered_at": null,
+  "needs_review": true
+}
+```
+</ResponseExample>

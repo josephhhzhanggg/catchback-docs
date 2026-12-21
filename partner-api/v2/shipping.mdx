@@ -129,7 +129,16 @@ Every estimate returns `address_validation`, the carrier's check of the address:
 }
 ```
 
-`suggested_address` has no `name` or `phone`: keep the ones you sent. Outside the US, `corrected` is common: the carrier fills in the district or province (`396 Seocho-daero, Seoul 06619` comes back with `city: "Seocho-gu"`, `state: "Seoul"`). Create checks the address again, and refuses one the carrier can't find:
+What `suggested_address` is, on both models:
+
+- The carrier's standardised form of the address you sent (we ask Shippo), never a different place: the same street and building, spelled and formatted as the carrier prints it, often with a fuller postcode or an added district.
+- `corrected` is the carrier's "partially valid" answer: the address was found after the carrier changed part of it.
+- When it is there, `address1`, `city` and `country` are always non-null strings. `address2`, `state` and `zip` can be `null`. Each field is the carrier's value when it gave one, else the one you sent in plain letters (accents removed, as the carrier is sent it: `Zürich` comes back `Zurich`), so `null` when you sent none.
+- It is set on `corrected`, and can also be set on `invalid` (a standardised form the carrier offers). It can be `null` on either, when the carrier gave no standardised street: then show `messages`. It is always `null` on `valid` and `unverified`.
+- It has no `name` or `phone`: keep the ones you sent.
+- Create never swaps it in for you: it ships exactly the address you send, so send the suggestion only if your customer chose it.
+
+Outside the US, `corrected` is common: the carrier fills in the district or province (`396 Seocho-daero, Seoul 06619` comes back with `city: "Seocho-gu"`, `state: "Seoul"`). Create checks the address again, and refuses one the carrier can't find:
 
 ```json
 {
@@ -139,7 +148,7 @@ Every estimate returns `address_validation`, the carrier's check of the address:
 }
 ```
 
-A result is kept for a week per address (case and spacing don't matter), so an estimate and its create agree.
+A result is kept for 7 days per address (case and spacing don't matter, and the name and phone aren't part of it), so an estimate and its create agree, and the same address asked again within the week gets the same answer, `suggested_address` included. The sandbox doesn't keep results: it answers the same way every time (below).
 
 ### Countries
 
@@ -151,7 +160,7 @@ Every shipment's recipient is screened against US government restricted-party li
 
 ### In the sandbox
 
-The sandbox has no carrier check: a street (`address1`) containing `INVALID` is `invalid`; a street written all in lowercase (`1 market st`) is `corrected`, with the street and city in title case as the `suggested_address`; anything else is `valid`. A recipient `name` containing `sanctioned` (for example `Sanctioned Test Person`) is held for review, so the shipment stays `processing`.
+The sandbox has no carrier check: a street (`address1`) containing `INVALID` is `invalid`; a street written all in lowercase (`1 market st`) is `corrected`, with the street and city in title case and the state in capitals as the `suggested_address`; anything else is `valid`. A recipient `name` containing `sanctioned` (for example `Sanctioned Test Person`) is held for review, so the shipment stays `processing`.
 
 ## Insurance
 
@@ -181,6 +190,10 @@ If not every token was burned within the 24 hours, the shipment shows `status: "
 - **A burn window lapsing sends no webhook.** Watch `expires_at` and renew.
 
 ## Statuses
+
+<Note>
+These are the **Crypto Wallet** model's statuses, sent as `nft_shipment.updated`. On the Non-crypto model a shipment has one `status` of its own, sent as `shipment.updated`, and `pending` and `needs_review` send no webhook there: see [Shipment statuses](/partner-api/v2/settlement#shipment-statuses).
+</Note>
 
 | `status` | Meaning |
 |---|---|

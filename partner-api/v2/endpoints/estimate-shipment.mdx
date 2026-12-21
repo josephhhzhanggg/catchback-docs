@@ -38,7 +38,7 @@ Each rate's `total` includes the card processing fee and the insurance premium: 
   </Expandable>
 </ResponseField>
 <ResponseField name="address_validation" type="object">
-  The carrier's check of the address: `status` (`valid`, `corrected`, `invalid` or `unverified`), `messages`, and on `corrected` a `suggested_address` to offer as "did you mean". Create refuses `invalid` with `422 ADDRESS_INVALID`. See [Address checks and screening](/partner-api/v2/shipping#address-checks-and-screening).
+  The carrier's check of the address: `status` (`valid`, `corrected`, `invalid` or `unverified`), `messages`, and a `suggested_address` to offer as "did you mean" (set on `corrected`, sometimes on `invalid`, else `null`). Create refuses `invalid` with `422 ADDRESS_INVALID`. See [Address checks and screening](/partner-api/v2/shipping#address-checks-and-screening).
 </ResponseField>
 
 ## Errors

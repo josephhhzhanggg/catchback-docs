@@ -40,8 +40,7 @@ This list has its own request limit: **60 a minute** per key, shared with [List 
   Oldest change first. Each is a customer shipment, as [List a customer's shipments](/partner-api/v2/endpoints/list-customer-shipments) describes it, plus:
   <Expandable title="shipment">
     <ResponseField name="customer" type="string">Your own id for the customer the shipment belongs to.</ResponseField>
-    <ResponseField name="status" type="string">Its status now: `processing`, `shipped`, `delivered`, `exception`, `returned`, `cancelled` or `needs_review` ([Shipment statuses](/partner-api/v2/settlement#shipment-statuses)).</ResponseField>
-    <ResponseField name="needs_review" type="boolean">Present and `true` when `status` is `needs_review`.</ResponseField>
+    <ResponseField name="status" type="string">Its status now: `processing`, `shipped`, `delivered`, `exception`, `returned` or `cancelled` ([Shipment statuses](/partner-api/v2/settlement#shipment-statuses)). Like the webhook, this feed never lists a shipment at `pending` or `needs_review`: read those with [Get a customer shipment](/partner-api/v2/endpoints/get-customer-shipment).</ResponseField>
     <ResponseField name="address_removed" type="boolean">Present and `true` once the delivery address has been deleted.</ResponseField>
     <ResponseField name="status_updated_at" type="string">When it last changed. The list is ordered by it.</ResponseField>
   </Expandable>

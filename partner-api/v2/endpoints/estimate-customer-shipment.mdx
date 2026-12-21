@@ -38,7 +38,7 @@ The address must be in Latin script, and the response's `address_validation` is 
   <Expandable title="address_validation">
     <ResponseField name="status" type="string">`valid` (found as sent), `corrected` (found after the carrier standardised it), `invalid` (the carrier can't find it: create refuses it with `422 ADDRESS_INVALID`) or `unverified` (the check was unavailable: create ships it as sent).</ResponseField>
     <ResponseField name="messages" type="string[]">What the carrier said, if anything.</ResponseField>
-    <ResponseField name="suggested_address" type="object | null">On `corrected`: the address the carrier would use (`address1`, `address2`, `city`, `state`, `zip`, `country`). Offer it to your customer as "did you mean"; create accepts either.</ResponseField>
+    <ResponseField name="suggested_address" type="object | null">The carrier's standardised form of the address you sent, never a different place: `address1`, `city` and `country` (never null), `address2`, `state` and `zip` (each `null` when neither the carrier nor you gave one). A field the carrier didn't give is the one you sent, in plain letters (accents removed). No `name` or `phone`. Set on `corrected`, and can also be set on `invalid`; it can be `null` on either; always `null` on `valid` and `unverified`. Offer it to your customer as "did you mean"; create ships exactly the address you send, either one. See [what it is](/partner-api/v2/shipping#carrier-validation).</ResponseField>
   </Expandable>
 </ResponseField>
 <ResponseField name="package_type" type="string" />

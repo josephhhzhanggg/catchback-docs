@@ -28,7 +28,7 @@ The same as [Estimate a shipment](/partner-api/v2/endpoints/estimate-shipment), 
   Pass `total` as `max_cost` to [Create a one-token shipment](/partner-api/v2/endpoints/create-token-shipment).
 </ResponseField>
 <ResponseField name="address_validation" type="object">
-  The carrier's check of the address: `status` (`valid`, `corrected`, `invalid` or `unverified`), `messages`, and on `corrected` a `suggested_address` to offer as "did you mean". Create refuses `invalid` with `422 ADDRESS_INVALID`. See [Address checks and screening](/partner-api/v2/shipping#address-checks-and-screening).
+  The carrier's check of the address: `status` (`valid`, `corrected`, `invalid` or `unverified`), `messages`, and a `suggested_address` to offer as "did you mean" (set on `corrected`, sometimes on `invalid`, else `null`). Create refuses `invalid` with `422 ADDRESS_INVALID`. See [Address checks and screening](/partner-api/v2/shipping#address-checks-and-screening).
 </ResponseField>
 
 ## Errors
