@@ -1,6 +1,6 @@
 ---
 title: "Odds"
-description: "Standard, Hot, Chill and 50/50: the odds choices a customer buys at, and how to show them."
+description: "Standard, Hot, Chill, 50/50 and 70% Win: the odds choices a customer buys at, and how to show them."
 ---
 
 Customers choose the odds they buy at, exactly as in our app. The odds shown are the odds the pack is opened with.
@@ -11,12 +11,32 @@ Customers choose the odds they buy at, exactly as in our app. The odds shown are
 | `hot` | Hot | The same bands: fewer hits, bigger chase |
 | `chill` | Chill | The same bands: more hits, smaller swings |
 | `fifty_fifty` | 50/50 | Two bands at exactly even chances: a small loss or a pull worth about twice the price |
+| `win70` | 70% Win | The same bands: 70% of pulls are worth the pack's price or more, and losses are small |
 | `classic` | Classic | The pack's own odds. Sold only on the classic-only packs (the CatchBox watch packs), which have no other choice |
 
-- Standard, Hot and Chill share one band ladder and differ only in the chance of each band.
+- Standard, Hot, Chill and 70% Win share one band ladder and differ only in the chance of each band.
 - `fifty_fifty` is offered only on the packs that sell it in our app (the Bronze to Obsidian tiers and the Everyday singles packs), and only once it is open to every customer in our app. On a program with its own agreed pricing terms it is offered only when those terms include 50/50, and it then sells back on those terms like every other choice. Where it isn't offered, the pack's `odds` leave it out and an order or pool read naming it is `400 BAD_ODDS`. Read the choices from the catalog rather than hard-coding them: `fifty_fifty` appears there the moment it is offered to you.
+- `win70` is offered only on some packs. Where it isn't offered, the pack's `odds` leave it out and an order or pool read naming it is `400 BAD_ODDS`. Read the choices from the catalog rather than hard-coding them: `win70` appears there the moment it is offered to you.
 - Classic odds are sold only where they are a pack's one choice: the classic-only packs (the CatchBox watch packs, such as `catchbox_lite`), which are listed with `odds: ["classic"]` and `default_odds: "classic"`. On any other pack, an order or pool read naming `classic` is `400 BAD_ODDS`, with `odds` listing what that pack sells.
 - Every choice sells back at the rate in the pool's `fresh_buyback_rate` for the fresh window after the pull ([Sell-back](/partner-api/v2/sell-back)): 100% for the first 5 minutes on our standard terms, or the rate and window in your agreed pricing terms.
+
+## 70% Win
+
+`win70` (label `70% Win`, tagline `70% chance to hit pack value or more`) is opened on the same band ladder as Standard, Hot and Chill.
+A win is a pull worth at least the pack's price, and exactly 70% of pulls are wins, on every pack that sells it.
+The two bands under the price are fixed, and the four at the price or above always add up to 70%:
+
+| Band (x price) | Chance |
+|---|---|
+| 0.3-0.5x | 17.4% |
+| 0.5-1.0x | 12.6% |
+| 1.0-12x (the four bands at the price or above) | 70% in total |
+
+- How the 70% splits across the four winning bands is set per pack and kept current, so it can differ between packs and over time; most of it sits in 1.0-1.2x.
+- The pool's `bands[].odds` are always the exact chances the pack is opened with, so show those rather than this table.
+- Most wins land just above the price, and the losses are small: it trades the big chase for steady hits.
+- When its stock runs out on a pack, the pool reads it `available: false` with a `reason`, and an order naming it is `409 ODDS_UNAVAILABLE`. It is never opened at other odds.
+- It sells back on the same terms as every other choice, at the pool's `fresh_buyback_rate`.
 
 ## Which odds a pack sells
 

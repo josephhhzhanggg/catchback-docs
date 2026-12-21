@@ -22,7 +22,7 @@ Each `200` carries an `ETag` header. Send it back as `If-None-Match` on your nex
   Optional: the `ETag` from your last read of this pool. If nothing has changed since, the answer is `304` with no body.
 </ParamField>
 <ParamField query="odds" type="string">
-  `standard`, `hot`, `chill`, `fifty_fifty` or `classic`: one the pack sells. Default: the pack's `default_odds` (`standard` wherever it sells, else the pack's one choice).
+  `standard`, `hot`, `chill`, `fifty_fifty`, `win70` or `classic`: one the pack sells. Default: the pack's `default_odds` (`standard` wherever it sells, else the pack's one choice).
 </ParamField>
 
 ## Response
@@ -109,7 +109,7 @@ In the pool each item also has its `band`. Items may also carry `name_i18n` and 
 |---|---|---|
 | `400` | `BAD_PACK` | `pack_type` missing |
 | `400` | `BAD_CATEGORY` | Unknown `category` |
-| `400` | `BAD_ODDS` | `odds` isn't `standard`, `hot`, `chill`, `fifty_fifty` or `classic`, or the pack doesn't sell it to your program (`classic` is sold only on the classic-only packs (the CatchBox watch packs), where it is the only choice); in the second case `odds` lists the choices it sells |
+| `400` | `BAD_ODDS` | `odds` isn't `standard`, `hot`, `chill`, `fifty_fifty`, `win70` or `classic`, or the pack doesn't sell it to your program (`classic` is sold only on the classic-only packs (the CatchBox watch packs), where it is the only choice); in the second case `odds` lists the choices it sells |
 | `404` | `PACK_NOT_OFFERED` | That pack isn't sold through your program: a pack [switched off for your program](/partner-api/v2/orders#packs-switched-off-for-your-program) (tier packs included), or a [specialty pack](/partner-api/v2/orders#specialty-packs) that isn't enabled for your program or is outside its sales window |
 | `409` | `ODDS_UNAVAILABLE` | Those odds aren't published for the pack right now |
 
