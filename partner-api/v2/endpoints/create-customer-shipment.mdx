@@ -63,7 +63,7 @@ The response is the shipment (`processing`) with its `id`, as the whole body. It
 <ResponseField name="insurance_cost" type="number | null">The insurance premium (0 when not insured).</ResponseField>
 <ResponseField name="signature_cost" type="number | null">The signature charge in `cost` (0 when none).</ResponseField>
 <ResponseField name="export_filing_required" type="boolean">`true` for an export over $2,500 outside the US and Canada: we file the US export declaration before it ships.</ResponseField>
-<ResponseField name="signature_required" type="boolean">`true` when the parcel needs a signature on delivery (every such export).</ResponseField>
+<ResponseField name="signature_required" type="boolean">`true` when the parcel needs a signature on delivery: over $500 of trading cards, or over $250 of jewelry or watches, or an export over $2,500. See [Signature on delivery](/partner-api/v2/shipping#signature-on-delivery).</ResponseField>
 <ResponseField name="destination_country" type="string" />
 <ResponseField name="tracking_number" type="string | null">Set once shipped.</ResponseField>
 <ResponseField name="tracking_url" type="string | null">The carrier's own tracking page.</ResponseField>
