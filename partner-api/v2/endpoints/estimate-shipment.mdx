@@ -7,7 +7,7 @@ description: "Carrier rates to ship 1-25 tokens held by one wallet in one box. C
 Scope: `nft:orders` · Rate limit: 30 a minute, shared with [Estimate a one-token shipment](/partner-api/v2/endpoints/estimate-token-shipment)
 
 Carrier rates to ship every token's item to the holder in one box. Charges nothing and stores nothing. The whole flow: [Shipping](/partner-api/v2/shipping).
-Each rate's `total` includes the card processing fee and the insurance premium: every shipment is insured for its items' full value, up to $10,000 (none at $100 or less). See [What shipping costs](/partner-api/v2/shipping#what-shipping-costs).
+Each rate's `total` includes the card processing fee and the insurance premium: every shipment is insured for its items' full value, up to $10,000 (none at $100 or less). A box with over $500 of trading cards, or over $250 of jewelry or watches, needs a signature on delivery: each rate then has a `signature_cost`, also in its `total`. See [What shipping costs](/partner-api/v2/shipping#what-shipping-costs).
 
 <ParamField body="token_ids" type="string[]" required>
   1-25 distinct decimal token ids of your program, all held by `holder`. Send them as strings.

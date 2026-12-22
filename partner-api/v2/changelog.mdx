@@ -5,6 +5,11 @@ description: "What changed in Partner API v2, newest first."
 
 Changes to `v2` are additive: a response can gain fields, an enum can gain values, and a new endpoint can appear, so build your parser to ignore what it doesn't know. Dates are US Pacific time.
 
+<Update label="December 22, 2026" description="Signature on delivery for higher-value boxes">
+  - **A box with over $500 of trading cards, or over $250 of jewelry or watches, now needs a signature on delivery**, on both models, in the US and abroad: our insurer requires it. Each rate then has a `signature_cost`, included in its `total`, and a service without a signature is not offered. On the Non-crypto model `signature_required` is `true` for these too, not only for exports over $2,500.
+  - Nothing changes in your calls if you send the rate's `total` as `max_cost`. An estimate made before this change can be refused with `409 PRICE_CHANGED`: estimate again. Tell your customers someone must be there to sign. See [Signature on delivery](/partner-api/v2/shipping#signature-on-delivery).
+</Update>
+
 <Update label="December 14, 2026" description="Rarity tier of every odds band, and catalog fields documented">
   - New: [List packs](/partner-api/v2/endpoints/list-packs) now documents `odds_choices` on each pack (every odds choice the pack sells, with `label` and `available`), and each choice gains `bands`: its value bands, each with `band`, `min_value`, `max_value` and `rarity_tier`. [Get a pack's odds and pool](/partner-api/v2/endpoints/get-pack-pool) gains `bands[].rarity_tier` for the odds it describes.
   - A pull's `rarity_tier` is exactly the tier of the band it landed in, decided when the pull is made and never changed afterwards, so you can set up your rarity styling for a pack before it goes live. Key it by pack, odds choice and tier: not every odds choice starts at `starter` or reaches `mythic` (`fifty_fifty` has only `starter` and `mythic`), and band edges move when the odds are refitted. See [Rarity tier](/partner-api/v2/localization#rarity-tier).

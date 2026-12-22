@@ -9,14 +9,14 @@ description: "Ship the physical item: estimate, pay once for 1-25 tokens in one 
 
 ## What shipping costs
 
-Every shipment, on both integration models, is made of up to three parts, plus a signature on a high-value export:
+Every shipment, on both integration models, is made of up to three parts, plus a signature on a higher-value box:
 
 | Part | What it is | On each rate |
 |---|---|---|
 | Postage | The carrier's price for the box. Paid once per box, however many items are in it. | `amount` |
 | Card processing fee | **$5.99 for each item** in the box. | `processing_fee` |
 | Insurance | Every shipment worth over $100 is insured for its items' full value, up to $10,000. See [Insurance](#insurance). | `insurance_premium` |
-| Signature | Non-crypto model only: an export over $2,500 outside the US and Canada needs a signature on delivery. See [Exports over $2,500](/partner-api/v2/settlement#high-value-exports). | `signature_cost` |
+| Signature | A box with over $500 of trading cards, or over $250 of jewelry or watches, needs a signature on delivery. See [Signature on delivery](#signature-on-delivery). | `signature_cost` |
 
 The estimate adds them up for you as **`total`**: that is the shipment's price. Show it to your customer, and send it as `max_cost` when you create the shipment. If the price goes up before then, nothing is charged: you get `409 PRICE_CHANGED` with the new `amount` and its parts (`shipping_cost`, `processing_fee`, and `insurance_premium` and `signature_cost` when they apply), so you can show the new price and try again.
 
@@ -170,6 +170,15 @@ Insurance is not optional. Every shipment is insured for its items' full value, 
 - Every rate offered can be insured (`cover_available` is `true` on every insured rate): a service that can't be insured is not offered.
 - `cover_amount` in a request is still accepted, and ignored. Only creating a customer or multi-token shipment still checks it (`400 BAD_COVER` when malformed) and compares it on a replay.
 - **In the sandbox** insurance is priced at a flat 1.7% of the insured value, rounded to cents: a $420 card's premium is $7.14.
+
+## Signature on delivery
+
+A box with over $500 of trading cards, or over $250 of jewelry or watches, needs a signature on delivery, in the US and abroad: our insurer requires it. The limits are on the total of each kind in the box; streetwear doesn't count toward either.
+
+- Each rate then has a `signature_cost`, the carrier's signature surcharge (`0` where the service includes a signature), included in its `total`. A service that can't carry a signature is not offered.
+- On the Non-crypto model the estimate and the shipment also carry `signature_required: true`. An [export over $2,500](/partner-api/v2/settlement#high-value-exports) always needs a signature.
+- Tell your customers someone must be there to sign for the parcel.
+- **In the sandbox** a signature is $6.25.
 
 ## Burning
 
