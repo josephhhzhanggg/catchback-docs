@@ -37,6 +37,7 @@
             "pages": [
               "about-catchback/transparent-packs",
               "about-catchback/risk-levels",
+              "about-catchback/battles",
               "about-catchback/marketplace",
               "about-catchback/auctions"
             ]
@@ -48,10 +49,23 @@
               "about-catchback/check-your-pull",
               "about-catchback/liquidity",
               "about-catchback/vaulting",
-              "about-catchback/leaderboard",
               "about-catchback/referral-program",
               "about-catchback/shipping",
               "about-catchback/wallet-balance"
+            ]
+          },
+          {
+            "group": "Rewards",
+            "pages": [
+              "about-catchback/vip-program",
+              "about-catchback/leaderboard",
+              "about-catchback/cash-drop",
+              "about-catchback/daily-check-in",
+              "about-catchback/event-calendar",
+              "about-catchback/pack-drops",
+              "about-catchback/sweat-free",
+              "about-catchback/deposit-bonus",
+              "about-catchback/free-pack-event"
             ]
           },
           {
