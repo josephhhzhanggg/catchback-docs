@@ -845,7 +845,7 @@ paths:
       description: |-
         **Rate limit:** 30 a minute, its own limit, not shared with orders or estimates.
 
-        Opens one pack for display, with no purchase, on either model. The roll is the one a real order makes for your program: the same item pool, the same odds for each choice, your program's own pricing terms and chase cards, and the same specialty-pack offer check. A pack an order would refuse is refused here with the same code.
+        Opens one pack for display, with no purchase, on either model. The roll is the one a real order makes for your program: the same item pool, the same odds for each choice, your program's own pricing profile and chase cards, and the same specialty-pack offer check. A pack an order would refuse is refused here with the same code.
 
         A demo writes nothing: no charge, no statement entry, no order, no item taken out of inventory, nothing in a vault, no rewards or XP and no webhook. The only records are the ordinary API request log and rate-limit count every call makes. Every call is a fresh roll, never cached (`Cache-Control: no-store`).
 
