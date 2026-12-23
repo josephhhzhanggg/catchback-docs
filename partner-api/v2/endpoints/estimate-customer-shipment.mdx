@@ -72,6 +72,7 @@ The address must be in Latin script, and the response's `address_validation` is 
 | `400` | `WALLET_FIELDS_NOT_ACCEPTED` | A Crypto Wallet field (`recipient`, `refund_address`, `partner_user_ref`, `holder`, `payout_chain` or `payout_address`) was sent; `fields` lists them |
 | `400` | `BAD_CUSTOMER` | `customer` isn't 1-128 characters of `A-Z a-z 0-9 _ . : -`, or is only dots, or starts with `pool:` |
 | `400` | `BAD_CARD_IDS` | `card_ids` isn't a list of 1-10 distinct card ids from the vault |
+| `400` | `DEMO_NOT_A_CARD` | `card_ids` holds a `demo_id` from [Open a demo pack](/partner-api/v2/endpoints/demo-opens): a demo puts nothing in a vault |
 | `400` | `BAD_ADDRESS` | The address is invalid; `fields` maps each bad field to a message |
 | `400` | `ADDRESS_NOT_LATIN` | An address field isn't in Latin script; `fields` names each one |
 | `400` | `PARTNER_GOODS` | An item is held by its brand partner and can't ship through CatchBack; it can still be sold back |

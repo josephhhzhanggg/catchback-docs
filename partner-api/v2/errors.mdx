@@ -41,12 +41,13 @@ The errors every endpoint can return before it does anything else (`401`, `403`,
 | `BAD_IDEMPOTENCY_KEY` | `400` | orders, shipments, keys rotate, customer sell-back | `Idempotency-Key` missing (where required), or not 8-128 characters of `A-Z a-z 0-9 _ -` |
 | `IDEMPOTENCY_KEY_REUSED` | `422` | orders, shipments, customer sell-back | The key was already used for a different order or shipment, or sold back a different card ([Idempotency](/partner-api/v2/idempotency)). Shipment keys are per program: one-token and multi-token shipments share them, and on the Non-crypto model the same key for another customer is a different request. A Crypto Wallet shipment replay compares the tokens, holder, address, rate and cover, never `max_cost` or `payment_method`; a customer shipment replay also compares `max_cost` |
 | `BAD_RECIPIENT` | `400` | orders | `recipient` is not a wallet address on your mint chain: a mixed-case EVM address with a bad EIP-55 checksum, or the zero address, your NFT contract, Permit2 or USDC |
-| `BAD_PACK` | `400` | orders, pool | `pack_type` missing, or sent with `custom` |
-| `BAD_CATEGORY` | `400` | catalog, orders, pool, customer card, customer sell-back | Unknown `category` |
-| `BAD_ODDS` | `400` | orders, pool | `odds` not `standard`, `hot`, `chill`, `fifty_fifty` or `classic`, or not one the pack sells to your program (`classic` is sold only on the classic-only packs (the CatchBox watch packs), where it is the only choice); in the second case the body's `odds` lists the choices it sells |
+| `BAD_PACK` | `400` | orders, pool, demo opens | `pack_type` missing, or sent with `custom` |
+| `DEMO_FIELD_NOT_ACCEPTED` | `400` | demo opens | An order-only field (`quantity`, `discount_code`, `max_price`, `customer`, `recipient`, `refund_address`, `wait`) was sent to [Open a demo pack](/partner-api/v2/endpoints/demo-opens); `fields` names them |
+| `BAD_CATEGORY` | `400` | catalog, orders, demo opens, pool, customer card, customer sell-back | Unknown `category` |
+| `BAD_ODDS` | `400` | orders, pool, demo opens | `odds` not `standard`, `hot`, `chill`, `fifty_fifty` or `classic`, or not one the pack sells to your program (`classic` is sold only on the classic-only packs (the CatchBox watch packs), where it is the only choice); in the second case the body's `odds` lists the choices it sells |
 | `BAD_QUANTITY` | `400` | orders | `quantity` isn't a whole number from 1 to 10, or isn't 1 with `custom` |
 | `BAD_WAIT` | `400` | orders (Non-crypto model) | `wait` isn't `true` or `false` |
-| `BAD_CUSTOM_PACK` | `400` | orders, custom pack price | A custom pack isn't 5-10 different cards, each with a `card_source` custom packs take, a well-formed `id` and `odds` above 0 and at most 1,000,000; the message names the card (`cards[<i>].odds must be a positive number` for 0 or below, `cards[<i>].odds must be at most 1,000,000` for above) |
+| `BAD_CUSTOM_PACK` | `400` | orders, custom pack price, demo opens | A custom pack isn't 5-10 different cards, each with a `card_source` custom packs take, a well-formed `id` and `odds` above 0 and at most 1,000,000; the message names the card (`cards[<i>].odds must be a positive number` for 0 or below, `cards[<i>].odds must be at most 1,000,000` for above) |
 | `BAD_MAX_PRICE` | `400` | orders | `max_price` isn't a positive number of dollars |
 | `BAD_DISCOUNT_CODE` | `400` | orders, order estimate, discount codes | `discount_code` isn't 4-32 characters of `A-Z 0-9 -`; on the discount code endpoints, also terms that don't make a code (the message says which) |
 | `DISCOUNT_CODE_NOT_FOUND` | `404` | orders, order estimate, discount codes | No such [discount code](/partner-api/v2/discount-codes) in your program |
@@ -57,10 +58,12 @@ The errors every endpoint can return before it does anything else (`401`, `403`,
 | `DISCOUNT_OVER_MAX` | `400` | discount codes | `percent_off` is above the most a code may take off in your program; the body has `max_discount_pct` |
 | `DISCOUNT_CODE_TAKEN` | `409` | discount codes | Your program already has a code with that name |
 | `BAD_QUERY` | `400` | custom pack cards | `q` is over 100 characters, `min_value` or `max_value` isn't an amount in dollars, `limit` isn't 1-100, or `sort` isn't `value_desc` or `value_asc` |
-| `CUSTOM_CARDS_UNAVAILABLE` | `409` | orders, custom pack price | Some of a custom pack's cards can't go in one now (pulled, sold, or unknown); `unavailable` lists them. Nothing is created |
-| `ODDS_UNAVAILABLE` | `409` | orders, pool | Those odds aren't selling right now; try another choice or later. On orders, `reason` says why: `Out of stock`, `Odds maintenance in progress` or `Not available right now`. Nothing is created |
+| `CUSTOM_CARDS_UNAVAILABLE` | `409` | orders, custom pack price, demo opens | Some of a custom pack's cards can't go in one now (pulled, sold, or unknown); `unavailable` lists them. Nothing is created |
+| `ODDS_UNAVAILABLE` | `409` | orders, pool, demo opens | Those odds aren't selling right now; try another choice or later. On orders, `reason` says why: `Out of stock`, `Odds maintenance in progress` or `Not available right now`. Nothing is created |
+| `PACK_UNAVAILABLE` | `409` | demo opens | The pack can't be opened right now; `error` says why. An order for it would be refused the same way |
+| `CUSTOM_PACK_FAILED` | `409` | demo opens | A custom pack's card went between pricing and the draw. Price it again |
 | `BAD_REFUND_ADDRESS` | `400` | orders | No usable EVM `refund_address` (required when you mint on Solana), or one of the addresses refused for `recipient` |
-| `PACK_NOT_OFFERED` | `404` | orders, order estimate, pool, custom pack cards and price | That pack isn't sold through your program: an unknown pack, a pack on a pack-wide sale, a pack [switched off for your program](/partner-api/v2/orders#packs-switched-off-for-your-program) (tier and custom packs included), or a specialty pack that isn't enabled for your program or is outside its sales window ([Specialty packs](/partner-api/v2/orders#specialty-packs)) |
+| `PACK_NOT_OFFERED` | `404` | orders, order estimate, demo opens, pool, custom pack cards and price | That pack isn't sold through your program: an unknown pack, a pack on a pack-wide sale, a pack [switched off for your program](/partner-api/v2/orders#packs-switched-off-for-your-program) (tier and custom packs included), or a specialty pack that isn't enabled for your program or is outside its sales window ([Specialty packs](/partner-api/v2/orders#specialty-packs)) |
 | `WALLET_REFUSED` | `403` | orders, quote, shipments | A wallet in the request failed sanctions screening |
 | `WALLET_BLOCKED` | `403` | orders | This wallet may not buy from CatchBack |
 | `TOO_MANY_UNPAID_ORDERS` | `429` | orders | This wallet has too many unpaid packs in your program ([Limits](/partner-api/v2/limits-and-compliance#unpaid-packs)); the body has `unpaid_packs`, `limit` and `retry_after_seconds`. Have it pay one, or wait. Nothing is created |
@@ -119,6 +122,7 @@ The errors every endpoint can return before it does anything else (`401`, `403`,
 | `CUSTOMER_DAILY_LIMIT` | `429` | orders | This customer hit their daily limit (UTC day); the body has `spent_today`, `limit`, `order_total` and `retry_after_seconds` |
 | `DAILY_LIMIT` | `429` | orders | Your program hit its daily limit; same fields |
 | `BAD_CARD` | `400` | customer card, customer sell-back | `card_id` isn't 1-128 characters of `A-Z a-z 0-9 _ . : -`. A well-formed id that isn't in this customer's vault is `404 CARD_NOT_IN_VAULT` |
+| `DEMO_NOT_A_CARD` | `400` | customer card, customer sell-back, customer shipments | A `demo_id` from [Open a demo pack](/partner-api/v2/endpoints/demo-opens) was sent as a card id. A demo puts nothing in a vault, so there is nothing to read, sell back or ship |
 | `CARD_NOT_IN_VAULT` | `404` | customer card, customer sell-back | Your program didn't pull that card into this customer's vault; on Get a customer's card, also a card sold back or shipped since |
 | `SELLBACK_REFUSED` | the refusal's | customer sell-back | The sale was refused for a reason with no code of its own, for example the card was shipped or is on its way out; the message says why. Nothing is sold |
 | `CARD_IN_BATTLE` | `409` | customer sell-back | The card is held by a battle that hasn't finished. Nothing is sold |

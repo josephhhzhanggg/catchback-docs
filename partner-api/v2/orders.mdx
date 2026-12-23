@@ -88,6 +88,12 @@ CatchBack can switch any pack off for your program, tier packs and custom packs 
 
 Build your pack list from each catalog read rather than a fixed list, and treat `404 PACK_NOT_OFFERED` on an order as "take this pack off your shelf until it reappears in the catalog".
 
+## Demo opens
+
+To show a customer an opening before they buy, use [Open a demo pack](/partner-api/v2/endpoints/demo-opens).
+It rolls a pack the way an order would, with the same pool and odds, and returns the item and the sell-back it would get.
+Nothing is charged, ordered or kept, and a demo is never an order: it has no order id, never appears in [List orders](/partner-api/v2/endpoints/list-orders) and sends no webhook.
+
 ## Prices
 
 The price on an order is fixed when it is created. What can change a pack's price before that, and how `max_price` protects you, is in [Pack prices](/partner-api/v2/prices#pack-prices).

@@ -1,0 +1,240 @@
+---
+title: "Open a demo pack"
+api: "POST /api/partner/v2/demo-opens"
+description: "Open one pack for show, before the customer buys. The same roll an order makes, with nothing charged, ordered or kept."
+---
+
+Scope: `nft:orders` · Rate limit: 30 a minute, its own limit, not shared with orders or estimates
+
+Opens one pack for display, with no purchase.
+Use it to show a customer what opening a pack looks like before they buy, for example on a pack's page or in a tutorial.
+Both models can call it: [Crypto Wallet](/partner-api/v2/payments) and [Non-crypto](/partner-api/v2/settlement).
+
+The roll is the one a real order makes for your program: the same item pool, the same [odds](/partner-api/v2/odds) for each choice, your program's own pricing profile and chase cards, and the same check that a [specialty pack](/partner-api/v2/orders#specialty-packs) is offered to you.
+A pack an order would refuse is refused here with the same error code.
+
+A demo writes nothing.
+There is no charge, no statement entry, no order, no item taken out of inventory, nothing in a vault, no rewards or XP and no webhook.
+The pulled item stays in the pool, so the next order or demo can pull it.
+The only records are the ordinary API request log and rate-limit count that every call makes.
+
+Every call is a fresh roll, and the response is never cached (`Cache-Control: no-store`).
+
+## Request
+
+Send a catalog pack, or a custom pack, never both.
+
+<ParamField body="pack_type" type="string">
+  A `pack_type` from [List packs](/partner-api/v2/endpoints/list-packs). Required unless you send `custom`.
+</ParamField>
+<ParamField body="category" type="string" default="pokemon">
+  As for [List packs](/partner-api/v2/endpoints/list-packs). Not with `custom`.
+</ParamField>
+<ParamField body="odds" type="string">
+  `standard`, `hot`, `chill`, `fifty_fifty` or `classic`: one the pack sells (its `odds` in [List packs](/partner-api/v2/endpoints/list-packs)). Default: the pack's `default_odds`. Not with `custom`.
+</ParamField>
+<ParamField body="custom" type="object">
+  A [custom pack](/partner-api/v2/custom-packs), instead of `pack_type`: `{ "cards": [{ "card_source", "id", "odds" }] }`, 5-10 different cards, the same shape as on [Price a custom pack](/partner-api/v2/endpoints/price-custom-pack) and [Create an order](/partner-api/v2/endpoints/create-order).
+</ParamField>
+
+A demo opens one pack and has no buyer, so the order-only fields are refused with `400 DEMO_FIELD_NOT_ACCEPTED` (the body's `fields` names them): `quantity`, `discount_code`, `max_price`, `customer`, `recipient`, `refund_address` and `wait`.
+No `Idempotency-Key` is needed.
+
+## Response
+
+**200**
+
+<ResponseField name="demo" type="object">
+  <Expandable title="demo">
+    <ResponseField name="is_demo" type="boolean">Always `true`.</ResponseField>
+    <ResponseField name="demo_id" type="string">Starts with `demo:`. Never a valid order id or card id: see [Demo ids](#demo-ids).</ResponseField>
+    <ResponseField name="pack_type" type="string">`custom` for a custom pack.</ResponseField>
+    <ResponseField name="category" type="string">`custom` for a custom pack.</ResponseField>
+    <ResponseField name="odds" type="string | null">As resolved: the default when you sent none. `null` for a custom pack.</ResponseField>
+    <ResponseField name="price" type="number">What the pack would cost now, in dollars: the catalog price, or a custom pack's live price.</ResponseField>
+    <ResponseField name="pull" type="object">
+      The item, with the same fields as an order's `pull` ([Get an order](/partner-api/v2/endpoints/get-order)): `card_id`, `category`, `name`, `name_i18n`, `rarity_tier`, `translations`, `value` and `pulled_at`, plus:
+      <Expandable title="pull">
+        <ResponseField name="image_url" type="string | null">The item's image.</ResponseField>
+        <ResponseField name="sellback" type="object">
+          The sell-back offer the same pull would get if it had been bought, by the same rules ([Sell-back](/partner-api/v2/sell-back)): `amount`, `rate`, `fresh`, `fresh_until`, `locked_until`, and `is_demo: true`. It can't be accepted.
+        </ResponseField>
+      </Expandable>
+    </ResponseField>
+    <ResponseField name="verification" type="object | null">`null` for a catalog pack. A `demo_seed` block for a custom pack: see [Verification](#verification).</ResponseField>
+    <ResponseField name="verification_note" type="string">What `verification` does and does not show, for people.</ResponseField>
+    <ResponseField name="notice" type="string">A short line you can show next to the demo.</ResponseField>
+  </Expandable>
+</ResponseField>
+
+`card_id` names the item pulled so you can show it, but the item is not your customer's: it can't be read, sold back or shipped through your program.
+
+## Verification
+
+A demo of a catalog pack (tier or specialty) returns `verification: null`.
+A demo is not recorded, so it can't be replayed or verified.
+A bought pack's pull can be: [Verify an order's pull](/partner-api/v2/endpoints/get-order-verification).
+
+A demo of a custom pack returns a `demo_seed` block.
+The draw uses the same `hmac-sha256-v1` algorithm as a bought custom pack ([Verify a pull](/partner-api/v2/verify-a-pull#custom-packs-commit-reveal)), on a one-off seed that the response reveals: `server_seed`, `server_seed_hash`, `client_seed`, `nonce`, the `pool` (`keys` and `weights`), `pool_hash`, the drawn `index` and `key`, and `result_hash`.
+With these you can recompute the draw and see that the item follows from the seed.
+The seed was not committed before the request, so this does not show that the seed was not chosen.
+A bought custom pack draws on the customer's committed seed instead.
+
+## Demo ids
+
+A `demo_id` is never a valid order id or card id.
+
+- [Sell back a customer's card](/partner-api/v2/endpoints/sell-back-customer-card), [Get a customer's card](/partner-api/v2/endpoints/get-customer-card), and [Estimate](/partner-api/v2/endpoints/estimate-customer-shipment) or [Create a customer shipment](/partner-api/v2/endpoints/create-customer-shipment) answer `400 DEMO_NOT_A_CARD` to one.
+- [Get an order](/partner-api/v2/endpoints/get-order) answers `404 UNKNOWN_ORDER`.
+
+## Errors
+
+The same refusals an order for the same pack would get, among them:
+
+| Status | Code | When |
+|---|---|---|
+| `400` | `BAD_JSON` | The body isn't JSON |
+| `400` | `BAD_PACK` | `pack_type` missing, or `pack_type`, `category` or `odds` sent with `custom` |
+| `400` | `BAD_CATEGORY` | Unknown `category` |
+| `400` | `BAD_ODDS` | `odds` isn't one the pack sells; the body's `odds` lists those it does |
+| `400` | `DEMO_FIELD_NOT_ACCEPTED` | An order-only field was sent; `fields` names them |
+| `400` | `BAD_CUSTOM_PACK` | A custom pack isn't 5-10 different cards with valid `card_source`, `id` and `odds`, as on [Price a custom pack](/partner-api/v2/endpoints/price-custom-pack) |
+| `403` | `PROGRAM_INACTIVE` | Your program is not live |
+| `404` | `PACK_NOT_OFFERED` | That pack isn't sold through your program, including a [specialty pack](/partner-api/v2/orders#specialty-packs) that isn't enabled for your program or is outside its sales window |
+| `409` | `ODDS_UNAVAILABLE` | Those odds aren't selling right now; `reason` says why |
+| `409` | `PACK_UNAVAILABLE` | The pack can't be opened right now; `error` says why. An order would be refused the same way |
+| `409` | `CUSTOM_CARDS_UNAVAILABLE` | Some of a custom pack's cards can't go in one now; `unavailable` lists them |
+| `409` | `CUSTOM_PACK_FAILED` | A custom pack's card went between pricing and the draw. Price it again |
+| `429` | `RATE_LIMITED` | Over 30 demos a minute on this key; the body has `retry_after_seconds` |
+
+Key and scope refusals (`401`, `403`) are as on every endpoint: see [Errors](/partner-api/v2/errors).
+
+<RequestExample>
+```bash Catalog pack
+curl -X POST https://sandbox.catchbackcards.com/api/partner/v2/demo-opens \
+  -H "Authorization: Bearer $CATCHBACK_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{ "pack_type": "singles_5", "category": "pokemon", "odds": "standard" }'
+```
+
+```bash Custom pack
+curl -X POST https://sandbox.catchbackcards.com/api/partner/v2/demo-opens \
+  -H "Authorization: Bearer $CATCHBACK_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{ "custom": { "cards": [
+        { "card_source": "pokemon", "id": "f7972050-8f2d-414d-a276-42444fe0b3a3", "odds": 1 },
+        { "card_source": "pokemon", "id": "155d4ba4-97ac-457f-9712-a956aec86baa", "odds": 2 },
+        { "card_source": "pokemon", "id": "8827ff16-dcc9-4e04-8981-1f18e9026468", "odds": 3 },
+        { "card_source": "pokemon", "id": "462b1e11-2512-4784-a125-896b810c856f", "odds": 4 },
+        { "card_source": "pokemon", "id": "2695ad3e-43e0-4a45-ac39-3b9a6eb9438a", "odds": 5 },
+        { "card_source": "pokemon", "id": "be70d622-1113-4566-9493-41f6dd3ac912", "odds": 6 }
+      ] } }'
+```
+</RequestExample>
+
+<ResponseExample>
+```json Catalog pack
+{
+  "demo": {
+    "is_demo": true,
+    "demo_id": "demo:1b22cff419f9d8037c197b84",
+    "pack_type": "singles_5",
+    "category": "pokemon",
+    "odds": "standard",
+    "price": 5,
+    "pull": {
+      "card_id": "50cf3b74-0387-44dc-a2bb-09188388d1ec",
+      "category": "singles",
+      "name": "Nidorina (Japanese)",
+      "name_i18n": {
+        "zh-Hans": "尼多娜（日版）",
+        "zh-Hant": "尼多娜（日版）"
+      },
+      "rarity_tier": "starter",
+      "translations": {
+        "zh-CN": { "name": "尼多娜（日版）", "rarity_tier": "入门" },
+        "zh-TW": { "name": "尼多娜（日版）", "rarity_tier": "入門" }
+      },
+      "value": 2.27,
+      "pulled_at": "2026-12-23T20:28:53.895Z",
+      "image_url": "https://images.catchbackcards.com/singles/4de3fc88-1a80-4cc2-8115-e55afa0e3fd2.webp",
+      "sellback": {
+        "amount": 2.27,
+        "rate": 1,
+        "fresh": true,
+        "fresh_until": "2026-12-24T20:28:53.895Z",
+        "locked_until": "2026-12-30T20:28:53.895Z",
+        "is_demo": true
+      }
+    },
+    "verification": null,
+    "verification_note": "A demo of a catalog pack is not recorded, so it cannot be replayed or verified. A bought pack's pull can: GET /orders/{id}/verification.",
+    "notice": "Demo only. Nothing was charged, ordered or added to a vault. The sell-back offer shows what this pull would get if bought; it cannot be accepted."
+  }
+}
+```
+
+```json Custom pack
+{
+  "demo": {
+    "is_demo": true,
+    "demo_id": "demo:bd2c4a12795f6c0ed64418f3",
+    "pack_type": "custom",
+    "category": "custom",
+    "odds": null,
+    "price": 73805.32,
+    "pull": {
+      "card_id": "be70d622-1113-4566-9493-41f6dd3ac912",
+      "category": "pokemon",
+      "name": "Dark Gengar-holo 1st Edition",
+      "name_i18n": {
+        "zh-Hans": "Dark 耿鬼 闪 初版",
+        "zh-Hant": "Dark 耿鬼 閃 初版"
+      },
+      "translations": {
+        "zh-CN": { "name": "Dark 耿鬼 闪 初版" },
+        "zh-TW": { "name": "Dark 耿鬼 閃 初版" }
+      },
+      "value": 50000,
+      "pulled_at": "2026-12-23T20:29:29.440Z",
+      "image_url": "https://images.catchbackcards.com/be70d622-1113-4566-9493-41f6dd3ac912.png",
+      "sellback": {
+        "amount": 50000,
+        "rate": 1,
+        "fresh": true,
+        "fresh_until": "2026-12-24T20:29:29.440Z",
+        "locked_until": "2026-12-30T20:29:29.440Z",
+        "is_demo": true
+      }
+    },
+    "verification": {
+      "verifiable": true,
+      "verification_type": "demo_seed",
+      "algorithm": "hmac-sha256-v1",
+      "server_seed": "d46bfab5bc5e1830b1f3aff0b134670949c7e13d1f630e6a59b1ae605396ba76",
+      "server_seed_hash": "b4be4520d19db389b9d1278004bf1861210eae5b5a07cbe107959ad0d4595972",
+      "client_seed": "604ed1f4b0e01e34",
+      "nonce": 0,
+      "pool": {
+        "keys": [
+          "pokemon:f7972050-8f2d-414d-a276-42444fe0b3a3",
+          "pokemon:155d4ba4-97ac-457f-9712-a956aec86baa",
+          "pokemon:8827ff16-dcc9-4e04-8981-1f18e9026468",
+          "pokemon:462b1e11-2512-4784-a125-896b810c856f",
+          "pokemon:2695ad3e-43e0-4a45-ac39-3b9a6eb9438a",
+          "pokemon:be70d622-1113-4566-9493-41f6dd3ac912"
+        ],
+        "weights": [47620, 95238, 142857, 190476, 238095, 285714]
+      },
+      "pool_hash": "39ec37d7640d7d74011e9feb00b66e2dc143e0d58a8e3a902bc4a62f3aa1c1ba",
+      "index": 5,
+      "key": "pokemon:be70d622-1113-4566-9493-41f6dd3ac912",
+      "result_hash": "25e3e7515ab95b8be9638d404fd13e7e0c653c471f80694929a34af747aa1b3f"
+    },
+    "verification_note": "Drawn with hmac-sha256-v1 on a one-off seed, revealed here so the draw can be recomputed. The seed was not committed before the request, so this shows how the card follows from the seed, not that the seed was not chosen. A bought custom pack draws on the customer's committed seed.",
+    "notice": "Demo only. Nothing was charged, ordered or added to a vault. The sell-back offer shows what this pull would get if bought; it cannot be accepted."
+  }
+}
+```
+</ResponseExample>

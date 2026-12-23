@@ -49,6 +49,7 @@ A vault card, the same object as one entry of the vault's `cards`.
 | `400` | `NOT_PARTNER_SETTLED` | Your program pays through customer wallets; read [a token](/partner-api/v2/endpoints/get-token) instead |
 | `400` | `BAD_CUSTOMER` | `customer` isn't 1-128 characters of `A-Z a-z 0-9 _ . : -`, or is only dots, or starts with `pool:` |
 | `400` | `BAD_CARD` | `card_id` isn't 1-128 characters of `A-Z a-z 0-9 _ . : -` |
+| `400` | `DEMO_NOT_A_CARD` | `card_id` is a `demo_id` from [Open a demo pack](/partner-api/v2/endpoints/demo-opens): a demo puts nothing in a vault |
 | `400` | `BAD_CATEGORY` | `category` isn't one of the catalogs |
 | `404` | `CUSTOMER_NOT_FOUND` | No customer with that id has bought from your program |
 | `404` | `CARD_NOT_IN_VAULT` | The customer doesn't hold that card through your program: never pulled into their vault by it, or sold back or shipped since |

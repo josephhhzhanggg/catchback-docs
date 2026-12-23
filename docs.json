@@ -123,6 +123,7 @@
               "partner-api/v2/endpoints/list-custom-pack-cards",
               "partner-api/v2/endpoints/price-custom-pack",
               "partner-api/v2/endpoints/estimate-order",
+              "partner-api/v2/endpoints/demo-opens",
               "partner-api/v2/endpoints/create-order",
               "partner-api/v2/endpoints/list-orders",
               "partner-api/v2/endpoints/get-order",
