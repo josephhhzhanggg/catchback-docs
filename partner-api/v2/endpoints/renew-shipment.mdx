@@ -26,7 +26,7 @@ If not every token was burned within the 24 hours, the shipment shows `status: "
 
 | Status | Code | When |
 |---|---|---|
-| `400` | `CRYPTO_WALLET_MODEL_ONLY` | Your program is on the Non-crypto model: it has no tokens or wallets. Use the [customer endpoints](/partner-api/v2/settlement) |
+| `400` | `CRYPTO_WALLET_MODEL_ONLY` | Your program is on Partner Billing: it has no tokens or wallets. Use the [customer endpoints](/partner-api/v2/settlement) |
 | `404` | `UNKNOWN_SHIPMENT` | No such shipment in your program |
 | `409` | `NOT_PAID` | The shipping isn't paid yet. A one-tap shipment is paid in its burn: past its 30 minutes to sign, estimate and create it again |
 | `409` | `ALREADY_REDEEMED` | The token was already burned; on a multi-token shipment, the box is shipping (every token burned, or the grace period closed it) |

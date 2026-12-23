@@ -1,7 +1,7 @@
 ---
 title: "Create an order"
 api: "POST /api/partner/v2/orders"
-description: "Buy 1-10 packs of one kind for one wallet, paid with one payment, or for one customer on a non-crypto program."
+description: "Buy 1-10 packs of one kind for one wallet, paid with one payment, or for one customer on a Partner Billing program."
 ---
 
 Scope: `nft:orders` · Rate limit: 30 a minute, shared with [Sell back a customer's card](/partner-api/v2/endpoints/sell-back-customer-card) and [Create a customer shipment](/partner-api/v2/endpoints/create-customer-shipment)
@@ -13,7 +13,7 @@ A refused order creates nothing. There is no limit on how much a wallet buys and
 The examples order `bronze`. Use a pack that is selling: pick one with `available: true` from [List packs](/partner-api/v2/endpoints/list-packs) (and odds whose `available` is true on [Get a pack's odds and pool](/partner-api/v2/endpoints/get-pack-pool)). Not every pack is stocked in the sandbox.
 
 <Note>
-  **non-crypto programs** ([Non-crypto model](/partner-api/v2/settlement)): send `customer`, your own id for the customer, and no wallet fields: `recipient`, `refund_address`, `partner_user_ref`, `holder`, `payout_chain` or `payout_address` is refused with `WALLET_FIELDS_NOT_ACCEPTED`. There is no payment step: the order is charged to your statement when it is accepted, and each pack opens at once. The response waits for them (usually 1-2 seconds), so each unit comes back `in_vault` with its `pull`, including the card's `image_url` and `sellback`, and no `payment`: you need no polling and no card read to show the result. A pack that can't open comes back `refunded`, with the price taken back off your statement. If the packs take longer than 5 seconds, or you send `wait: false`, the response is the order at `accepted` instead, and `order.updated` marks each unit `in_vault` when it opens. The order has `custody: "vault"` and `customer`, and `recipient` and `mint_chain` are null. The first order for a new `customer` creates that customer. Your credit limit and daily limits apply.
+  **Partner Billing programs** ([Partner Billing](/partner-api/v2/settlement)): send `customer`, your own id for the customer, and no wallet fields: `recipient`, `refund_address`, `partner_user_ref`, `holder`, `payout_chain` or `payout_address` is refused with `WALLET_FIELDS_NOT_ACCEPTED`. There is no payment step: the order is charged to your statement when it is accepted, and each pack opens at once. The response waits for them (usually 1-2 seconds), so each unit comes back `in_vault` with its `pull`, including the card's `image_url` and `sellback`, and no `payment`: you need no polling and no card read to show the result. A pack that can't open comes back `refunded`, with the price taken back off your statement. If the packs take longer than 5 seconds, or you send `wait: false`, the response is the order at `accepted` instead, and `order.updated` marks each unit `in_vault` when it opens. The order has `custody: "vault"` and `customer`, and `recipient` and `mint_chain` are null. The first order for a new `customer` creates that customer. Your credit limit and daily limits apply.
 </Note>
 
 <Note>
@@ -21,7 +21,7 @@ The examples order `bronze`. Use a pack that is selling: pick one with `availabl
 </Note>
 
 <Note>
-  **Discount codes** ([Discount codes](/partner-api/v2/discount-codes)): send one of your own codes as `discount_code`, on one catalog pack (`quantity` 1, never `custom`), with `max_price` set to the `customer_price` from [Estimate an order](/partner-api/v2/endpoints/estimate-order). On the Crypto Wallet model the customer pays the discounted price; on the Non-crypto model your statement is still charged the full price. A code that can't apply is refused, never ignored.
+  **Discount codes** ([Discount codes](/partner-api/v2/discount-codes)): send one of your own codes as `discount_code`, on one catalog pack (`quantity` 1, never `custom`), with `max_price` set to the `customer_price` from [Estimate an order](/partner-api/v2/endpoints/estimate-order). On Customer Wallets the customer pays the discounted price; on Partner Billing your statement is still charged the full price. A code that can't apply is refused, never ignored.
 </Note>
 
 <Warning>
@@ -53,19 +53,19 @@ The examples order `bronze`. Use a pack that is selling: pick one with `availabl
   1-10 packs. 2 or more makes a [multi-pack order](/partner-api/v2/orders#multi-pack-orders).
 </ParamField>
 <ParamField body="recipient" type="string">
-  **Crypto Wallet model only, and required there.** The customer's self-custody wallet on your mint chain. Never an exchange deposit address: the NFTs are minted to it. A mixed-case EVM address must have a valid EIP-55 checksum (one case throughout is fine). The zero address, your program's NFT contract, Permit2 and USDC are refused. Smart-contract wallets are fine.
+  **Customer Wallets only, and required there.** The customer's self-custody wallet on your mint chain. Never an exchange deposit address: the NFTs are minted to it. A mixed-case EVM address must have a valid EIP-55 checksum (one case throughout is fine). The zero address, your program's NFT contract, Permit2 and USDC are refused. Smart-contract wallets are fine.
 </ParamField>
 <ParamField body="refund_address" type="string">
-  Crypto Wallet model only. An EVM wallet that can receive USDC on Base, for refunds. Defaults to `recipient` on an EVM program. **Required when you mint on Solana.** The same addresses are refused as for `recipient`.
+  Customer Wallets only. An EVM wallet that can receive USDC on Base, for refunds. Defaults to `recipient` on an EVM program. **Required when you mint on Solana.** The same addresses are refused as for `recipient`.
 </ParamField>
 <ParamField body="partner_user_ref" type="string">
-  Crypto Wallet model: your opaque user id (1-128 characters of `A-Z a-z 0-9 _ . : -`). A malformed one is refused (`BAD_PARTNER_USER_REF`), never dropped. Never put personal data here. Refused on a non-crypto program (`WALLET_FIELDS_NOT_ACCEPTED`), where `customer` names the customer.
+  Customer Wallets: your opaque user id (1-128 characters of `A-Z a-z 0-9 _ . : -`). A malformed one is refused (`BAD_PARTNER_USER_REF`), never dropped. Never put personal data here. Refused on a Partner Billing program (`WALLET_FIELDS_NOT_ACCEPTED`), where `customer` names the customer.
 </ParamField>
 <ParamField body="wait" type="boolean" default="true">
-  **non-crypto programs only.** By default the response waits, up to 5 seconds, for the packs to open. Send `false` to get the order at `accepted` at once and follow it with `order.updated`. Anything but `true` or `false` is `400 BAD_WAIT`.
+  **Partner Billing programs only.** By default the response waits, up to 5 seconds, for the packs to open. Send `false` to get the order at `accepted` at once and follow it with `order.updated`. Anything but `true` or `false` is `400 BAD_WAIT`.
 </ParamField>
 <ParamField body="customer" type="string">
-  **non-crypto programs only, and required there.** Your own id for the customer: 1-128 characters of `A-Z a-z 0-9 _ . : -`, not dots alone, and not starting with `pool:`. Use something stable that is not personal data (your internal user id, never an email address or phone number). Leading and trailing spaces are trimmed; ids are case-sensitive. The same `Idempotency-Key` with a different `customer` is `422`. Sent to a Crypto Wallet program, it is refused with `NOT_PARTNER_SETTLED`.
+  **Partner Billing programs only, and required there.** Your own id for the customer: 1-128 characters of `A-Z a-z 0-9 _ . : -`, not dots alone, and not starting with `pool:`. Use something stable that is not personal data (your internal user id, never an email address or phone number). Leading and trailing spaces are trimmed; ids are case-sensitive. The same `Idempotency-Key` with a different `customer` is `422`. Sent to a Customer Wallets program, it is refused with `NOT_PARTNER_SETTLED`.
 </ParamField>
 
 ## Response
@@ -77,20 +77,20 @@ The examples order `bronze`. Use a pack that is selling: pick one with `availabl
   <Expandable title="order">
     <ResponseField name="order_id" type="string">Your `Idempotency-Key`.</ResponseField>
     <ResponseField name="id" type="string">Our id. Either works in `GET /orders/{id}`.</ResponseField>
-    <ResponseField name="status" type="string">`awaiting_payment`; on a non-crypto program, normally `in_vault` (the packs already open), or `accepted` past the 5-second wait or with `wait: false`. See [Orders and statuses](/partner-api/v2/orders).</ResponseField>
+    <ResponseField name="status" type="string">`awaiting_payment`; on a Partner Billing program, normally `in_vault` (the packs already open), or `accepted` past the 5-second wait or with `wait: false`. See [Orders and statuses](/partner-api/v2/orders).</ResponseField>
     <ResponseField name="pack_type" type="string">`custom` on a custom pack.</ResponseField>
     <ResponseField name="category" type="string">`custom` on a custom pack.</ResponseField>
     <ResponseField name="odds" type="string | null">The odds the pack is opened at. Null on a custom pack.</ResponseField>
     <ResponseField name="custom" type="object">Only on a custom pack: `cards`, each with `card_source`, `id` and `odds` as the draw uses them.</ResponseField>
-    <ResponseField name="price" type="number">What CatchBack is paid for the pack, in dollars: the customer's payment on the Crypto Wallet model (after any discount code), your statement entry (the full price) on the Non-crypto model.</ResponseField>
+    <ResponseField name="price" type="number">What CatchBack is paid for the pack, in dollars: the customer's payment on Customer Wallets (after any discount code), your statement entry (the full price) on Partner Billing.</ResponseField>
     <ResponseField name="list_price" type="number">The pack's catalog price.</ResponseField>
     <ResponseField name="discount" type="number">What your discount code took off; `0` without one.</ResponseField>
     <ResponseField name="customer_price" type="number">`list_price - discount`: what your customer pays.</ResponseField>
     <ResponseField name="discount_code" type="string | null">Your code, or `null`.</ResponseField>
-    <ResponseField name="recipient" type="string | null">Null on a non-crypto program.</ResponseField>
-    <ResponseField name="mint_chain" type="string | null">Null on a non-crypto program.</ResponseField>
+    <ResponseField name="recipient" type="string | null">Null on a Partner Billing program.</ResponseField>
+    <ResponseField name="mint_chain" type="string | null">Null on a Partner Billing program.</ResponseField>
     <ResponseField name="paid_at" type="string | null" />
-    <ResponseField name="custody" type="string">`wallet` (the item mints as an NFT to `recipient`) or `vault` (Non-crypto model: the card stays in the `customer`'s CatchBack vault). On a multi-pack order, on each unit.</ResponseField>
+    <ResponseField name="custody" type="string">`wallet` (the item mints as an NFT to `recipient`) or `vault` (Partner Billing: the card stays in the `customer`'s CatchBack vault). On a multi-pack order, on each unit.</ResponseField>
     <ResponseField name="customer" type="string">Only when `custody` is `vault`: the customer, by your own id.</ResponseField>
     <ResponseField name="pull" type="object | null">Null until the pack opens.</ResponseField>
     <ResponseField name="token" type="object | null">Null until the NFT is minted.</ResponseField>
@@ -99,7 +99,7 @@ The examples order `bronze`. Use a pack that is selling: pick one with `availabl
   </Expandable>
 </ResponseField>
 <ResponseField name="payment" type="object">
-  Crypto Wallet model only: a non-crypto order has no `payment`. `intent_id`, `client_secret`, `publishable_key`, `amount` and `deposit_addresses`. See [Payments](/partner-api/v2/payments). Once the order is past `awaiting_payment`, a replay's `payment` has no `client_secret` and no deposit addresses: there is nothing left to pay.
+  Customer Wallets only: a Partner Billing order has no `payment`. `intent_id`, `client_secret`, `publishable_key`, `amount` and `deposit_addresses`. See [Payments](/partner-api/v2/payments). Once the order is past `awaiting_payment`, a replay's `payment` has no `client_secret` and no deposit addresses: there is nothing left to pay.
 </ResponseField>
 <ResponseField name="idempotent_replay" type="boolean">Present and `true` on a replay.</ResponseField>
 
@@ -122,13 +122,13 @@ If the chosen odds stop selling before the payment settles, the pack isn't opene
 | `400` | `DISCOUNT_CODE_NOT_ELIGIBLE` | The code can't apply to this order; `reason` is `quantity`, `custom_pack`, `pack`, `category` or `over_max_discount` (with `max_discount_pct`). Nothing is created |
 | `400` | `BAD_REFUND_ADDRESS` | No usable EVM `refund_address` (required when you mint on Solana), or it is one of the addresses refused for `recipient` |
 | `400` | `BAD_PARTNER_USER_REF` | `partner_user_ref` isn't 1-128 characters of `A-Z a-z 0-9 _ . : -` |
-| `400` | `NOT_PARTNER_SETTLED` | Crypto Wallet model: `customer` was sent. Send `recipient` |
-| `400` | `WALLET_FIELDS_NOT_ACCEPTED` | Non-crypto model: a wallet field (`recipient`, `refund_address`, `partner_user_ref`, `holder`, `payout_chain` or `payout_address`) was sent; `fields` lists them. Send `customer` only |
-| `400` | `BAD_CUSTOMER` | Non-crypto model: `customer` is missing, or not 1-128 characters of `A-Z a-z 0-9 _ . : -`, or only dots, or starts with `pool:` |
-| `402` | `CREDIT_LIMIT` | Non-crypto model: the order would take what you owe past your credit limit. The body has `owed`, `credit_limit` and `order_total`. Nothing is charged |
+| `400` | `NOT_PARTNER_SETTLED` | Customer Wallets: `customer` was sent. Send `recipient` |
+| `400` | `WALLET_FIELDS_NOT_ACCEPTED` | Partner Billing: a wallet field (`recipient`, `refund_address`, `partner_user_ref`, `holder`, `payout_chain` or `payout_address`) was sent; `fields` lists them. Send `customer` only |
+| `400` | `BAD_CUSTOMER` | Partner Billing: `customer` is missing, or not 1-128 characters of `A-Z a-z 0-9 _ . : -`, or only dots, or starts with `pool:` |
+| `402` | `CREDIT_LIMIT` | Partner Billing: the order would take what you owe past your credit limit. The body has `owed`, `credit_limit` and `order_total`. Nothing is charged |
 | `403` | `WALLET_REFUSED` | A wallet in the request failed sanctions screening |
 | `403` | `WALLET_BLOCKED` | This wallet may not buy from CatchBack |
-| `403` | `CUSTOMER_BLOCKED` | Non-crypto model: we can't sell to this customer. Don't retry |
+| `403` | `CUSTOMER_BLOCKED` | Partner Billing: we can't sell to this customer. Don't retry |
 | `404` | `PACK_NOT_OFFERED` | That pack isn't sold through your program, including a pack [switched off for your program](/partner-api/v2/orders#packs-switched-off-for-your-program) and a [specialty pack](/partner-api/v2/orders#specialty-packs) that isn't enabled for your program or is outside its sales window. Nothing is created. A retry of an order already created still returns that order |
 | `404` | `DISCOUNT_CODE_NOT_FOUND` | No such discount code in your program |
 | `409` | `DISCOUNT_CODE_NOT_ACTIVE` | The code hasn't started or has ended; the body has `starts_at` and `ends_at` |
@@ -138,11 +138,11 @@ If the chosen odds stop selling before the payment settles, the pack isn't opene
 | `409` | `CUSTOM_CARDS_UNAVAILABLE` | A custom pack's card was pulled or sold since you priced it; `unavailable` lists them. Nothing is created |
 | `409` | `PRICE_CHANGED` | The pack (a catalog pack's price after any discount code, or a custom pack's live price) now costs more than `max_price`; the body has the new `price` and your `max_price`. Nothing is created, so the same `Idempotency-Key` can be retried with a new `max_price` |
 | `422` | `IDEMPOTENCY_KEY_REUSED` | The key was already used for a different order |
-| `429` | `TOO_MANY_UNPAID_ORDERS` | Crypto Wallet model: this wallet has too many unpaid packs in your program. The body has `unpaid_packs`, `limit` and `retry_after_seconds`. Have it pay one, or wait |
-| `429` | `CUSTOMER_DAILY_LIMIT` | Non-crypto model: this customer has spent their limit for the UTC day. The body has `spent_today`, `limit`, `order_total` and `retry_after_seconds` |
-| `429` | `DAILY_LIMIT` | Non-crypto model: your program has spent its daily limit, if it has one. Same fields |
+| `429` | `TOO_MANY_UNPAID_ORDERS` | Customer Wallets: this wallet has too many unpaid packs in your program. The body has `unpaid_packs`, `limit` and `retry_after_seconds`. Have it pay one, or wait |
+| `429` | `CUSTOMER_DAILY_LIMIT` | Partner Billing: this customer has spent their limit for the UTC day. The body has `spent_today`, `limit`, `order_total` and `retry_after_seconds` |
+| `429` | `DAILY_LIMIT` | Partner Billing: your program has spent its daily limit, if it has one. Same fields |
 | `503` | `SCREENING_UNAVAILABLE` | Wallet screening is briefly unavailable; retry shortly |
-| `503` | `CUSTOMER_CHECK_UNAVAILABLE` | Non-crypto model: we couldn't check the customer just now. Nothing is charged; retry shortly with the same key |
+| `503` | `CUSTOMER_CHECK_UNAVAILABLE` | Partner Billing: we couldn't check the customer just now. Nothing is charged; retry shortly with the same key |
 
 <RequestExample>
 ```bash cURL
@@ -179,7 +179,7 @@ curl -X POST https://sandbox.catchbackcards.com/api/partner/v2/orders \
   }'
 ```
 
-```bash Non-crypto model
+```bash Partner Billing
 curl -X POST https://sandbox.catchbackcards.com/api/partner/v2/orders \
   -H "Authorization: Bearer $CATCHBACK_KEY" \
   -H "Idempotency-Key: acme-ord-7f3a91" \
@@ -253,7 +253,7 @@ curl -X POST https://sandbox.catchbackcards.com/api/partner/v2/orders \
 }
 ```
 
-```json 201 Non-crypto model
+```json 201 Partner Billing
 {
   "order": {
     "order_id": "acme-ord-7f3a91",

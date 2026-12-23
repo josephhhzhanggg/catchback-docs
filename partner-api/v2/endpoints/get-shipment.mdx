@@ -1,14 +1,14 @@
 ---
 title: "Get a wallet shipment"
-sidebarTitle: "Get a shipment (Crypto Wallet)"
+sidebarTitle: "Get a shipment (Customer Wallets)"
 api: "GET /api/partner/v2/shipments/{id}"
-description: "Crypto Wallet model: one token shipment, with the burn details once paid, then carrier tracking."
+description: "Customer Wallets: one token shipment, with the burn details once paid, then carrier tracking."
 ---
 
 Scope: `nft:orders`
 
-For [Crypto Wallet model](/partner-api/v2/shipping) programs only; a Non-crypto program gets `400 CRYPTO_WALLET_MODEL_ONLY`.
-On the Non-crypto model, read one shipment with [Get a customer shipment](/partner-api/v2/endpoints/get-customer-shipment) (`GET /customers/{customer}/shipments/{id}`) instead: it is a different object, with no tokens or burns.
+For [Customer Wallets](/partner-api/v2/shipping) programs only; a Partner Billing program gets `400 CRYPTO_WALLET_MODEL_ONLY`.
+On Partner Billing, read one shipment with [Get a customer shipment](/partner-api/v2/endpoints/get-customer-shipment) (`GET /customers/{customer}/shipments/{id}`) instead: it is a different object, with no tokens or burns.
 
 Once the shipping payment settles, `status` becomes `ready` and each token's `burn` holds what the holder burns it with. After every burn is seen, `fulfilment` carries the delivery. Statuses: [Shipping](/partner-api/v2/shipping#statuses).
 
@@ -48,7 +48,7 @@ This response never includes the `payment` object: replay the create POST to get
 
 | Status | Code | When |
 |---|---|---|
-| `400` | `CRYPTO_WALLET_MODEL_ONLY` | Your program is on the Non-crypto model: it has no tokens or wallets. Use the [customer endpoints](/partner-api/v2/settlement) |
+| `400` | `CRYPTO_WALLET_MODEL_ONLY` | Your program is on Partner Billing: it has no tokens or wallets. Use the [customer endpoints](/partner-api/v2/settlement) |
 | `404` | `UNKNOWN_SHIPMENT` | No such shipment in your program |
 
 <RequestExample>

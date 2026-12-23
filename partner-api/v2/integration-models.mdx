@@ -1,6 +1,6 @@
 ---
 title: "Integration models"
-description: "How your customers buy, hold and cash out items: the Crypto Wallet model, where customers pay from their own wallets and receive NFTs, and the Non-crypto model, where you buy for them and settle a statement with us."
+description: "How your customers buy, hold and cash out items: Customer Wallets, where customers pay from their own wallets and receive NFTs, and Partner Billing, where you buy for them and settle a statement with us."
 ---
 
 Your customers buy CatchBack packs inside your app. Every pack pulls a real item that we store. This page explains where that item goes, how your customer sells it back or ships it, and how money moves, whether or not your customers have crypto wallets.
@@ -9,8 +9,8 @@ Your customers buy CatchBack packs inside your app. Every pack pulls a real item
 
 | If your customers… | You use | The item goes |
 |---|---|---|
-| have a crypto wallet with you | **Crypto Wallet model** | to their wallet, as an NFT on Base, Solana or your own chain, the moment the pack opens |
-| don't have a crypto wallet | **Non-crypto model** | into a CatchBack vault kept for that customer |
+| have a crypto wallet with you | **Customer Wallets** | to their wallet, as an NFT on Base, Solana or your own chain, the moment the pack opens |
+| don't have a crypto wallet | **Partner Billing** | into a CatchBack vault kept for that customer |
 
 Either way, the packs you sell, their odds and your customers' buyback rate are [agreed with you](#your-programs-terms), and your customers always buy and sell back at the terms they're shown. What the two models change is who pays and gets paid, and where the item is kept.
 
@@ -33,7 +33,7 @@ You choose in **Get started** in your manager (`catchbackcards.com/<slug>/admin/
   </Card>
 </CardGroup>
 
-## Crypto Wallet model
+## Customer Wallets
 
 Your customer pays from their own wallet, and the item is minted to it as an NFT. They sell back or ship by signing one message, and we pay the gas.
 
@@ -65,7 +65,7 @@ One-tap shipping pays the shipping and burns the token with that same single sig
 
 ### Any chain: Base, Solana or yours
 
-The Crypto Wallet model is chain agnostic. Your program mints on the chain your users already use, set when you join. Payments, payouts, gas and the API work the same way on all of them.
+Customer Wallets is chain agnostic. Your program mints on the chain your users already use, set when you join. Payments, payouts, gas and the API work the same way on all of them.
 
 | Mint chain | Chain key | What your customers hold |
 |---|---|---|
@@ -75,7 +75,7 @@ The Crypto Wallet model is chain agnostic. Your program mints on the chain your 
 
 Whatever the mint chain, customers pay in USDC on Base or Solana, we pay the network fee for every mint, and sell-backs pay out in USDC. Details: [Chains, tokens and metadata](/partner-api/v2/chains-and-metadata).
 
-## Non-crypto model
+## Partner Billing
 
 You pay for your customers' packs and receive their sell-backs, on one statement. Their items stay in a vault we keep for each customer. Your customers never see a crypto step; you charge and credit them however you like.
 
@@ -102,11 +102,11 @@ sequenceDiagram
 
 No payment request, no wallet and no signature: every call is server to server with your key.
 
-**The calls:** [create an order](/partner-api/v2/endpoints/create-order) with `customer` (2), [the customer's vault](/partner-api/v2/endpoints/get-customer-vault) (5), [sell back](/partner-api/v2/endpoints/sell-back-customer-card) (6), [estimate](/partner-api/v2/endpoints/estimate-customer-shipment) and [create a shipment](/partner-api/v2/endpoints/create-customer-shipment) (9), [their shipments](/partner-api/v2/endpoints/list-customer-shipments) (11), [your statement](/partner-api/v2/endpoints/get-settlement). Guide: [Non-crypto model](/partner-api/v2/settlement).
+**The calls:** [create an order](/partner-api/v2/endpoints/create-order) with `customer` (2), [the customer's vault](/partner-api/v2/endpoints/get-customer-vault) (5), [sell back](/partner-api/v2/endpoints/sell-back-customer-card) (6), [estimate](/partner-api/v2/endpoints/estimate-customer-shipment) and [create a shipment](/partner-api/v2/endpoints/create-customer-shipment) (9), [their shipments](/partner-api/v2/endpoints/list-customer-shipments) (11), [your statement](/partner-api/v2/endpoints/get-settlement). Guide: [Partner Billing](/partner-api/v2/settlement).
 
 ## Side by side
 
-| | **Crypto Wallet model** | **Non-crypto model** |
+| | **Customer Wallets** | **Partner Billing** |
 |---|---|---|
 | **Who the customer is** | Their wallet address (`recipient`) | Your customer id (`customer`) |
 | **Who pays for a pack** | The customer, in USDC from their wallet | You, on your statement |
@@ -130,13 +130,13 @@ stateDiagram-v2
   Delivered --> [*]
 ```
 
-- **Held** means an NFT in your customer's wallet (Crypto Wallet model), or an item in their vault (Non-crypto model). Either way we keep the physical item until it ships.
+- **Held** means an NFT in your customer's wallet (Customer Wallets), or an item in their vault (Partner Billing). Either way we keep the physical item until it ships.
 - **Sold back** pays the sell-back offer agreed for your program, including a higher rate for an item sold back within minutes of the pull. The API always shows the offer on each item. For 7 days after an item is pulled, its offer is based on its value when pulled.
 - An item is never in two places: one live token at most, on any chain, and never both a token and a vault item.
 
 ## Where money moves
 
-| Event | **Crypto Wallet model** | **Non-crypto model** |
+| Event | **Customer Wallets** | **Partner Billing** |
 |---|---|---|
 | **Buying a pack** | Customer's wallet → CatchBack, in USDC | Added to what you owe on your statement |
 | **A pack that can't open** | Refunded in USDC to the customer | Taken back off your statement |
@@ -145,10 +145,10 @@ stateDiagram-v2
 | **Your revenue share** | Paid monthly to your USDC address | Credited to your statement when each month (or, on weekly settlement, each week) closes |
 
 <Note>
-  Your customer never holds a CatchBack balance. On the Crypto Wallet model, money moves between their wallet and us for each order or sell-back. On the Non-crypto model, it moves only between you and us.
+  Your customer never holds a CatchBack balance. On Customer Wallets, money moves between their wallet and us for each order or sell-back. On Partner Billing, it moves only between you and us.
 </Note>
 
-### The statement (Non-crypto model)
+### The statement (Partner Billing)
 
 - **One running account per program.** Packs and shipping add to what you owe; sell-backs, refunds and your revenue share reduce it. Every entry names the customer by your id.
 - **Netted and settled by bank** on a cadence set in your agreement. Your program settles monthly or weekly (ISO weeks, Monday to Monday UTC), as CatchBack sets it, and your revenue share for each month or week is credited when it closes. See [Monthly or weekly settlement](/partner-api/v2/settlement#monthly-or-weekly-settlement).
@@ -160,8 +160,8 @@ stateDiagram-v2
 
 ## How we identify your customers
 
-- **Crypto Wallet model:** by the wallet address you send with each order. The same address is always the same customer. Wallets are checked against sanctions lists before every order.
-- **Non-crypto model:** by your own id for the customer. The same id is always the same customer and the same vault, and the same id in another partner's program is a different customer.
+- **Customer Wallets:** by the wallet address you send with each order. The same address is always the same customer. Wallets are checked against sanctions lists before every order.
+- **Partner Billing:** by your own id for the customer. The same id is always the same customer and the same vault, and the same id in another partner's program is a different customer.
 - Either way, don't send personal data. An address or an opaque id is all we need. You remain responsible for knowing your customers, under our agreement.
 
 ## Your program's terms
@@ -171,7 +171,7 @@ The packs your program sells, their odds and the buyback rate your customers get
 - [`GET /catalog/packs`](/partner-api/v2/endpoints/list-packs): the packs you sell, their prices and odds choices;
 - [`GET /catalog/packs/pool`](/partner-api/v2/endpoints/get-pack-pool): a pack's odds and its `fresh_buyback_rate`;
 - [`POST /custom-packs/price`](/partner-api/v2/endpoints/price-custom-pack): a custom pack's price and its `fresh_buyback_rate`;
-- the sell-back offer on every item: a token's `sellback` (Crypto Wallet model) or a vault item's `sellback` (Non-crypto model).
+- the sell-back offer on every item: a token's `sellback` (Customer Wallets) or a vault item's `sellback` (Partner Billing).
 
 The rates elsewhere in these docs are our standard terms. Your revenue share is agreed the same way and reported on [your revenue statement](/partner-api/v2/endpoints/get-revenue).
 
@@ -184,7 +184,7 @@ The rates elsewhere in these docs are our standard terms. Your revenue share is 
 | One live token per item, on every chain | An item can't be held twice |
 | Every pull is a real, stored item at a published value | Your customer always gets your program's sell-back offer on it, as shown |
 | Idempotent orders, sell-backs and shipments | A retried call never charges or pays twice |
-| A credit limit on every Non-crypto program | What you can owe is always bounded |
+| A credit limit on every Partner Billing program | What you can owe is always bounded |
 | Sanctions screening | We never sell to or pay a listed wallet |
 
 ## Endpoints by model
@@ -192,24 +192,24 @@ The rates elsewhere in these docs are our standard terms. Your revenue share is 
 | Used by | Endpoints |
 |---|---|
 | **Both models** | Catalog and odds (`GET /catalog/packs`, `GET /catalog/packs/pool`), orders (`POST /orders`, `GET /orders`, `GET /orders/{id}`, `GET /orders/{id}/verification`), webhooks, keys, `GET /revenue`, `POST /sandbox/tick`, `POST /sandbox/shipments/{id}` |
-| **Crypto Wallet model only** | Holdings (`GET /wallets/{address}/tokens`, `GET /tokens/{tokenId}`), sell-back (`POST /tokens/{tokenId}/quote`, `POST /tokens/{tokenId}/burn`, `GET /quotes`, `GET /quotes/{quoteId}`), shipping (`POST /shipments/estimate`, `POST /shipments`, `POST /tokens/{tokenId}/shipment/estimate`, `POST /tokens/{tokenId}/shipment`, `GET /shipments`, `GET /shipments/{id}`, `POST /shipments/{id}/renew`), `POST /sandbox/payments/{intentId}` |
-| **Non-crypto model only** | `GET /customers/{customer}/vault`, `GET /customers/{customer}/cards/{card_id}`, `POST /customers/{customer}/cards/{card_id}/sellback`, `POST /customers/{customer}/shipments/estimate`, `POST /customers/{customer}/shipments`, `GET /customers/{customer}/shipments`, `GET /customers/{customer}/shipments/{id}`, `POST /customers/{customer}/shipments/{id}/cancel`, `GET /customer-shipments`, `GET /settlement`, and with [customer rewards](/partner-api/v2/rewards) on, `GET /customers/{customer}/rewards`, `GET /customers/{customer}/reward-packs`, `GET /customer-reward-packs`, `POST /customers/{customer}/reward-packs/{pack_id}/open`, `POST /customers/{customer}/tier`, and `GET /leaderboard` (with rewards on, or always on the shared board) |
+| **Customer Wallets only** | Holdings (`GET /wallets/{address}/tokens`, `GET /tokens/{tokenId}`), sell-back (`POST /tokens/{tokenId}/quote`, `POST /tokens/{tokenId}/burn`, `GET /quotes`, `GET /quotes/{quoteId}`), shipping (`POST /shipments/estimate`, `POST /shipments`, `POST /tokens/{tokenId}/shipment/estimate`, `POST /tokens/{tokenId}/shipment`, `GET /shipments`, `GET /shipments/{id}`, `POST /shipments/{id}/renew`), `POST /sandbox/payments/{intentId}` |
+| **Partner Billing only** | `GET /customers/{customer}/vault`, `GET /customers/{customer}/cards/{card_id}`, `POST /customers/{customer}/cards/{card_id}/sellback`, `POST /customers/{customer}/shipments/estimate`, `POST /customers/{customer}/shipments`, `GET /customers/{customer}/shipments`, `GET /customers/{customer}/shipments/{id}`, `POST /customers/{customer}/shipments/{id}/cancel`, `GET /customer-shipments`, `GET /settlement`, and with [customer rewards](/partner-api/v2/rewards) on, `GET /customers/{customer}/rewards`, `GET /customers/{customer}/reward-packs`, `GET /customer-reward-packs`, `POST /customers/{customer}/reward-packs/{pack_id}/open`, `POST /customers/{customer}/tier`, and `GET /leaderboard` (with rewards on, or always on the shared board) |
 
-A Non-crypto endpoint called by a Crypto Wallet program answers `400 NOT_PARTNER_SETTLED`, and a Non-crypto order that sends any wallet field (`recipient`, `refund_address`, `partner_user_ref`, `holder`, `payout_chain` or `payout_address`) is refused with `WALLET_FIELDS_NOT_ACCEPTED`.
+A Partner Billing endpoint called by a Customer Wallets program answers `400 NOT_PARTNER_SETTLED`, and a Partner Billing order that sends any wallet field (`recipient`, `refund_address`, `partner_user_ref`, `holder`, `payout_chain` or `payout_address`) is refused with `WALLET_FIELDS_NOT_ACCEPTED`.
 
 ## Which should I choose?
 
-- **Your users already hold self-custody wallets with you**, as on an exchange or wallet app: the **Crypto Wallet model**. You never take payments or hold funds, and your users own their NFTs outright.
-- **Your users don't have crypto wallets**, or you'd rather keep billing in your own system: the **Non-crypto model**. It needs a credit limit agreed with us, starting at $10,000.
+- **Your users already hold self-custody wallets with you**, as on an exchange or wallet app: **Customer Wallets**. You never take payments or hold funds, and your users own their NFTs outright.
+- **Your users don't have crypto wallets**, or you'd rather keep billing in your own system: **Partner Billing**. It needs a credit limit agreed with us, starting at $10,000.
 - **Not sure?** Ask us at support@catchbackcards.com. Until you go live you can change your choice in Get started, and your sandbox follows it.
 
 ## Next
 
 <CardGroup cols={2}>
-  <Card title="Build the Crypto Wallet model" icon="wallet" href="/partner-api/v2/quickstart">
+  <Card title="Build Customer Wallets" icon="wallet" href="/partner-api/v2/quickstart">
     The sandbox walkthrough: buy, pay, mint, sell back, ship.
   </Card>
-  <Card title="Build the Non-crypto model" icon="building-columns" href="/partner-api/v2/quickstart#non-crypto-model-in-the-sandbox">
+  <Card title="Build Partner Billing" icon="building-columns" href="/partner-api/v2/quickstart#partner-billing-in-the-sandbox">
     The sandbox walkthrough: order, vault, sell back, ship, statement.
   </Card>
 </CardGroup>

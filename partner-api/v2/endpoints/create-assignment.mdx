@@ -1,0 +1,103 @@
+---
+title: "Assign a card"
+api: "POST /api/partner/v2/assignments"
+description: "Partner Billing: give a customer one card of a category, worth between min_value and max_value, charged to your statement."
+---
+
+Scope: `nft:orders` · Rate limit: 30 a minute, shared with [Create an order](/partner-api/v2/endpoints/create-order), [Sell back a customer's card](/partner-api/v2/endpoints/sell-back-customer-card) and [Create a customer shipment](/partner-api/v2/endpoints/create-customer-shipment)
+
+For [Partner Billing](/partner-api/v2/settlement) programs with card assignments turned on. See [Card assignments](/partner-api/v2/card-assignments) for how it works and what it costs.
+
+We pick one in-stock card of `category` valued between `min_value` and `max_value`, charge its value to your statement and open it into the customer's vault. The response waits for it (usually 1-2 seconds) and returns the order `in_vault` with its `pull`, including the card's `image_url` and `sellback`. If it takes longer than 5 seconds, or you send `wait: false`, the order comes back `accepted` and `order.updated` marks it `in_vault`. The first assignment for a new `customer` creates that customer. Your credit limit and daily limits apply.
+
+<Warning>
+  Always send an `Idempotency-Key`, and reuse it when retrying. A retry returns the same card. See [Idempotency](/partner-api/v2/idempotency).
+</Warning>
+
+<ParamField header="Idempotency-Key" type="string" required>
+  Your own id for this assignment, 8-128 characters of `A-Z a-z 0-9 _ -`. It becomes the order's `order_id`.
+</ParamField>
+<ParamField body="customer" type="string" required>
+  Your own id for the customer: 1-128 characters of `A-Z a-z 0-9 _ . : -`.
+</ParamField>
+<ParamField body="category" type="string" required>
+  Where the card comes from: `pokemon`, `onepiece`, `sports`, `riftbound`, `watches` or `goods` (our streetwear).
+</ParamField>
+<ParamField body="min_value" type="number" required>
+  The least the card may be worth, in dollars, up to 2 decimals. More than 0.
+</ParamField>
+<ParamField body="max_value" type="number" required>
+  The most the card may be worth, in dollars, up to 2 decimals. At least `min_value`, at most 1,000,000.
+</ParamField>
+<ParamField body="wait" type="boolean" default="true">
+  `false` answers at once with the order `accepted`, and `order.updated` follows when the card is in the vault.
+</ParamField>
+
+<RequestExample>
+```bash
+curl -X POST https://catchbackcards.com/api/partner/v2/assignments \
+  -H "Authorization: Bearer $CATCHBACK_KEY" \
+  -H "Idempotency-Key: round-8812-player-123" \
+  -H "Content-Type: application/json" \
+  -d '{ "customer": "player-123", "category": "pokemon", "min_value": 50, "max_value": 100 }'
+```
+</RequestExample>
+
+## Response
+
+**201** with the order; **200** with `idempotent_replay: true` on a retry. The order is the same shape [Get an order](/partner-api/v2/endpoints/get-order) returns, with `pack_type` and `category` `"assignment"`, `odds: null`, and an `assignment` block echoing what you asked for. The card is in `pull`: its `category`, `name`, `value`, `image_url` and `sellback` offer (`rate` 1 = 100%, until `fresh_until`).
+
+<ResponseExample>
+```json
+{
+  "order": {
+    "order_id": "round-8812-player-123",
+    "id": "6f1d2a3b-4c5d-4e6f-8a7b-9c0d1e2f3a4b",
+    "status": "in_vault",
+    "pack_type": "assignment",
+    "category": "assignment",
+    "odds": null,
+    "assignment": { "category": "pokemon", "min_value": 50, "max_value": 100 },
+    "price": 74.5,
+    "list_price": 74.5,
+    "discount": 0,
+    "customer_price": 74.5,
+    "discount_code": null,
+    "recipient": null,
+    "mint_chain": null,
+    "paid_at": "2026-12-23T18:02:11.420Z",
+    "custody": "vault",
+    "customer": "player-123",
+    "pull": {
+      "card_id": "838a5e7f-dc62-4618-ad4a-cf015de20536",
+      "category": "pokemon",
+      "name": "Umbreon V",
+      "value": 74.5,
+      "pulled_at": "2026-12-23T18:02:11.980Z",
+      "held": true,
+      "image_url": "https://...",
+      "sellback": { "amount": 74.5, "rate": 1, "fresh": true, "fresh_until": "2026-12-24T18:02:11.980Z", "locked_until": "2026-12-30T18:02:11.980Z" }
+    },
+    "token": null,
+    "failure_reason": null,
+    "created_at": "2026-12-23T18:02:11.420Z"
+  }
+}
+```
+</ResponseExample>
+
+## Errors
+
+| Status | Code | When |
+|---|---|---|
+| `400` | `BAD_IDEMPOTENCY_KEY` | No `Idempotency-Key`, or not 8-128 characters of `A-Z a-z 0-9 _ -` |
+| `400` | `BAD_JSON` | The body isn't JSON |
+| `400` | `BAD_CUSTOMER` | `customer` is missing or malformed |
+| `400` | `BAD_ASSIGNMENT` | `category` is missing or not one of the list; `min_value` or `max_value` is missing, not a positive number, has more than 2 decimals, is over 1,000,000, or `min_value` is above `max_value` |
+| `402` | `CREDIT_LIMIT` | The card would take your statement past its credit limit |
+| `403` | `ASSIGNMENTS_NOT_ENABLED` | Your program isn't on Partner Billing, or card assignments aren't turned on for it |
+| `403` | `CUSTOMER_BLOCKED` | This customer can't buy here |
+| `409` | `NO_CARDS_IN_RANGE` | No card of that category in that range can be given now. Nothing is charged; widen the range or try another category |
+| `422` | `IDEMPOTENCY_KEY_REUSED` | The key was already used for a different customer, category or range |
+| `429` | `DAILY_LIMIT` / `CUSTOMER_DAILY_LIMIT` | The card would take your program or the customer past a daily limit; `retry_after_seconds` says when it resets |
+| `503` | `CUSTOMER_CHECK_UNAVAILABLE` | The new customer's account couldn't be confirmed just now. Nothing was charged; retry with the same key |

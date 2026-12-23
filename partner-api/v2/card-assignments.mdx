@@ -1,0 +1,49 @@
+---
+title: "Card assignments"
+description: "Partner Billing: give a customer one card of a category, worth between two amounts, for the games you build."
+---
+
+A card assignment gives one of your customers a card you don't choose yourself: you name the customer, a category and a value range, and CatchBack picks one in-stock card of that category in the range. You build the game around it (a prize, a reward, a mystery drop); the card lands in the customer's vault and works like any other pull from then on.
+
+<Note>
+  Card assignments are for [Partner Billing](/partner-api/v2/settlement) programs, and are turned on per program. Ask your CatchBack contact. Until then the endpoint answers `403 ASSIGNMENTS_NOT_ENABLED`.
+</Note>
+
+## How it works
+
+1. **Assign:** [Assign a card](/partner-api/v2/endpoints/create-assignment) with `customer`, `category`, `min_value` and `max_value`.
+2. **We pick:** one card of that category whose value is in the range, at random from what is in stock.
+3. **We charge:** your statement is charged the card's value, the same way an order is.
+4. **It's theirs:** the card opens into the customer's vault, and the response returns it with its image and sell-back offer, usually within 1-2 seconds.
+
+From there it is a normal vault card: [Get a customer's vault](/partner-api/v2/endpoints/get-customer-vault), [Sell back a customer's card](/partner-api/v2/endpoints/sell-back-customer-card), [shipping](/partner-api/v2/endpoints/create-customer-shipment), and the `order.updated` [webhook](/partner-api/v2/webhooks). It is also an order: [Get an order](/partner-api/v2/endpoints/get-order) and [List orders](/partner-api/v2/endpoints/list-orders) return it with `pack_type: "assignment"`.
+
+## Categories
+
+One category per assignment:
+
+| `category` | What it is |
+|---|---|
+| `pokemon` | Graded Pokémon cards |
+| `onepiece` | Graded One Piece cards |
+| `sports` | Graded sports cards |
+| `riftbound` | Graded Riftbound cards |
+| `watches` | Watches |
+| `goods` | CatchBack's streetwear. A piece sold by size ships in the size the customer picks |
+
+## What it costs, and what it sells back for
+
+- **Price:** the card's value, to the cent. That is what your statement is charged, and the order's `price`.
+- **Sell-back:** **100%** of that value for **24 hours** after the assignment, credited to your statement; after that, the usual schedule ([Sell-back prices](/partner-api/v2/prices#sell-back-prices)). Your contract can set another rate or window; the card's `sellback` always shows the offer that applies.
+
+So a customer who sells a card straight back nets your statement to zero for that assignment.
+
+## Retries
+
+Send an `Idempotency-Key` with every assignment, a new one per assignment and the same one on every retry. A retry returns **the same card**, never a second one. The same key with a different customer, category or range is `422 IDEMPOTENCY_KEY_REUSED`. See [Idempotency](/partner-api/v2/idempotency).
+
+## When nothing fits
+
+`409 NO_CARDS_IN_RANGE` means no card of that category in that range can be given right now. Nothing is charged and the key stays free: widen the range or try another category. Ranges near the top of a category (and narrow ranges) run out first.
+
+In the rare case the picked card is taken in the moment between the pick and the open, the assignment ends `refunded` and your statement is credited back; send a new assignment with a new key.

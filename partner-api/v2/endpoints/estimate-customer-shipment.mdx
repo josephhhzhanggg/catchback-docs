@@ -1,12 +1,12 @@
 ---
 title: "Estimate a customer shipment"
 api: "POST /api/partner/v2/customers/{customer}/shipments/estimate"
-description: "Non-crypto model: live carrier rates to ship 1-10 of a customer's vault cards in one box. Charges nothing and stores nothing."
+description: "Partner Billing: live carrier rates to ship 1-10 of a customer's vault cards in one box. Charges nothing and stores nothing."
 ---
 
 Scope: `nft:orders` · Rate limit: 30 a minute, shared with [Estimate a shipment](/partner-api/v2/endpoints/estimate-shipment) and [Estimate a one-token shipment](/partner-api/v2/endpoints/estimate-token-shipment)
 
-For [Non-crypto model](/partner-api/v2/settlement) programs only; a Crypto Wallet program gets `400 NOT_PARTNER_SETTLED`.
+For [Partner Billing](/partner-api/v2/settlement) programs only; a Customer Wallets program gets `400 NOT_PARTNER_SETTLED`.
 
 Live carrier rates to ship 1-10 of a customer's vault cards to an address in one box. Charges nothing and stores nothing: the address only goes to the carrier for the quote. Pass a rate's `carrier` and `token` to [Create a customer shipment](/partner-api/v2/endpoints/create-customer-shipment), with `max_cost` set to that rate's `total`.
 Each rate's `total` includes the card processing fee and the insurance premium: see [What shipping costs](/partner-api/v2/shipping#what-shipping-costs).
@@ -69,7 +69,7 @@ The address must be in Latin script, and the response's `address_validation` is 
 |---|---|---|
 | `400` | `NOT_PARTNER_SETTLED` | Your program pays through customer wallets; use [Estimate a shipment](/partner-api/v2/endpoints/estimate-shipment) |
 | `400` | `BAD_JSON` | The body isn't JSON |
-| `400` | `WALLET_FIELDS_NOT_ACCEPTED` | A Crypto Wallet field (`recipient`, `refund_address`, `partner_user_ref`, `holder`, `payout_chain` or `payout_address`) was sent; `fields` lists them |
+| `400` | `WALLET_FIELDS_NOT_ACCEPTED` | A Customer Wallets field (`recipient`, `refund_address`, `partner_user_ref`, `holder`, `payout_chain` or `payout_address`) was sent; `fields` lists them |
 | `400` | `BAD_CUSTOMER` | `customer` isn't 1-128 characters of `A-Z a-z 0-9 _ . : -`, or is only dots, or starts with `pool:` |
 | `400` | `BAD_CARD_IDS` | `card_ids` isn't a list of 1-10 distinct card ids from the vault |
 | `400` | `BAD_ADDRESS` | The address is invalid; `fields` maps each bad field to a message |

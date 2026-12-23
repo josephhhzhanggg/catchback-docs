@@ -2,22 +2,22 @@ openapi: 3.1.0
 info:
   title: CatchBack Partner API v2
   version: 2.0.0
-  summary: Sell CatchBack packs to your users, on the Crypto Wallet model (NFTs in their own wallets) or the Non-crypto model (a CatchBack vault per customer, settled on your statement).
+  summary: Sell CatchBack packs to your users, on Customer Wallets (NFTs in their own wallets) or Partner Billing (a CatchBack vault per customer, settled on your statement).
   description: |-
     The official contract for Partner API v2. Generate clients from this file.
 
     Every program runs one of two models, shown as `payment_mode` on Get your key. Guides: [Overview](/partner-api/v2/overview), [Integration models](/partner-api/v2/integration-models).
 
-    - **Crypto Wallet model** (`payment_mode: wallet`): each customer pays for their own pack (USDC on
+    - **Customer Wallets** (`payment_mode: wallet`): each customer pays for their own pack (USDC on
       Base or Solana, through a Unifold Payment Intent), and each pulled item is minted as an NFT to
       the customer's wallet. Whoever holds the NFT can trade it, sell it back for USDC, or have the
       physical item shipped. Selling back and shipping both burn the NFT. These programs use the
       wallet, token, quote, shipment and burn operations.
-    - **Non-crypto model** (`payment_mode: partner`, also called partner settlement): you buy for your
+    - **Partner Billing** (`payment_mode: partner`, also called partner settlement): you buy for your
       customer, named by your own id for them (`customer`), each card stays in that customer's
       CatchBack vault, and orders, sell-backs and shipping go on your statement with a credit limit.
       These programs use the operations tagged `Customers` and `Settlement` instead of the wallet,
-      token, quote and burn ones. [Non-crypto model](/partner-api/v2/settlement).
+      token, quote and burn ones. [Partner Billing](/partner-api/v2/settlement).
 
     Catalog, odds, orders, webhooks, keys and the sandbox are shared by both.
 
@@ -38,7 +38,7 @@ info:
       and answer `404` in production.
     - **`x-moves-money: true`:** marks the operations that start real money moving in production: the
       customer pays (an order or a shipment), or the holder is paid in USDC (a sell-back quote, and the
-      burn that settles it). On a non-crypto program they put an order, a sell-back credit or
+      burn that settles it). On a Partner Billing program they put an order, a sell-back credit or
       shipping on your statement instead. In the sandbox the same operations move
       only simulated money, so flag them in your tooling, but they are safe to call there.
   contact:
@@ -73,9 +73,9 @@ tags:
   - name: Revenue
     description: Your revenue-share statement, by month (and by ISO week on weekly settlement).
   - name: Customers
-    description: 'Non-crypto programs only: a customer''s vault, sell-backs and shipments, by your own id for the customer.'
+    description: 'Partner Billing programs only: a customer''s vault, sell-backs and shipments, by your own id for the customer.'
   - name: Settlement
-    description: 'Non-crypto programs only: what you owe, your limits and your statement, by month or ISO week.'
+    description: 'Partner Billing programs only: what you owe, your limits and your statement, by month or ISO week.'
   - name: Sandbox
     description: Sandbox-only helpers. Every one answers `404` in production.
   - name: Metadata
@@ -399,6 +399,79 @@ paths:
         '429': { $ref: '#/components/responses/RateLimited' }
         '500': { $ref: '#/components/responses/ServerError' }
         '503': { $ref: '#/components/responses/AuthUnavailable' }
+  /api/partner/v2/assignments:
+    post:
+      tags: [Orders]
+      operationId: createAssignment
+      x-moves-money: true
+      summary: Assign a card
+      description: |-
+        **Partner Billing programs with card assignments turned on.** **Rate limit:** 30 a minute, shared with Create an order, Sell back a customer's card and Create a customer shipment.
+
+        Gives the customer one in-stock card of `category` valued between `min_value` and `max_value`, picked at random, charged to your statement at its value and opened into their vault. It sells back at 100% of that value for 24 hours, then on the usual schedule. The response waits for the card (usually 1-2 seconds) and returns the order `in_vault` with its `pull`; past 5 seconds, or with `wait: false`, it is `accepted` and `order.updated` follows. The order has `pack_type` and `category` `assignment`, `odds` null and an `assignment` block.
+
+        A retry with the same `Idempotency-Key` returns the same card (`200`, `idempotent_replay: true`); the same key with a different customer, category or range is `422 IDEMPOTENCY_KEY_REUSED`. A refused assignment creates nothing and leaves the key free. [Card assignments](/partner-api/v2/card-assignments).
+      parameters:
+        - $ref: '#/components/parameters/OrderIdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [customer, category, min_value, max_value]
+              properties:
+                customer: { type: string, pattern: '^[A-Za-z0-9_.:-]{1,128}$', description: 'Your own id for the customer.' }
+                category: { $ref: '#/components/schemas/AssignmentCategory' }
+                min_value: { type: number, exclusiveMinimum: 0, maximum: 1000000, description: 'The least the card may be worth, in dollars, up to 2 decimals.' }
+                max_value: { type: number, exclusiveMinimum: 0, maximum: 1000000, description: 'The most the card may be worth, in dollars, up to 2 decimals. At least `min_value`.' }
+                wait: { type: boolean, default: true, description: '`false` answers at once with the order `accepted`.' }
+            example: { customer: player-123, category: pokemon, min_value: 50, max_value: 100 }
+      responses:
+        '201':
+          description: The card is assigned. The order, `in_vault` with its `pull` (or `accepted` past the wait).
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CreateOrderResponse' }
+        '200':
+          description: 'A replay of the same assignment, with `idempotent_replay: true`.'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CreateOrderResponse' }
+        '400':
+          description: |-
+            - `BAD_IDEMPOTENCY_KEY`, `BAD_JSON`, `BAD_CUSTOMER`.
+            - `BAD_ASSIGNMENT`: a missing or unknown `category`, or a bad range; the message says which.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+              example: { error: 'min_value must not be above max_value', code: BAD_ASSIGNMENT }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '402':
+          description: '`CREDIT_LIMIT`: the card would take your statement past its credit limit.'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '403':
+          description: '`ASSIGNMENTS_NOT_ENABLED`: your program is not on Partner Billing or assignments are off for it. `CUSTOMER_BLOCKED`: this customer can''t buy here. Or a key error.'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+              example: { error: "Card assignments aren't turned on for your program. Ask your CatchBack contact.", code: ASSIGNMENTS_NOT_ENABLED }
+        '409':
+          description: '`NO_CARDS_IN_RANGE`: no card of that category in that range can be given now. Nothing is charged.'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+              example: { error: No card in that value range can be assigned right now., code: NO_CARDS_IN_RANGE, category: pokemon, min_value: 50, max_value: 100 }
+        '422':
+          description: '`IDEMPOTENCY_KEY_REUSED`: the key was used for a different assignment or order.'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+        '500': { $ref: '#/components/responses/ServerError' }
+        '503': { $ref: '#/components/responses/AuthUnavailable' }
   /api/partner/v2/orders:
     post:
       tags: [Orders]
@@ -416,9 +489,9 @@ paths:
 
         **Custom packs:** send `custom` (the cards and odds you priced with Price a custom pack) and `max_price` instead of `pack_type`, with no `category`, `odds` or `quantity` other than 1 (each card is one physical item, so a custom pack is ordered one at a time). The pack is priced again; a price above `max_price` is `409 PRICE_CHANGED` and a card that is gone `409 CUSTOM_CARDS_UNAVAILABLE`. The order has `pack_type` and `category` `custom`, `odds` null and a `custom` block. When it opens it is checked again: a card that is gone, or cards now worth more than was paid, refund it, as a pack whose odds stopped selling is.
 
-        **Discount codes:** send one of your own codes as `discount_code`, on one catalog pack (`quantity` 1, never `custom`), with `max_price` set to the `customer_price` from Estimate an order. On the Crypto Wallet model the customer pays the discounted price (`price`, `payment.amount`) and the discount comes off your revenue share; on the Non-crypto model your statement is still charged the full price. A code that can't apply is refused, never ignored. [Discount codes](/partner-api/v2/discount-codes).
+        **Discount codes:** send one of your own codes as `discount_code`, on one catalog pack (`quantity` 1, never `custom`), with `max_price` set to the `customer_price` from Estimate an order. On Customer Wallets the customer pays the discounted price (`price`, `payment.amount`) and the discount comes off your revenue share; on Partner Billing your statement is still charged the full price. A code that can't apply is refused, never ignored. [Discount codes](/partner-api/v2/discount-codes).
 
-        **non-crypto programs:** send `customer` (your id for the customer) and no wallet fields (`recipient`, `refund_address`, `partner_user_ref`, `holder`, `payout_chain`, `payout_address`): sending any of them is `400 WALLET_FIELDS_NOT_ACCEPTED`. There is no payment step: the order is charged to your statement when it is accepted, each pack opens at once, and the response waits for them (usually 1-2 seconds): each unit comes back `in_vault` with its `pull`, including the card's `image_url` and `sellback`, with no `payment`, so you need no polling and no card read. A pack that can't open is `refunded`, with the price taken back off your statement. If the packs take longer than 5 seconds, or you send `wait: false`, the response is the order at `accepted` instead, and `order.updated` marks each unit `in_vault` when it opens. The order has `custody: vault` and `customer`, and `recipient` and `mint_chain` are null. The first order for a new `customer` creates that customer. [Non-crypto model](/partner-api/v2/settlement).
+        **Partner Billing programs:** send `customer` (your id for the customer) and no wallet fields (`recipient`, `refund_address`, `partner_user_ref`, `holder`, `payout_chain`, `payout_address`): sending any of them is `400 WALLET_FIELDS_NOT_ACCEPTED`. There is no payment step: the order is charged to your statement when it is accepted, each pack opens at once, and the response waits for them (usually 1-2 seconds): each unit comes back `in_vault` with its `pull`, including the card's `image_url` and `sellback`, with no `payment`, so you need no polling and no card read. A pack that can't open is `refunded`, with the price taken back off your statement. If the packs take longer than 5 seconds, or you send `wait: false`, the response is the order at `accepted` instead, and `order.updated` marks each unit `in_vault` when it opens. The order has `custody: vault` and `customer`, and `recipient` and `mint_chain` are null. The first order for a new `customer` creates that customer. [Partner Billing](/partner-api/v2/settlement).
       parameters:
         - $ref: '#/components/parameters/OrderIdempotencyKey'
       requestBody:
@@ -428,7 +501,7 @@ paths:
             schema: { $ref: '#/components/schemas/CreateOrderRequest' }
             examples:
               wallet:
-                summary: A Crypto Wallet program
+                summary: A Customer Wallets program
                 value:
                   pack_type: bronze
                   category: pokemon
@@ -438,7 +511,7 @@ paths:
                   refund_address: 0x8f3c...e21a
                   partner_user_ref: user-102938
               settled:
-                summary: A non-crypto program
+                summary: A Partner Billing program
                 value:
                   pack_type: bronze
                   category: pokemon
@@ -446,7 +519,7 @@ paths:
                   quantity: 1
                   customer: user-1842
               custom:
-                summary: A custom pack (Crypto Wallet program)
+                summary: A custom pack (Customer Wallets program)
                 value:
                   custom:
                     cards:
@@ -458,7 +531,7 @@ paths:
                   max_price: 62.4
                   recipient: 0x8f3c...e21a
               custom_settled:
-                summary: A custom pack (non-crypto program)
+                summary: A custom pack (Partner Billing program)
                 value:
                   custom:
                     cards:
@@ -471,7 +544,7 @@ paths:
                   customer: user-1842
       responses:
         '201':
-          description: The order and, on a Crypto Wallet program, how to pay it.
+          description: The order and, on a Customer Wallets program, how to pay it.
           content:
             application/json:
               schema: { $ref: '#/components/schemas/CreateOrderResponse' }
@@ -533,7 +606,7 @@ paths:
                         - { chain: 'evm:8453', address: 0x5a4d...0001 }
                         - { chain: 'solana:mainnet', address: 9xQe...Vf2p }
                 settled:
-                  summary: Non-crypto model (no payment; the pack already open)
+                  summary: Partner Billing (no payment; the pack already open)
                   value:
                     order:
                       order_id: acme-ord-7f3a91
@@ -560,7 +633,7 @@ paths:
                       failure_reason: null
                       created_at: '2026-11-24T18:02:10.884Z'
                 settled_accepted:
-                  summary: Non-crypto model, past the 5-second wait or with wait false
+                  summary: Partner Billing, past the 5-second wait or with wait false
                   value:
                     order:
                       order_id: acme-ord-7f3a92
@@ -626,22 +699,22 @@ paths:
             - `BAD_CATEGORY`: unknown `category`, or one sent with `custom`.
             - `BAD_ODDS`: `odds` isn't `standard`, `hot`, `chill`, `fifty_fifty` or `classic`, or not one the pack sells to your program (`classic` is sold only on the classic-only packs (the CatchBox watch packs), where it is the only choice) (then `odds` lists the choices it sells), or `odds` sent with `custom`.
             - `BAD_QUANTITY`: `quantity` isn't a whole number from 1 to 10, or isn't 1 with `custom`.
-            - `BAD_WAIT`: non-crypto program: `wait` isn't `true` or `false`.
+            - `BAD_WAIT`: Partner Billing program: `wait` isn't `true` or `false`.
             - `BAD_CUSTOM_PACK`: `custom` isn't 5-10 different cards each with positive `odds`. The message names the card.
             - `BAD_MAX_PRICE`: `max_price` isn't a positive number of dollars.
             - `BAD_DISCOUNT_CODE`: `discount_code` isn't 4-32 characters of `A-Z 0-9 -`.
             - `DISCOUNT_CODE_NOT_ELIGIBLE`: the code can't apply to this order; `reason` is `quantity`, `custom_pack`, `pack`, `category` or `over_max_discount` (with `max_discount_pct`).
             - `BAD_REFUND_ADDRESS`: no usable EVM `refund_address` (required when you mint on Solana), or one of the addresses refused for `recipient`.
             - `BAD_PARTNER_USER_REF`: `partner_user_ref` isn't 1-128 characters of `A-Za-z0-9_.:-`.
-            - `NOT_PARTNER_SETTLED`: Crypto Wallet program: `customer` was sent. Send `recipient`.
-            - `WALLET_FIELDS_NOT_ACCEPTED`: non-crypto program: a wallet field (`recipient`, `refund_address`, `partner_user_ref`, `holder`, `payout_chain`, `payout_address`) was sent; `fields` lists them. Send `customer` only.
-            - `BAD_CUSTOMER`: non-crypto program: `customer` is missing, or not 1-128 characters of `A-Za-z0-9_.:-`, or only dots, or starts with `pool:`.
+            - `NOT_PARTNER_SETTLED`: Customer Wallets program: `customer` was sent. Send `recipient`.
+            - `WALLET_FIELDS_NOT_ACCEPTED`: Partner Billing program: a wallet field (`recipient`, `refund_address`, `partner_user_ref`, `holder`, `payout_chain`, `payout_address`) was sent; `fields` lists them. Send `customer` only.
+            - `BAD_CUSTOMER`: Partner Billing program: `customer` is missing, or not 1-128 characters of `A-Za-z0-9_.:-`, or only dots, or starts with `pool:`.
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
               example: { error: 'recipient must be a evm:8453 wallet address', code: BAD_RECIPIENT }
         '402':
-          description: '`CREDIT_LIMIT`: non-crypto program: the order would take what you owe past your credit limit. The body has `owed`, `credit_limit` and `order_total`. Nothing is created or charged.'
+          description: '`CREDIT_LIMIT`: Partner Billing program: the order would take what you owe past your credit limit. The body has `owed`, `credit_limit` and `order_total`. Nothing is created or charged.'
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
@@ -651,7 +724,7 @@ paths:
           description: |-
             - `WALLET_REFUSED`: a wallet in the request failed sanctions screening.
             - `WALLET_BLOCKED`: this wallet may not buy from CatchBack.
-            - `CUSTOMER_BLOCKED`: non-crypto program: we can't sell to this customer. Don't retry.
+            - `CUSTOMER_BLOCKED`: Partner Billing program: we can't sell to this customer. Don't retry.
             - Any of the key and program refusals every endpoint can return (`NO_PROGRAM`, `PROGRAM_INACTIVE`, `NOT_AVAILABLE`, a missing scope, `Access denied`).
           content:
             application/json:
@@ -686,9 +759,9 @@ paths:
           description: |-
             Nothing is created or charged.
             - `RATE_LIMITED`: too many requests from this key; wait `retry_after_seconds`.
-            - `CUSTOMER_DAILY_LIMIT`: non-crypto program: the order would take this customer past their daily limit (a UTC day). The body has `spent_today`, `limit`, `order_total` and `retry_after_seconds` (until UTC midnight).
-            - `DAILY_LIMIT`: non-crypto program: the order would take your program past its daily limit, if it has one. Same fields.
-            - `TOO_MANY_UNPAID_ORDERS`: Crypto Wallet program: this wallet already has too many unpaid packs in your program (30 ordered in the last 10 minutes, or 100 open). The body has `unpaid_packs`, `limit` and `retry_after_seconds`. Have it pay one, or wait.
+            - `CUSTOMER_DAILY_LIMIT`: Partner Billing program: the order would take this customer past their daily limit (a UTC day). The body has `spent_today`, `limit`, `order_total` and `retry_after_seconds` (until UTC midnight).
+            - `DAILY_LIMIT`: Partner Billing program: the order would take your program past its daily limit, if it has one. Same fields.
+            - `TOO_MANY_UNPAID_ORDERS`: Customer Wallets program: this wallet already has too many unpaid packs in your program (30 ordered in the last 10 minutes, or 100 open). The body has `unpaid_packs`, `limit` and `retry_after_seconds`. Have it pay one, or wait.
           headers:
             Retry-After: { $ref: '#/components/headers/RetryAfter' }
           content:
@@ -699,7 +772,7 @@ paths:
         '503':
           description: |-
             - `SCREENING_UNAVAILABLE`: wallet screening is briefly unavailable; retry shortly with the same `Idempotency-Key`.
-            - `CUSTOMER_CHECK_UNAVAILABLE`: non-crypto program: we couldn't check the customer just now; nothing was charged. Retry shortly with the same `Idempotency-Key`.
+            - `CUSTOMER_CHECK_UNAVAILABLE`: Partner Billing program: we couldn't check the customer just now; nothing was charged. Retry shortly with the same `Idempotency-Key`.
             - `AUTH_UNAVAILABLE`, or no code: we couldn't check your key or load your program; retry after `Retry-After`.
           content:
             application/json:
@@ -710,16 +783,16 @@ paths:
       operationId: listOrders
       summary: List orders
       description: |-
-        Your orders, newest first, each in the Get an order shape. The units of a multi-pack order are listed one by one, in unit order, each with the order's `order_id`, its `batch_id` and its `unit` number. `partner_user_ref` matches the orders you sent with that ref, whichever wallet they went to. On a non-crypto program, filter by a customer with `customer` (or `partner_user_ref`) set to their `customer` id.
+        Your orders, newest first, each in the Get an order shape. The units of a multi-pack order are listed one by one, in unit order, each with the order's `order_id`, its `batch_id` and its `unit` number. `partner_user_ref` matches the orders you sent with that ref, whichever wallet they went to. On a Partner Billing program, filter by a customer with `customer` (or `partner_user_ref`) set to their `customer` id.
       parameters:
         - $ref: '#/components/parameters/WalletFilter'
         - name: partner_user_ref
           in: query
-          description: A `partner_user_ref` you sent with an order. On a non-crypto program, a `customer` id.
+          description: A `partner_user_ref` you sent with an order. On a Partner Billing program, a `customer` id.
           schema: { type: string, pattern: '^[A-Za-z0-9_.:-]{1,128}$' }
         - name: customer
           in: query
-          description: The same filter under the Non-crypto model's name. When both are sent, `partner_user_ref` wins.
+          description: The same filter under Partner Billing's name. When both are sent, `partner_user_ref` wins.
           schema: { type: string, pattern: '^[A-Za-z0-9_.:-]{1,128}$' }
         - name: status
           in: query
@@ -784,7 +857,7 @@ paths:
       description: |-
         **Rate limit:** 30 a minute, shared with Price a custom pack and the shipment estimates.
 
-        What an order for a catalog pack would cost, with or without one of your discount codes, through the same checks Create an order runs. It creates nothing and uses nothing: a code's last use can still go to another order first, and the per-customer limit is checked only on the order. Show `customer_price`, then create the order with the same `discount_code` and `max_price` set to `customer_price`. On the Non-crypto model your statement is charged the full `list_price` whatever `customer_price` is. Custom packs are priced with Price a custom pack. [Discount codes](/partner-api/v2/discount-codes).
+        What an order for a catalog pack would cost, with or without one of your discount codes, through the same checks Create an order runs. It creates nothing and uses nothing: a code's last use can still go to another order first, and the per-customer limit is checked only on the order. Show `customer_price`, then create the order with the same `discount_code` and `max_price` set to `customer_price`. On Partner Billing your statement is charged the full `list_price` whatever `customer_price` is. Custom packs are priced with Price a custom pack. [Discount codes](/partner-api/v2/discount-codes).
       requestBody:
         required: true
         content:
@@ -996,7 +1069,7 @@ paths:
       operationId: createDiscountCode
       summary: Create a discount code
       description: |-
-        A new discount code for your own orders: one catalog pack per order, never a custom pack. You pay for every discount: on the Crypto Wallet model your customer pays the discounted price and the discount comes off that month's revenue share (a month whose discounts are more than the share pays nothing and carries what you owe into the next month); on the Non-crypto model your statement is still charged the full price. [Discount codes](/partner-api/v2/discount-codes).
+        A new discount code for your own orders: one catalog pack per order, never a custom pack. You pay for every discount: on Customer Wallets your customer pays the discounted price and the discount comes off that month's revenue share (a month whose discounts are more than the share pays nothing and carries what you owe into the next month); on Partner Billing your statement is still charged the full price. [Discount codes](/partner-api/v2/discount-codes).
       requestBody:
         required: true
         content:
@@ -1113,7 +1186,7 @@ paths:
         '400':
           description: |-
             - `BAD_ADDRESS`: `{address}` is not a wallet address on your mint chain.
-            - `CRYPTO_WALLET_MODEL_ONLY`: your program is on the Non-crypto model, so it has no tokens or wallets.
+            - `CRYPTO_WALLET_MODEL_ONLY`: your program is on Partner Billing, so it has no tokens or wallets.
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
@@ -1177,11 +1250,11 @@ paths:
                       - { from: '2026-11-17T09:00:00.000Z', until: '2026-11-23T18:04:41.317Z', rate: 0.8, amount: 330, fixed: true }
                       - { from: '2026-11-23T18:04:41.317Z', until: null, rate: 0.8, amount: 332, fixed: false }
         '400':
-          description: '`CRYPTO_WALLET_MODEL_ONLY`: your program is on the Non-crypto model, so it has no tokens or wallets. Use the customer endpoints.'
+          description: '`CRYPTO_WALLET_MODEL_ONLY`: your program is on Partner Billing, so it has no tokens or wallets. Use the customer endpoints.'
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
-              example: { error: 'This program is on the Non-crypto model: its customers have no tokens or wallets. Use the /customers/{customer} endpoints.', code: CRYPTO_WALLET_MODEL_ONLY }
+              example: { error: 'This program is on Partner Billing: its customers have no tokens or wallets. Use the /customers/{customer} endpoints.', code: CRYPTO_WALLET_MODEL_ONLY }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404':
@@ -1262,7 +1335,7 @@ paths:
             - `PAYOUT_CHAIN_NOT_ENABLED`: production only: payouts on that chain aren't switched on yet (today: `solana:mainnet`); send `payout_chain: "evm:8453"` with a Base `payout_address`. The sandbox pays Solana (simulated).
             - `BAD_PAYOUT_ADDRESS`: no usable `payout_address` for the payout chain (required when it isn't your mint chain's family), or it is the zero address, your NFT contract, Permit2 or USDC.
             - `USE_SHIPMENT_ENDPOINT`: `kind: "shipment"`; shipments start at Create a shipment.
-            - `CRYPTO_WALLET_MODEL_ONLY`: your program is on the Non-crypto model, so it has no tokens or wallets. Use Sell back a customer's card.
+            - `CRYPTO_WALLET_MODEL_ONLY`: your program is on Partner Billing, so it has no tokens or wallets. Use Sell back a customer's card.
             - No code: `kind` other than `sellback`.
           content:
             application/json:
@@ -1352,7 +1425,7 @@ paths:
             - `BAD_HOLDER_SIGNATURE`: `holder_signature` isn't hex, or isn't the holder's signature over this quote.
             - `BAD_PERMIT_SIGNATURE`: `permit_signature` isn't hex, isn't the holder's signature over the shipment's `payment.sign`, or the quote isn't a one-tap shipment.
             - `RELAY_NOT_SUPPORTED`: a Solana program; sign the quote's transaction instead.
-            - `CRYPTO_WALLET_MODEL_ONLY`: your program is on the Non-crypto model, so it has no tokens or wallets.
+            - `CRYPTO_WALLET_MODEL_ONLY`: your program is on Partner Billing, so it has no tokens or wallets.
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
@@ -1455,7 +1528,7 @@ paths:
             - `BAD_CURSOR`: `cursor` isn't a `next_cursor` from a previous page.
             - `BAD_LIMIT`: `limit` isn't 1-100.
             - `BAD_ADDRESS`: `wallet` is not an address on your mint chain.
-            - `CRYPTO_WALLET_MODEL_ONLY`: your program is on the Non-crypto model, so it has no tokens or wallets.
+            - `CRYPTO_WALLET_MODEL_ONLY`: your program is on Partner Billing, so it has no tokens or wallets.
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
@@ -1500,11 +1573,11 @@ paths:
                   redeemed_at: '2026-11-16T18:21:13.000Z'
                   burn_tx: 0x3be1...
         '400':
-          description: '`CRYPTO_WALLET_MODEL_ONLY`: your program is on the Non-crypto model, so it has no tokens or wallets. Use the customer endpoints.'
+          description: '`CRYPTO_WALLET_MODEL_ONLY`: your program is on Partner Billing, so it has no tokens or wallets. Use the customer endpoints.'
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
-              example: { error: 'This program is on the Non-crypto model: its customers have no tokens or wallets. Use the /customers/{customer} endpoints.', code: CRYPTO_WALLET_MODEL_ONLY }
+              example: { error: 'This program is on Partner Billing: its customers have no tokens or wallets. Use the /customers/{customer} endpoints.', code: CRYPTO_WALLET_MODEL_ONLY }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404':
@@ -1668,7 +1741,7 @@ paths:
             - `BAD_LIMIT`: `limit` isn't 1-100.
             - `BAD_STATUS`: `status` isn't one the list filters on.
             - `BAD_ADDRESS`: `wallet` is not an address on your mint chain.
-            - `CRYPTO_WALLET_MODEL_ONLY`: your program is on the Non-crypto model: it has no tokens or wallets. Use List a customer's shipments.
+            - `CRYPTO_WALLET_MODEL_ONLY`: your program is on Partner Billing: it has no tokens or wallets. Use List a customer's shipments.
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
@@ -1783,7 +1856,7 @@ paths:
       operationId: getShipment
       summary: Get a wallet shipment
       description: |-
-        **Crypto Wallet programs only.** On the Non-crypto model use Get a customer shipment (`GET /customers/{customer}/shipments/{id}`), a different object.
+        **Customer Wallets programs only.** On Partner Billing use Get a customer shipment (`GET /customers/{customer}/shipments/{id}`), a different object.
 
         One shipment: its burn details once paid, then the box's tracking. `{id}` is a `shipment_id`, any `quote_id` (a token in a multi-token shipment returns its whole shipment), or the `Idempotency-Key` you created the shipment with.
 
@@ -1823,11 +1896,11 @@ paths:
                     delivered_at: null
                     created_at: '2026-11-16T19:05:30.000Z'
         '400':
-          description: '`CRYPTO_WALLET_MODEL_ONLY`: your program is on the Non-crypto model: it has no tokens or wallets. Use the customer shipment operations.'
+          description: '`CRYPTO_WALLET_MODEL_ONLY`: your program is on Partner Billing: it has no tokens or wallets. Use the customer shipment operations.'
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
-              example: { error: 'This program is on the Non-crypto model: its customers have no tokens or wallets. Use the /customers/{customer} endpoints.', code: CRYPTO_WALLET_MODEL_ONLY }
+              example: { error: 'This program is on Partner Billing: its customers have no tokens or wallets. Use the /customers/{customer} endpoints.', code: CRYPTO_WALLET_MODEL_ONLY }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/UnknownShipment' }
@@ -1878,11 +1951,11 @@ paths:
                   fulfilment: null
                 renewed: true
         '400':
-          description: '`CRYPTO_WALLET_MODEL_ONLY`: your program is on the Non-crypto model: it has no tokens or wallets. Use the customer shipment operations.'
+          description: '`CRYPTO_WALLET_MODEL_ONLY`: your program is on Partner Billing: it has no tokens or wallets. Use the customer shipment operations.'
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
-              example: { error: 'This program is on the Non-crypto model: its customers have no tokens or wallets. Use the /customers/{customer} endpoints.', code: CRYPTO_WALLET_MODEL_ONLY }
+              example: { error: 'This program is on Partner Billing: its customers have no tokens or wallets. Use the /customers/{customer} endpoints.', code: CRYPTO_WALLET_MODEL_ONLY }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/UnknownShipment' }
@@ -1906,7 +1979,7 @@ paths:
       operationId: getCustomerVault
       summary: Get a customer's vault
       description: |-
-        **non-crypto programs only.** [Non-crypto model](/partner-api/v2/settlement).
+        **Partner Billing programs only.** [Partner Billing](/partner-api/v2/settlement).
 
         The cards your orders pulled into this customer's vault that they still hold, newest order first (a multi-pack order's cards in pack order, as List orders shows them), each with its card as it is right now (current `market_value` and `market_value_last_updated`, grade, cert, images) and what it sells back for right now. A sold or shipped card leaves the vault.
 
@@ -1974,7 +2047,7 @@ paths:
       operationId: getCustomerCard
       summary: Get a customer's card
       description: |-
-        **non-crypto programs only.** [Non-crypto model](/partner-api/v2/settlement).
+        **Partner Billing programs only.** [Partner Billing](/partner-api/v2/settlement).
 
         One card the customer holds through your program, exactly as Get a customer's vault lists it: the card read now (current `market_value` and `market_value_last_updated`, grade, cert, images), the order that pulled it, its value at pull and what it sells back for right now. Use it to refresh one card's value without reading the whole vault, and right before a sell-back (send its `sellback.amount` as `min_payout`). It is never a catalog lookup: a card your program didn't pull into this customer's vault, or one sold back or shipped since, is `404 CARD_NOT_IN_VAULT`. A card id is unique within a catalog: if the customer holds two cards with the same id in different catalogs, this reads the one from the newest order unless `category` names one. Not cached; values can change at any time.
       parameters:
@@ -2046,13 +2119,13 @@ paths:
       x-moves-money: true
       summary: Sell back a customer's card
       description: |-
-        **non-crypto programs only.** **Rate limit:** 30 a minute, shared with Create an order and Create a customer shipment.
+        **Partner Billing programs only.** **Rate limit:** 30 a minute, shared with Create an order and Create a customer shipment.
 
         Sells one vault card back at its current offer (the `sellback.amount` Get a customer's vault shows) and credits the payout to your statement. Nothing is paid out to the customer: you credit them your way.
 
         Send the `sellback.amount` you showed your customer as `expected_payout`: the sale then pays exactly that amount or nothing, and an offer that has moved since, lower or higher, is `409 PRICE_CHANGED`. `min_payout` is the looser option: it refuses only a lower offer, and a higher one sells at the higher amount. Send one or the other, not both; with neither, the card sells at the offer at that moment.
 
-        A card sells once: a retry returns the first sale (`200`, `status: already_sold`), with its `payout_amount`, whatever `expected_payout` or `min_payout` it sends, and never sells again. Retries sent at the same time get the same answer: one sells, the rest return `already_sold`. A sold card goes back into the pack pool and the same customer can pull it again, so send an `Idempotency-Key` (recommended) or `unit_id`: without either, a retry that arrives after such a re-pull would sell the new pull. Book the `payout_amount` in the response and key your ledger on `transaction_id`. [Non-crypto model](/partner-api/v2/settlement), [Sell-back prices](/partner-api/v2/prices#sell-back-prices).
+        A card sells once: a retry returns the first sale (`200`, `status: already_sold`), with its `payout_amount`, whatever `expected_payout` or `min_payout` it sends, and never sells again. Retries sent at the same time get the same answer: one sells, the rest return `already_sold`. A sold card goes back into the pack pool and the same customer can pull it again, so send an `Idempotency-Key` (recommended) or `unit_id`: without either, a retry that arrives after such a re-pull would sell the new pull. Book the `payout_amount` in the response and key your ledger on `transaction_id`. [Partner Billing](/partner-api/v2/settlement), [Sell-back prices](/partner-api/v2/prices#sell-back-prices).
       parameters:
         - $ref: '#/components/parameters/SellbackIdempotencyKey'
         - $ref: '#/components/parameters/Customer'
@@ -2130,13 +2203,13 @@ paths:
       operationId: estimateCustomerShipment
       summary: Estimate a customer shipment
       description: |-
-        **non-crypto programs only.** **Rate limit:** 30 a minute, shared with Estimate a shipment and Estimate a one-token shipment.
+        **Partner Billing programs only.** **Rate limit:** 30 a minute, shared with Estimate a shipment and Estimate a one-token shipment.
 
         Live carrier rates to ship 1-10 of a customer's vault cards in one box to an address. Charges nothing and stores nothing: the address only goes to the carrier for the quote. Pass a rate's `carrier` and `token` to Create a customer shipment, with `max_cost` set to that rate's `total`: the postage, the insurance premium and the card processing fee, $5.99 for each item shipped.
 
         Every shipment is insured for the cards' full value, up to $10,000: `cover_amount` is what it is insured for, null when the cards are worth $100 or less (not insured, and no `insurance_premium`). A service that can't be insured is not offered. A box with over $500 of trading cards, or over $250 of jewelry or watches, needs a signature on delivery: `signature_required` is `true` and each rate has a `signature_cost` (the carrier's signature surcharge, `0` where the service includes it), included in its `total`. A shipment outside the US and Canada worth over $2,500 has `export_filing_required: true` and is offered express services only (UPS and DHL Express), at the live carrier rate plus 15% on the postage; our shipping team files the US export declaration (AES/EEI) before it ships. Such a parcel always needs a signature too, and its `signature_cost` has the same 15% added. Canada is exempt at any value. The recipient pays any import duties and taxes on delivery; they are never in `total`.
 
-        `address_validation` is the carrier's check of the address: `valid`, `corrected` (with a `suggested_address` to offer as "did you mean"; create accepts either), `invalid` (create refuses it with `422 ADDRESS_INVALID`) or `unverified` (the check was unavailable; it never blocks). The address must be in Latin script (`ADDRESS_NOT_LATIN`). [Address checks and screening](/partner-api/v2/shipping#address-checks-and-screening). [Non-crypto model](/partner-api/v2/settlement).
+        `address_validation` is the carrier's check of the address: `valid`, `corrected` (with a `suggested_address` to offer as "did you mean"; create accepts either), `invalid` (create refuses it with `422 ADDRESS_INVALID`) or `unverified` (the check was unavailable; it never blocks). The address must be in Latin script (`ADDRESS_NOT_LATIN`). [Address checks and screening](/partner-api/v2/shipping#address-checks-and-screening). [Partner Billing](/partner-api/v2/settlement).
       parameters:
         - $ref: '#/components/parameters/Customer'
       requestBody:
@@ -2232,11 +2305,11 @@ paths:
       x-moves-money: true
       summary: Create a customer shipment
       description: |-
-        **non-crypto programs only.** **Rate limit:** 30 a minute, shared with Create an order and Sell back a customer's card.
+        **Partner Billing programs only.** **Rate limit:** 30 a minute, shared with Create an order and Sell back a customer's card.
 
         Ships 1-10 of a customer's vault cards in one box at a rate from Estimate a customer shipment. We re-check the address and re-quote the rate; the shipment's total (the postage, any signature, the insurance premium and the $5.99-per-card processing fee) goes on your statement, and nothing is paid or signed. More than 10 cards go as several shipments, each paying its own fees. Every shipment is insured for its cards' full value up to $10,000; above $10,000 the value is at your risk. An address the carrier can't find is refused (`422 ADDRESS_INVALID`); a corrected one ships to the address you send. Past your credit limit it is refused with `402 CREDIT_LIMIT`. A shipment that doesn't go through is taken off your statement.
 
-        The response is the shipment (`processing`), with its `id`, as the whole body: unlike Create an order (`{ order }`) or Sell back a customer's card (`{ sellback }`), it is not wrapped. It then moves to `shipped` (with `carrier` and `tracking_number`) and `delivered`, or to `exception` or `returned`: follow it with List a customer's shipments or the `shipment.updated` webhook. Every recipient is screened against US government restricted-party lists; a shipment under review stays `processing`, and one that can't ship is cancelled and taken off your statement. A replay with the same `Idempotency-Key` answers `200` with the shipment as it stands now and `idempotent_replay: true`, and never charges twice. There is no daily limit on shipments. Until its label is bought you can cancel it with Cancel a customer shipment. [Non-crypto model](/partner-api/v2/settlement).
+        The response is the shipment (`processing`), with its `id`, as the whole body: unlike Create an order (`{ order }`) or Sell back a customer's card (`{ sellback }`), it is not wrapped. It then moves to `shipped` (with `carrier` and `tracking_number`) and `delivered`, or to `exception` or `returned`: follow it with List a customer's shipments or the `shipment.updated` webhook. Every recipient is screened against US government restricted-party lists; a shipment under review stays `processing`, and one that can't ship is cancelled and taken off your statement. A replay with the same `Idempotency-Key` answers `200` with the shipment as it stands now and `idempotent_replay: true`, and never charges twice. There is no daily limit on shipments. Until its label is bought you can cancel it with Cancel a customer shipment. [Partner Billing](/partner-api/v2/settlement).
       parameters:
         - $ref: '#/components/parameters/Customer'  # path parameter
         - $ref: '#/components/parameters/CustomerShipmentIdempotencyKey'
@@ -2402,7 +2475,7 @@ paths:
       operationId: listCustomerShipments
       summary: List a customer's shipments
       description: |-
-        **non-crypto programs only.** [Non-crypto model](/partner-api/v2/settlement).
+        **Partner Billing programs only.** [Partner Billing](/partner-api/v2/settlement).
 
         The customer's latest 100 shipments, newest first, each with its status and tracking. Never the address.
       parameters:
@@ -2464,7 +2537,7 @@ paths:
       operationId: getCustomerShipment
       summary: Get a customer shipment
       description: |-
-        **non-crypto programs only.** [Non-crypto model](/partner-api/v2/settlement). On the Crypto Wallet model use Get a wallet shipment (`GET /shipments/{id}`), a different object.
+        **Partner Billing programs only.** [Partner Billing](/partner-api/v2/settlement). On Customer Wallets use Get a wallet shipment (`GET /shipments/{id}`), a different object.
 
         One of the customer's shipments, by its `id` or the `Idempotency-Key` you created it with, in exactly the shape of one item of List a customer's shipments (and of `data.shipment` in `shipment.updated`, which adds `customer`). The response is the shipment itself, not wrapped. Never the address.
 
@@ -2540,7 +2613,7 @@ paths:
       x-moves-money: true
       summary: Cancel a customer shipment
       description: |-
-        **non-crypto programs only.** [Non-crypto model](/partner-api/v2/settlement).
+        **Partner Billing programs only.** [Partner Billing](/partner-api/v2/settlement).
 
         No body. Until we buy the shipment's label, this cancels it: its cards go back to the customer's vault, its whole charge (the postage, any signature, the insurance premium and the processing fee) comes off your statement as one `shipping_refund` entry (`reason: partner_cancelled`), and a `shipment.updated` webhook goes out at `cancelled`. The response is the shipment at `cancelled`, with `refunded`, the amount taken off your statement.
 
@@ -2639,7 +2712,7 @@ paths:
       operationId: listCustomerShipmentChanges
       summary: List shipment changes
       description: |-
-        **non-crypto programs only.** **Rate limit:** 60 a minute, shared with List reward pack grants, and never raised for your program. [Non-crypto model](/partner-api/v2/settlement).
+        **Partner Billing programs only.** **Rate limit:** 60 a minute, shared with List reward pack grants, and never raised for your program. [Partner Billing](/partner-api/v2/settlement).
 
         The changes the `shipment.updated` webhook sends, across all your customers, oldest change first, to catch up after your receiver missed events. Each shipment is listed once, at its current status, with its `customer`, placed by its latest change (`status_updated_at`); a shipment that changes again after you read it shows up again further on. Changes less than a minute old are held back, so a change shows here about a minute after it happens. Never the address.
 
@@ -2723,7 +2796,7 @@ paths:
       operationId: getCustomerRewards
       summary: Get a customer's rewards
       description: |-
-        **non-crypto programs with rewards on only.** [Customer rewards](/partner-api/v2/rewards).
+        **Partner Billing programs with rewards on only.** [Customer rewards](/partner-api/v2/rewards).
 
         The customer's progress on the VIP ladder: lifetime `xp` (1 per $1 of the packs they opened, at their price on your statement; never resets, and reward packs earn none), the highest `tier` reached (never lost), the `next_tier` and `next_milestone`, and how many reward packs wait to open. A customer you have never sold to gets zeros, not a `404`. The order response carries no progress, so read this once the order is `in_vault`: in the Create an order response, or at the order's `order.updated` when that answered `accepted`.
       parameters:
@@ -2759,7 +2832,7 @@ paths:
       operationId: listCustomerRewardPacks
       summary: List a customer's reward packs
       description: |-
-        **non-crypto programs with rewards on only.** [Customer rewards](/partner-api/v2/rewards).
+        **Partner Billing programs with rewards on only.** [Customer rewards](/partner-api/v2/rewards).
 
         The tier and milestone packs the customer has earned, newest first: unopened by default, `status=opened` or `all` for history. Open one with Open a customer's reward pack. A customer you have never sold to has none, not a `404`. Page with `limit` and `cursor` until `next_cursor` is `null`.
       parameters:
@@ -2812,7 +2885,7 @@ paths:
       x-moves-money: true
       summary: Open a customer's reward pack
       description: |-
-        **non-crypto programs with rewards on only.** **Rate limit:** 30 a minute, shared with Create an order, Sell back a customer's card and Create a customer shipment. [Customer rewards](/partner-api/v2/rewards).
+        **Partner Billing programs with rewards on only.** **Rate limit:** 30 a minute, shared with Create an order, Sell back a customer's card and Create a customer shipment. [Customer rewards](/partner-api/v2/rewards).
 
         The pack opens as an order for that pack at Standard odds, charged to your statement at your price for the pack as a `reward_order` entry (with its `pack_type`), with no revenue share. It counts against your credit limit, not the daily limits, and earns no XP. The card lands in the customer's vault like any pull, and sells back or ships as usual. The order is like any other in List orders, Get an order and `order.updated`, with `reward_pack_id` set and an `order_id` of `reward_` and 32 hex characters.
 
@@ -2920,7 +2993,7 @@ paths:
       operationId: listCustomerRewardPackGrants
       summary: List reward pack grants
       description: |-
-        **non-crypto programs with rewards on only.** **Rate limit:** 60 a minute, shared with List shipment changes, and never raised for your program. [Customer rewards](/partner-api/v2/rewards).
+        **Partner Billing programs with rewards on only.** **Rate limit:** 60 a minute, shared with List shipment changes, and never raised for your program. [Customer rewards](/partner-api/v2/rewards).
 
         The reward packs the `reward.granted` webhook announces, across all your customers, oldest grant first, to catch up after your receiver missed events. Each granted pack is listed once, with its `customer`, at its current status: `unopened`, or `opened` with the `order_id` that opened it. Grants less than a minute old are held back, so a grant shows here about a minute after it happens.
 
@@ -2986,7 +3059,7 @@ paths:
       operationId: setCustomerTier
       summary: Set a customer's tier
       description: |-
-        **non-crypto programs with rewards on only.** **Rate limit:** 30 a minute, shared with Create an order, Sell back a customer's card and Create a customer shipment. [Customer rewards](/partner-api/v2/rewards).
+        **Partner Billing programs with rewards on only.** **Rate limit:** 30 a minute, shared with Create an order, Sell back a customer's card and Create a customer shipment. [Customer rewards](/partner-api/v2/rewards).
 
         Starts a customer at a tier, for your own VIPs. Upward only: the customer's XP rises to the tier's floor, and they get every tier and milestone pack up to it, the tier itself included, as if they had climbed there (lifting to Gold grants 9 reward packs, each with its own `reward.granted` webhook). Each pack is charged only when opened. Their next rewards come from there. Works before their first order. A customer already at or above the tier is unchanged (`lifted: false`) and gets nothing more. The lift itself charges nothing. Safe to retry: every call also delivers any pack an earlier lift didn't, and never a pack twice. `tier` ignores case and surrounding spaces.
       parameters:
@@ -3044,7 +3117,7 @@ paths:
       description: |-
         One webhook per key. The first call registers it and answers `201` with the signing secret: **the secret is shown once; store it.** Calling again changes the URL and answers `200` with `secret: null` (the secret stays the same). To get a new secret, delete the webhook and register again.
 
-        The URL must be a public `https://` URL on port 443, with a hostname (not an IP address) and no login in it, up to 2048 characters. The sandbox has the same rule. Events: `order.updated`, `sellback.updated`, `shipment.updated`, `reward.granted` (Non-crypto model with rewards on) on a Non-crypto program, `nft_order.updated`, `sellback.updated`, `nft_shipment.updated` on a Crypto Wallet one, `pricing_profile.changed` on both, and `ping` from Test a webhook. There is no list of events to pick: the body takes only `url`, and the webhook receives every event type of your model, including `sellback.updated`.
+        The URL must be a public `https://` URL on port 443, with a hostname (not an IP address) and no login in it, up to 2048 characters. The sandbox has the same rule. Events: `order.updated`, `sellback.updated`, `shipment.updated`, `reward.granted` (Partner Billing with rewards on) on a Partner Billing program, `nft_order.updated`, `sellback.updated`, `nft_shipment.updated` on a Customer Wallets one, `pricing_profile.changed` on both, and `ping` from Test a webhook. There is no list of events to pick: the body takes only `url`, and the webhook receives every event type of your model, including `sellback.updated`.
       requestBody:
         required: true
         content:
@@ -3192,9 +3265,9 @@ paths:
       operationId: getRevenue
       summary: Get your revenue statement
       description: |-
-        Your revenue share, month by month: one month with `period`, or the last 12 months (newest first) without it. On the Crypto Wallet model your discount codes come off the share, and a month they outweigh carries what you owe into the next (`carried_in`, `payable`). A sale counts in the month it was paid; a refund in the month it was refunded. Amounts in USD. The standard share is 3% of every pack opening. Premier partners earn more. `share_pct` is the rate that applies to you.
+        Your revenue share, month by month: one month with `period`, or the last 12 months (newest first) without it. On Customer Wallets your discount codes come off the share, and a month they outweigh carries what you owe into the next (`carried_in`, `payable`). A sale counts in the month it was paid; a refund in the month it was refunded. Amounts in USD. The standard share is 3% of every pack opening. Premier partners earn more. `share_pct` is the rate that applies to you.
 
-        A Non-crypto program on weekly settlement (`cadence: weekly`) also gets `weeks`: its ISO weeks (Monday 00:00 UTC to the next Monday 00:00 UTC), newest first, the last 12 without `period`, the weeks that start in the month with `period=YYYY-MM`, or one week with `period=YYYY-Www` (`months` then holds the month its Monday falls in). A week is `paid` once its share is credited to your statement. [Monthly or weekly settlement](/partner-api/v2/settlement#monthly-or-weekly-settlement).
+        A Partner Billing program on weekly settlement (`cadence: weekly`) also gets `weeks`: its ISO weeks (Monday 00:00 UTC to the next Monday 00:00 UTC), newest first, the last 12 without `period`, the weeks that start in the month with `period=YYYY-MM`, or one week with `period=YYYY-Www` (`months` then holds the month its Monday falls in). A week is `paid` once its share is credited to your statement. [Monthly or weekly settlement](/partner-api/v2/settlement#monthly-or-weekly-settlement).
       parameters:
         - name: period
           in: query
@@ -3242,7 +3315,7 @@ paths:
       operationId: getSettlement
       summary: Get your statement
       description: |-
-        **non-crypto programs only.** [Non-crypto model](/partner-api/v2/settlement).
+        **Partner Billing programs only.** [Partner Billing](/partner-api/v2/settlement).
 
         What you owe now against your credit limit, your daily limits, your settlement `cadence`, and one period of your statement, a UTC month or an ISO week (`period`, by default the current period of your cadence): what was owed at its start and end, a total per kind, and its entries, newest first, each naming the customer by your own id. A positive `amount` adds to what you owe; a negative one takes from it. Page the entries with `limit` and `cursor`. Your revenue share is netted on the statement.
 
@@ -3308,7 +3381,7 @@ paths:
       operationId: getLeaderboard
       summary: Get your leaderboard
       description: |-
-        **non-crypto programs only.** Your program has one of two boards, set by CatchBack; `board` says which. The own board needs [customer rewards](/partner-api/v2/rewards#monthly-leaderboard) on; the [shared board](/partner-api/v2/rewards#shared-leaderboard) doesn't.
+        **Partner Billing programs only.** Your program has one of two boards, set by CatchBack; `board` says which. The own board needs [customer rewards](/partner-api/v2/rewards#monthly-leaderboard) on; the [shared board](/partner-api/v2/rewards#shared-leaderboard) doesn't.
 
         **Own board** (`board: own`): your own customers, best first, by the XP their orders earned in one UTC month (`period`, the current month by default), boosted XP included. Tier lifts and reward packs add none. Equal XP: whoever reached it first ranks higher. A customer who is self-excluded or banned isn't ranked. Pass `customer` to also get that customer's own place. A month reads `open` until 10 minutes after it ends, then `closed`, and a closed month never changes: pay prizes from it once it reads `closed` (prizes aren't paid through the API). The top of an open month can be up to 15 seconds behind.
 
@@ -3372,7 +3445,7 @@ paths:
       operationId: getKey
       summary: Get your key
       description: |-
-        The key you call with. Never a secret. `expires_at` is set once the key has been rotated (when it stops working); `successor` is then the key that replaced it; `rotated_from` is the key this one replaced. `payment_mode` says how your program is paid: `wallet` (customers pay from their own wallets) or `partner` (Non-crypto model: use `customer` and the `Customers` operations).
+        The key you call with. Never a secret. `expires_at` is set once the key has been rotated (when it stops working); `successor` is then the key that replaced it; `rotated_from` is the key this one replaced. `payment_mode` says how your program is paid: `wallet` (customers pay from their own wallets) or `partner` (Partner Billing: use `customer` and the `Customers` operations).
       responses:
         '200':
           description: The key.
@@ -3600,17 +3673,17 @@ paths:
         - `delivered` or `returned`: from `shipped` or `exception`. In the sandbox `returned` puts the cards back in the customer's vault.
         - `exception`: from `shipped`, the carrier stopping (`tracking_detail: delivery_exception`, with `exception_reason` when sent).
         - `out_for_delivery`, `delayed` (`expected_delivery` two days later) or `delivery_exception` (`exception_reason`, default `delivery_attempted`): scans on a `shipped` parcel; its `status` stays `shipped` and `tracking_detail` changes. Each `delivery_exception` is another failed attempt.
-        - `needs_review` (non-crypto programs): from `processing` before a label exists, as after `SHIPMENT_OUTCOME_UNKNOWN`; its cards go back to the vault, its charge stays on your statement, and, as in production, no webhook is sent. It is not an exact copy of production: here the create already answered `201` and sent `processing`, while in production a shipment that ends up at `needs_review` answered its create with `SHIPMENT_OUTCOME_UNKNOWN` or `SHIPMENT_NOT_CREATED` and never sends `processing` first.
-        - `cancelled` (non-crypto programs): from `processing` before a label exists, or from `needs_review`: our team cancelling it; its cards go back to the vault, its charge comes off your statement, and `shipment.updated` goes out at `cancelled`.
+        - `needs_review` (Partner Billing programs): from `processing` before a label exists, as after `SHIPMENT_OUTCOME_UNKNOWN`; its cards go back to the vault, its charge stays on your statement, and, as in production, no webhook is sent. It is not an exact copy of production: here the create already answered `201` and sent `processing`, while in production a shipment that ends up at `needs_review` answered its create with `SHIPMENT_OUTCOME_UNKNOWN` or `SHIPMENT_NOT_CREATED` and never sends `processing` first.
+        - `cancelled` (Partner Billing programs): from `processing` before a label exists, or from `needs_review`: our team cancelling it; its cards go back to the vault, its charge comes off your statement, and `shipment.updated` goes out at `cancelled`.
 
         `pending` can't be simulated: it lasts only while a create call runs. Nor can a failing create or cancel: `500 SHIPMENT_OUTCOME_UNKNOWN`, `503 SHIPMENT_NOT_CREATED` and `503 CANCEL_INCOMPLETE` only happen in production. Sending the step a shipment is already at changes nothing and answers `200` with `replay: true`.
 
-        On a non-crypto program, `{id}` is a customer shipment's `id` from Create a customer shipment, or the `Idempotency-Key` you created it with (there is nothing to burn); read the result with Get a customer shipment. You don't have to call this: the sandbox also marks every created shipment `shipped` about an hour after it is created and `delivered` about three hours after it shipped, sending the webhook each time.
+        On a Partner Billing program, `{id}` is a customer shipment's `id` from Create a customer shipment, or the `Idempotency-Key` you created it with (there is nothing to burn); read the result with Get a customer shipment. You don't have to call this: the sandbox also marks every created shipment `shipped` about an hour after it is created and `delivered` about three hours after it shipped, sending the webhook each time.
       parameters:
         - name: id
           in: path
           required: true
-          description: A `shipment_id` (a UUID) or any token's `quote_id` (`0x` + 64 hex). On a non-crypto program, a customer shipment's `id` (a UUID) or the `Idempotency-Key` it was created with (8-128 characters of `A-Za-z0-9_-`).
+          description: A `shipment_id` (a UUID) or any token's `quote_id` (`0x` + 64 hex). On a Partner Billing program, a customer shipment's `id` (a UUID) or the `Idempotency-Key` it was created with (8-128 characters of `A-Za-z0-9_-`).
           schema: { type: string, minLength: 8, maxLength: 128 }
           example: 7e2a91c4-5b0d-4f3e-8a6c-1d9b0e2f4a73
       requestBody:
@@ -3621,7 +3694,7 @@ paths:
               type: object
               required: [status]
               properties:
-                status: { type: string, enum: [shipped, delivered, returned, exception, out_for_delivery, delayed, delivery_exception, needs_review, cancelled], description: '`needs_review` and `cancelled` on non-crypto programs only.' }
+                status: { type: string, enum: [shipped, delivered, returned, exception, out_for_delivery, delayed, delivery_exception, needs_review, cancelled], description: '`needs_review` and `cancelled` on Partner Billing programs only.' }
                 exception_reason: { type: string, enum: [delivery_attempted, notice_left, address_issue, location_inaccessible, package_lost, package_undeliverable, package_unclaimed, package_disposed, return_to_sender], description: 'With `exception` or `delivery_exception` only. It comes back as the shipment''s `exception_reason`.' }
             examples:
               shipped:
@@ -3648,7 +3721,7 @@ paths:
           description: |-
             - `BAD_STATUS`: `status` isn't one of the steps.
             - `BAD_EXCEPTION_REASON`: `exception_reason` sent with another step, or not one of the reasons.
-            - `NOT_PARTNER_SETTLED`: `needs_review` or `cancelled` on a Crypto Wallet program.
+            - `NOT_PARTNER_SETTLED`: `needs_review` or `cancelled` on a Customer Wallets program.
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
@@ -3666,7 +3739,7 @@ paths:
         '409':
           description: |-
             - `NOT_BURNED`: the shipment has no shipping order yet: burn every token, then tick.
-            - `NOT_CREATED`: non-crypto program: that customer shipment is still `pending` (being created).
+            - `NOT_CREATED`: Partner Billing program: that customer shipment is still `pending` (being created).
             - `NO_SHIPPING_ORDER`: the shipment has no shipping order.
             - `BAD_TRANSITION`: that step can't be taken from where the shipment is; `status` says where it is. Also sent when the shipment moved on (for example on its own) while your call was updating it: read it and try again.
             - `CARDS_NOT_IN_VAULT`: re-shipping a `returned` shipment whose cards are no longer all in the customer's vault.
@@ -3730,7 +3803,7 @@ webhooks:
       operationId: nftOrderUpdatedEvent
       summary: Order updated
       description: |-
-        **We send this to your webhook URL.** Crypto Wallet model only — a Non-crypto program's order event is `order.updated`. An order changed status after you created it: `paid`, `rolled`, `minted`, `mint_failed`, `expired`, `refund_due`, `refunded`. `data.order` is the order as Get an order returns it. For a multi-pack order it fires for each unit, carrying the order's `order_id`, its `batch_id` and the `unit` number.
+        **We send this to your webhook URL.** Customer Wallets only — a Partner Billing program's order event is `order.updated`. An order changed status after you created it: `paid`, `rolled`, `minted`, `mint_failed`, `expired`, `refund_due`, `refunded`. `data.order` is the order as Get an order returns it. For a multi-pack order it fires for each unit, carrying the order's `order_id`, its `batch_id` and the `unit` number.
 
         The payload is the current state, not a diff: several quick changes can arrive as one event with the latest status, and an intermediate status may never be sent on its own. Setup, signatures and retries: [Webhooks](/partner-api/v2/webhooks).
       security:
@@ -3782,9 +3855,9 @@ webhooks:
     post:
       tags: [Webhook events]
       operationId: orderUpdatedEvent
-      summary: Order updated (Non-crypto model)
+      summary: Order updated (Partner Billing)
       description: |-
-        **We send this to your webhook URL.** Non-crypto model only — a Crypto Wallet program's order event is `nft_order.updated`. The order opened into the vault (`in_vault`; `paid` or `rolled` can come first) or was refused (`refund_due`/`refunded`), sent seconds after the pack opens. `accepted` never sends an event — it is the state the order is created in. The `in_vault` event is sent even when Create an order already answered `in_vault`, so handle it idempotently. `data.order` is the order as Get an order returns it, with `custody: vault` and `customer`. For a multi-pack order it fires for each unit, carrying the order's `order_id`, its `batch_id` and the `unit` number.
+        **We send this to your webhook URL.** Partner Billing only — a Customer Wallets program's order event is `nft_order.updated`. The order opened into the vault (`in_vault`; `paid` or `rolled` can come first) or was refused (`refund_due`/`refunded`), sent seconds after the pack opens. `accepted` never sends an event — it is the state the order is created in. The `in_vault` event is sent even when Create an order already answered `in_vault`, so handle it idempotently. `data.order` is the order as Get an order returns it, with `custody: vault` and `customer`. For a multi-pack order it fires for each unit, carrying the order's `order_id`, its `batch_id` and the `unit` number.
 
         The payload is the current state, not a diff: several quick changes can arrive as one event with the latest status, and an intermediate status may never be sent on its own. Setup, signatures and retries: [Webhooks](/partner-api/v2/webhooks).
       security:
@@ -3836,7 +3909,7 @@ webhooks:
       operationId: sellbackUpdatedEvent
       summary: Sell-back updated
       description: |-
-        **We send this to your webhook URL.** Crypto Wallet model: a sell-back payout changed status: `pending` (the burn was seen), `sending`, `sent`, `held`, `failed`; `data.quote` is the quote as Get a sell-back quote returns it. Non-crypto model: a customer's card was sold back and its payout credited to your statement; `data.sellback` is that credit (`status: credited`), sent once per sale, seconds after the sell-back call (or, if that call answered `on_statement: false`, once the statement line is written). A retry that answers `already_sold` sends no new event. `sellback.id` is the sell-back response's `transaction_id`, and `amount` its `payout_amount`. Setup, signatures and retries: [Webhooks](/partner-api/v2/webhooks).
+        **We send this to your webhook URL.** Customer Wallets: a sell-back payout changed status: `pending` (the burn was seen), `sending`, `sent`, `held`, `failed`; `data.quote` is the quote as Get a sell-back quote returns it. Partner Billing: a customer's card was sold back and its payout credited to your statement; `data.sellback` is that credit (`status: credited`), sent once per sale, seconds after the sell-back call (or, if that call answered `on_statement: false`, once the statement line is written). A retry that answers `already_sold` sends no new event. `sellback.id` is the sell-back response's `transaction_id`, and `amount` its `payout_amount`. Setup, signatures and retries: [Webhooks](/partner-api/v2/webhooks).
       security:
         - {}
       parameters:
@@ -3857,18 +3930,18 @@ webhooks:
                     data:
                       oneOf:
                         - type: object
-                          description: Crypto Wallet model.
+                          description: Customer Wallets.
                           required: [quote]
                           properties:
                             quote: { $ref: '#/components/schemas/SellbackQuoteStatus' }
                         - type: object
-                          description: Non-crypto model.
+                          description: Partner Billing.
                           required: [sellback]
                           properties:
                             sellback: { $ref: '#/components/schemas/SettledSellbackCredit' }
             examples:
               crypto_wallet:
-                summary: Crypto Wallet model
+                summary: Customer Wallets
                 value:
                   id: evt_7d1c3a5e9b2f4c6e8a0d1b3c5e7f9a12
                   type: sellback.updated
@@ -3884,7 +3957,7 @@ webhooks:
                       redeemed_at: '2026-11-16T18:21:13.000Z'
                       burn_tx: 0x3be1...
               non_crypto:
-                summary: Non-crypto model
+                summary: Partner Billing
                 value:
                   id: evt_2a6c9e1f4b7d0a3c5e8f1b2d4a6c8e0f
                   type: sellback.updated
@@ -3906,7 +3979,7 @@ webhooks:
       operationId: nftShipmentUpdatedEvent
       summary: Shipment updated
       description: |-
-        **We send this to your webhook URL.** Crypto Wallet model only — a Non-crypto program's shipment event is `shipment.updated`. A shipment was paid (`ready`), a token was burned (`redeemed`), or the box moved: `fulfilment.status` `pending`, `processing`, `shipped`, `delivered`, `exception`, `returned`, `cancelled`, `needs_review`.
+        **We send this to your webhook URL.** Customer Wallets only — a Partner Billing program's shipment event is `shipment.updated`. A shipment was paid (`ready`), a token was burned (`redeemed`), or the box moved: `fulfilment.status` `pending`, `processing`, `shipped`, `delivered`, `exception`, `returned`, `cancelled`, `needs_review`.
 
         `data.shipment` has the fields of the one-token shape: `quote_id`, `token_id`, `status`, `shipping_cost`, `holder`, `expires_at`, `paid_at`, `payment_refund_due`, `payment_method`, `burn` and `fulfilment`, plus `shipment_id`: the box's id on a multi-token shipment, else the token's `quote_id`. Each event is about one token (its `quote_id`). When a multi-token box moves (`fulfilment` changes), every token burned into it gets its own event, with the same `shipment_id`, and `shipping_cost` is the whole box's postage. Get a shipment with `shipment_id` or any `quote_id` returns the whole box. On Solana `burn` is null in the event: fetch the GET for a fresh transaction. A burn window lapsing sends no event. Setup, signatures and retries: [Webhooks](/partner-api/v2/webhooks).
       security:
@@ -3969,9 +4042,9 @@ webhooks:
     post:
       tags: [Webhook events]
       operationId: shipmentUpdatedEvent
-      summary: Shipment updated (Non-crypto model)
+      summary: Shipment updated (Partner Billing)
       description: |-
-        **We send this to your webhook URL.** Non-crypto model only — a Crypto Wallet program's shipment event is `nft_shipment.updated`. A customer shipment was created (`processing`, its first event) or moved (`shipped`, `delivered`, `exception`, `returned`, `cancelled`); each change sends one. `data.shipment` is the shipment as List a customer's shipments returns it, without `destination_country` and `address_removed`, plus `customer`. Setup, signatures and retries: [Webhooks](/partner-api/v2/webhooks).
+        **We send this to your webhook URL.** Partner Billing only — a Customer Wallets program's shipment event is `nft_shipment.updated`. A customer shipment was created (`processing`, its first event) or moved (`shipped`, `delivered`, `exception`, `returned`, `cancelled`); each change sends one. `data.shipment` is the shipment as List a customer's shipments returns it, without `destination_country` and `address_removed`, plus `customer`. Setup, signatures and retries: [Webhooks](/partner-api/v2/webhooks).
       security:
         - {}
       parameters:
@@ -4042,7 +4115,7 @@ webhooks:
       operationId: rewardGrantedEvent
       summary: Reward granted
       description: |-
-        **We send this to your webhook URL.** Non-crypto model with rewards on: a customer earned a reward pack (a tier pack or a milestone pack), sent once per pack. `data.reward_pack` is the pack as List a customer's reward packs lists it, at `unopened`. Open it with Open a customer's reward pack. [Customer rewards](/partner-api/v2/rewards).
+        **We send this to your webhook URL.** Partner Billing with rewards on: a customer earned a reward pack (a tier pack or a milestone pack), sent once per pack. `data.reward_pack` is the pack as List a customer's reward packs lists it, at `unopened`. Open it with Open a customer's reward pack. [Customer rewards](/partner-api/v2/rewards).
 
         Setup, signatures and retries: [Webhooks](/partner-api/v2/webhooks).
       security:
@@ -4182,7 +4255,7 @@ components:
       name: Idempotency-Key
       in: header
       required: true
-      description: 'Your own order id, 8-128 characters of `A-Za-z0-9_-`, one per order. It becomes the order''s `order_id`. Retry a timed-out or `500` call with the same key. The same key with a different request (`pack_type`, `category`, resolved `odds`, `quantity`, `recipient`, `refund_address`, `max_price`, or `customer` on a non-crypto program; for a custom pack, `custom.cards` as sent, in order and with the odds as typed) is `422`. A request refused with nothing created (such as `409 PRICE_CHANGED`) doesn''t use up its key: retry it with the same key and a corrected request.'
+      description: 'Your own order id, 8-128 characters of `A-Za-z0-9_-`, one per order. It becomes the order''s `order_id`. Retry a timed-out or `500` call with the same key. The same key with a different request (`pack_type`, `category`, resolved `odds`, `quantity`, `recipient`, `refund_address`, `max_price`, or `customer` on a Partner Billing program; for a custom pack, `custom.cards` as sent, in order and with the odds as typed) is `422`. A request refused with nothing created (such as `409 PRICE_CHANGED`) doesn''t use up its key: retry it with the same key and a corrected request.'
       schema: { type: string, pattern: '^[A-Za-z0-9_-]{8,128}$' }
       example: ord-7f3a9c21
     ShipmentIdempotencyKey:
@@ -4400,7 +4473,7 @@ components:
           example: { error: This wallet cannot redeem right now., code: SCREENING_UNAVAILABLE }
     ShipmentEstimateBadRequest:
       description: |-
-        - `CRYPTO_WALLET_MODEL_ONLY`: your program is on the Non-crypto model: it has no tokens or wallets. Use Estimate a customer shipment.
+        - `CRYPTO_WALLET_MODEL_ONLY`: your program is on Partner Billing: it has no tokens or wallets. Use Estimate a customer shipment.
         - `BAD_JSON`: the body isn't JSON.
         - `BAD_TOKEN_IDS`: `token_ids` isn't a list of 1-25 distinct decimal token id strings (Estimate a shipment only).
         - `BAD_HOLDER`: `holder` is not a wallet address on your mint chain.
@@ -4418,7 +4491,7 @@ components:
           example: { error: Invalid address, code: BAD_ADDRESS, fields: { phone: Required for international shipments } }
     ShipmentCreateBadRequest:
       description: |-
-        - `CRYPTO_WALLET_MODEL_ONLY`: your program is on the Non-crypto model: it has no tokens or wallets. Use Create a customer shipment.
+        - `CRYPTO_WALLET_MODEL_ONLY`: your program is on Partner Billing: it has no tokens or wallets. Use Create a customer shipment.
         - `BAD_IDEMPOTENCY_KEY`: `Idempotency-Key` missing, or not 8-128 characters of `A-Za-z0-9_-`.
         - `BAD_JSON`: the body isn't JSON.
         - `BAD_PAYMENT_METHOD`: `payment_method` isn't `signature` or `checkout` (Create a one-token shipment only).
@@ -4496,7 +4569,7 @@ components:
       description: |-
         - `NOT_PARTNER_SETTLED`: your program pays through customer wallets; ship with the token shipment operations.
         - `BAD_JSON`: the body isn't JSON.
-        - `WALLET_FIELDS_NOT_ACCEPTED`: a Crypto Wallet field (`recipient`, `refund_address`, `partner_user_ref`, `holder`, `payout_chain` or `payout_address`) was sent; `fields` lists them.
+        - `WALLET_FIELDS_NOT_ACCEPTED`: a Customer Wallets field (`recipient`, `refund_address`, `partner_user_ref`, `holder`, `payout_chain` or `payout_address`) was sent; `fields` lists them.
         - `BAD_CUSTOMER`: `customer` isn't 1-128 characters of `A-Za-z0-9_.:-`, or is only dots, or starts with `pool:`.
         - `BAD_CARD_IDS`: `card_ids` isn't a list of 1-10 distinct card ids from the vault.
         - `BAD_ADDRESS`: the address is invalid (control or invisible characters, or a US `state` that isn't a state or territory, included); `fields` maps each bad field to a message.
@@ -5130,7 +5203,7 @@ components:
               odds: { type: number }
     CreateOrderRequest:
       type: object
-      description: 'Send `pack_type` (a pack from List packs) or `custom` (a custom pack), not both. `recipient` is required on a Crypto Wallet program, and `customer` there is `NOT_PARTNER_SETTLED`. On a non-crypto program send `customer` instead, and no wallet field: `recipient`, `refund_address`, `partner_user_ref`, `holder`, `payout_chain` or `payout_address` is `WALLET_FIELDS_NOT_ACCEPTED`, with `fields` listing them.'
+      description: 'Send `pack_type` (a pack from List packs) or `custom` (a custom pack), not both. `recipient` is required on a Customer Wallets program, and `customer` there is `NOT_PARTNER_SETTLED`. On a Partner Billing program send `customer` instead, and no wallet field: `recipient`, `refund_address`, `partner_user_ref`, `holder`, `payout_chain` or `payout_address` is `WALLET_FIELDS_NOT_ACCEPTED`, with `fields` listing them.'
       properties:
         pack_type: { type: string, description: 'A `pack_type` from List packs. Required unless you send `custom`.' }
         custom:
@@ -5148,14 +5221,14 @@ components:
           description: 'One the pack sells. Default: the pack''s `default_odds` (`standard` wherever it sells, else the pack''s one choice).'
         quantity: { type: integer, minimum: 1, maximum: 10, default: 1, description: '2 or more makes a multi-pack order.' }
         discount_code: { type: string, pattern: '^[A-Za-z0-9-]{4,32}$', description: 'One of your own discount codes, matched case-insensitively. One catalog pack only: `quantity` 1, never with `custom`. With a code, `max_price` is compared to the price after the discount (`customer_price`). Part of the request an `Idempotency-Key` is compared on, when sent.' }
-        wait: { type: boolean, default: true, description: 'Non-crypto programs only. By default the response waits (up to 5 seconds) for the packs to open and returns each unit `in_vault` with its pull. `false` returns the order at `accepted` at once; follow it with `order.updated`. Anything but `true` or `false` is `400 BAD_WAIT`.' }
-        recipient: { type: string, description: 'Crypto Wallet model only, and required there: the customer''s self-custody wallet on your mint chain. Never an exchange deposit address: the NFTs are minted to it. A mixed-case EVM address needs a valid EIP-55 checksum. The zero address, your program''s NFT contract, Permit2 and USDC are refused; smart-contract wallets are fine.' }
-        refund_address: { type: string, description: 'Crypto Wallet model only. An EVM wallet that can receive USDC on Base, for refunds. Required on a Solana program; defaults to `recipient` on an EVM program. The same addresses are refused as for `recipient`.' }
-        partner_user_ref: { type: string, pattern: '^[A-Za-z0-9_.:-]{1,128}$', description: 'Crypto Wallet model: your opaque user id. A malformed one is `BAD_PARTNER_USER_REF`. Never put personal data here. Not compared on an idempotent replay. Refused on a non-crypto program (`WALLET_FIELDS_NOT_ACCEPTED`), where `customer` names the customer.' }
+        wait: { type: boolean, default: true, description: 'Partner Billing programs only. By default the response waits (up to 5 seconds) for the packs to open and returns each unit `in_vault` with its pull. `false` returns the order at `accepted` at once; follow it with `order.updated`. Anything but `true` or `false` is `400 BAD_WAIT`.' }
+        recipient: { type: string, description: 'Customer Wallets only, and required there: the customer''s self-custody wallet on your mint chain. Never an exchange deposit address: the NFTs are minted to it. A mixed-case EVM address needs a valid EIP-55 checksum. The zero address, your program''s NFT contract, Permit2 and USDC are refused; smart-contract wallets are fine.' }
+        refund_address: { type: string, description: 'Customer Wallets only. An EVM wallet that can receive USDC on Base, for refunds. Required on a Solana program; defaults to `recipient` on an EVM program. The same addresses are refused as for `recipient`.' }
+        partner_user_ref: { type: string, pattern: '^[A-Za-z0-9_.:-]{1,128}$', description: 'Customer Wallets: your opaque user id. A malformed one is `BAD_PARTNER_USER_REF`. Never put personal data here. Not compared on an idempotent replay. Refused on a Partner Billing program (`WALLET_FIELDS_NOT_ACCEPTED`), where `customer` names the customer.' }
         customer:
           allOf:
             - $ref: '#/components/schemas/CustomerId'
-          description: 'non-crypto programs only, and required there: your own id for the customer. The first order for a new id creates that customer. Part of the request an `Idempotency-Key` is compared on.'
+          description: 'Partner Billing programs only, and required there: your own id for the customer. The first order for a new id creates that customer. Part of the request an `Idempotency-Key` is compared on.'
     Payment:
       type: object
       description: 'A Unifold Payment Intent for exactly the amount due. Open it in your app with `client_secret` and `publishable_key` (Unifold''s web or React Native SDK), or show `deposit_addresses` and `amount`. Paid once at least 99% has arrived. [Payments](/partner-api/v2/payments).'
@@ -5180,11 +5253,11 @@ components:
       description: |-
         - `awaiting_payment`: waiting for the payment, for up to 24 hours.
         - `expired`: not paid within 24 hours. A payment that still arrives is refunded in full.
-        - `paid` (Crypto Wallet programs): settled; the pack opens next.
+        - `paid` (Customer Wallets programs): settled; the pack opens next.
         - `rolled`: the pack opened (`pull` is set); the NFT is being minted.
         - `minted` (final): the NFT is in `recipient`'s wallet.
-        - `accepted` (non-crypto programs): charged to your statement; the pack opens next, usually within seconds. `pull` is null until it does.
-        - `in_vault` (final, non-crypto programs): the pack opened and the card is in the `customer`'s vault. Nothing is minted. A non-crypto order goes `accepted` → `in_vault`, or to `refunded` (the price back off your statement) if the pack can't open.
+        - `accepted` (Partner Billing programs): charged to your statement; the pack opens next, usually within seconds. `pull` is null until it does.
+        - `in_vault` (final, Partner Billing programs): the pack opened and the card is in the `customer`'s vault. Nothing is minted. A Partner Billing order goes `accepted` → `in_vault`, or to `refunded` (the price back off your statement) if the pack can't open.
         - `mint_failed`: the mint hasn't landed yet; it is retried and never re-opens the pack.
         - `refund_due`: being refunded in USDC on Base to `refund_address`; `failure_reason` says why (e.g. `paid_after_expiry`, `underpaid`).
         - `refunded` (final): the refund was sent.
@@ -5200,11 +5273,11 @@ components:
         translations: { $ref: '#/components/schemas/Translations' }
         value: { type: number, description: 'The item''s value when it was pulled; it anchors the sell-back offer.' }
         pulled_at: { type: string, format: date-time }
-        image_url: { type: [string, 'null'], description: 'Non-crypto model, while the customer holds the card: its image, as the vault lists it. Absent once the card was sold back, shipped or pulled again on a newer order.' }
+        image_url: { type: [string, 'null'], description: 'Partner Billing, while the customer holds the card: its image, as the vault lists it. Absent once the card was sold back, shipped or pulled again on a newer order.' }
         sellback:
           allOf:
             - $ref: '#/components/schemas/VaultSellback'
-          description: 'Non-crypto model, while the customer holds the card: what a sell-back pays right now, as the vault lists it. Absent once the card was sold back, shipped or pulled again on a newer order.'
+          description: 'Partner Billing, while the customer holds the card: what a sell-back pays right now, as the vault lists it. Absent once the card was sold back, shipped or pulled again on a newer order.'
     OrderToken:
       type: object
       description: The NFT. On an EVM program it has `contract`; on a Solana program `collection` and `asset` instead.
@@ -5228,12 +5301,12 @@ components:
         order_id: { type: string, description: 'Your `Idempotency-Key`.' }
         id: { type: string, format: uuid, description: 'Our id.' }
         status: { $ref: '#/components/schemas/OrderStatus' }
-        pack_type: { type: string, description: '`custom` on a custom pack.' }
+        pack_type: { type: string, description: '`custom` on a custom pack, `assignment` on a card assignment.' }
         category:
-          description: '`custom` on a custom pack.'
+          description: '`custom` on a custom pack, `assignment` on a card assignment.'
           anyOf:
             - $ref: '#/components/schemas/PackCategory'
-            - { type: string, const: custom }
+            - { type: string, enum: [custom, assignment] }
         odds:
           description: 'Null on a custom pack, whose odds are in `custom`. `classic` on a classic-only pack, or on any pack before 2026-12-04.'
           oneOf:
@@ -5243,14 +5316,22 @@ components:
           allOf:
             - $ref: '#/components/schemas/CustomPackOrderBlock'
           description: Only on a custom pack.
-        price: { type: number, description: 'What CatchBack is paid for the pack: the customer''s payment on the Crypto Wallet model (after any discount code), your statement entry (the full price) on the Non-crypto model.' }
+        assignment:
+          type: object
+          description: Only on a card assignment. What you asked for.
+          required: [category, min_value, max_value]
+          properties:
+            category: { $ref: '#/components/schemas/AssignmentCategory' }
+            min_value: { type: number }
+            max_value: { type: number }
+        price: { type: number, description: 'What CatchBack is paid for the pack: the customer''s payment on Customer Wallets (after any discount code), your statement entry (the full price) on Partner Billing.' }
         list_price: { type: number, description: 'The pack''s catalog price.' }
         discount: { type: number, description: 'What your discount code took off; `0` without one.' }
         customer_price: { type: number, description: '`list_price - discount`: what your customer pays.' }
         discount_code: { type: [string, 'null'], description: 'Your discount code, or null.' }
-        recipient: { type: [string, 'null'], description: 'Null on a non-crypto program.' }
+        recipient: { type: [string, 'null'], description: 'Null on a Partner Billing program.' }
         mint_chain:
-          description: Null on a non-crypto program.
+          description: Null on a Partner Billing program.
           oneOf:
             - $ref: '#/components/schemas/ChainKey'
             - type: 'null'
@@ -5258,7 +5339,7 @@ components:
         custody:
           type: string
           enum: [wallet, vault]
-          description: '`wallet`: the item is minted as an NFT to `recipient`. `vault`: a Non-crypto model order; the card stays in the `customer`''s CatchBack vault.'
+          description: '`wallet`: the item is minted as an NFT to `recipient`. `vault`: a Partner Billing order; the card stays in the `customer`''s CatchBack vault.'
         customer: { type: [string, 'null'], description: 'Only when `custody` is `vault`: the customer, by your own id.' }
         reward_pack_id: { type: string, format: uuid, description: 'Only on an order that opened a customer''s reward pack (Open a customer''s reward pack): the pack''s `pack_id`. Its `order_id` is `reward_` and 32 hex characters.' }
         pull:
@@ -5297,9 +5378,9 @@ components:
         odds: { $ref: '#/components/schemas/OrderOdds' }
         unit_price: { type: number, description: 'The price of one pack.' }
         price: { type: number, description: 'The total due.' }
-        recipient: { type: [string, 'null'], description: 'Null on a non-crypto program; each unit then has `custody` and `customer`.' }
+        recipient: { type: [string, 'null'], description: 'Null on a Partner Billing program; each unit then has `custody` and `customer`.' }
         mint_chain:
-          description: Null on a non-crypto program.
+          description: Null on a Partner Billing program.
           oneOf:
             - $ref: '#/components/schemas/ChainKey'
             - type: 'null'
@@ -5318,6 +5399,10 @@ components:
         - $ref: '#/components/schemas/OrderBatch'
         - $ref: '#/components/schemas/OrderUnit'
         - $ref: '#/components/schemas/Order'
+    AssignmentCategory:
+      type: string
+      enum: [pokemon, onepiece, sports, riftbound, watches, goods]
+      description: Where an assigned card comes from. `goods` is CatchBack's streetwear.
     CreateOrderResponse:
       type: object
       required: [order]
@@ -5329,7 +5414,7 @@ components:
         payment:
           allOf:
             - $ref: '#/components/schemas/Payment'
-          description: Crypto Wallet model only. A Non-crypto model order has no payment step, so no `payment`.
+          description: Customer Wallets only. A Partner Billing order has no payment step, so no `payment`.
         idempotent_replay: { type: boolean, const: true, description: 'Present on a replay.' }
     Verification:
       type: object
@@ -5880,7 +5965,7 @@ components:
         payment_mode:
           type: string
           enum: [wallet, partner]
-          description: '`wallet`: customers pay from their own wallets and pulls mint as NFTs. `partner`: Non-crypto model; send `customer` on orders and use the `Customers` and `Settlement` operations.'
+          description: '`wallet`: customers pay from their own wallets and pulls mint as NFTs. `partner`: Partner Billing; send `customer` on orders and use the `Customers` and `Settlement` operations.'
         environment:
           type: string
           enum: [sandbox, production]
@@ -5955,7 +6040,7 @@ components:
         starts_at: { type: string, format: date-time }
         ends_at: { type: [string, 'null'], format: date-time }
         max_uses: { type: [integer, 'null'] }
-        per_customer_uses: { type: [integer, 'null'], description: 'Per wallet on the Crypto Wallet model, per `customer` on the Non-crypto model.' }
+        per_customer_uses: { type: [integer, 'null'], description: 'Per wallet on Customer Wallets, per `customer` on Partner Billing.' }
         budget: { type: [number, 'null'], description: 'The most the code may take off in total, in dollars.' }
         uses: { type: integer, description: 'Orders holding a use. An order that expired unpaid, failed or was refunded gave its use back.' }
         discounted: { type: number, description: 'What those orders took off, in dollars.' }
@@ -6015,14 +6100,14 @@ components:
         discounts:
           type: object
           required: [count, amount]
-          description: 'Crypto Wallet model: packs sold with your discount codes that month, net of refunded ones, and the total discount, which you pay out of your share. Always 0 on the Non-crypto model, where your statement already charged the full price.'
+          description: 'Customer Wallets: packs sold with your discount codes that month, net of refunded ones, and the total discount, which you pay out of your share. Always 0 on Partner Billing, where your statement already charged the full price.'
           properties:
             count: { type: integer }
             amount: { type: number }
         reward_orders:
           type: object
           required: [count, gmv, refunds]
-          description: 'Non-crypto model with customer rewards: reward packs opened that month and their price (`gmv`), and those refunded. They are on your statement as `reward_order` and earn no share, so they are not in `orders` or `gmv`. Always 0 otherwise.'
+          description: 'Partner Billing with customer rewards: reward packs opened that month and their price (`gmv`), and those refunded. They are on your statement as `reward_order` and earn no share, so they are not in `orders` or `gmv`. Always 0 otherwise.'
           properties:
             count: { type: integer }
             gmv: { type: number }
@@ -6032,7 +6117,7 @@ components:
               properties:
                 count: { type: integer }
                 gmv: { type: number }
-        net_gmv: { type: number, description: 'After refunds. On the Non-crypto model `net_gmv` x `share_pct` is `net_share`, within a few cents (each order''s share is rounded to the cent).' }
+        net_gmv: { type: number, description: 'After refunds. On Partner Billing `net_gmv` x `share_pct` is `net_share`, within a few cents (each order''s share is rounded to the cent).' }
         net_share: { type: number, description: 'The month''s share after refunds and discounts.' }
         carried_in: { type: number, description: 'What you still owed from earlier months (0, or negative): discounts that were more than an earlier month''s share.' }
         payable: { type: number, description: '`net_share + carried_in`. Positive: what we pay you for the month. Negative: what you owe; nothing is paid, and it becomes the next month''s `carried_in`.' }
@@ -6097,7 +6182,7 @@ components:
       properties:
         program: { type: string }
         currency: { type: string, const: USD }
-        cadence: { type: string, enum: [monthly, weekly], description: '`weekly` for a Non-crypto program on weekly settlement.' }
+        cadence: { type: string, enum: [monthly, weekly], description: '`weekly` for a Partner Billing program on weekly settlement.' }
         months:
           type: array
           description: Newest first.
@@ -6109,7 +6194,7 @@ components:
     CustomerId:
       type: string
       pattern: '^(?!\.+$)(?!pool:)[A-Za-z0-9_.:-]{1,128}$'
-      description: Your own id for a customer on a non-crypto program, 1-128 characters of `A-Za-z0-9_.:-`, not dots alone, and not starting with `pool:`. Use something stable that is not personal data (your internal user id, never an email address or phone number). Ids are yours alone. Leading and trailing spaces are trimmed, and ids are case-sensitive (`User-1` and `user-1` are two customers).
+      description: Your own id for a customer on a Partner Billing program, 1-128 characters of `A-Za-z0-9_.:-`, not dots alone, and not starting with `pool:`. Use something stable that is not personal data (your internal user id, never an email address or phone number). Ids are yours alone. Leading and trailing spaces are trimmed, and ids are case-sensitive (`User-1` and `user-1` are two customers).
       examples: [user-1842]
     VaultCard:
       type: object
@@ -6280,7 +6365,7 @@ components:
         address_removed: { type: boolean, description: 'Present and true once the address has been deleted.' }
     SettledSellbackCredit:
       type: object
-      description: Non-crypto model. A customer card sold back, its payout credited to your statement (the sellback.updated webhook). Sent once per sale.
+      description: Partner Billing. A customer card sold back, its payout credited to your statement (the sellback.updated webhook). Sent once per sale.
       required: [id, status, customer, card_id, amount, statement_entry_id, created_at]
       properties:
         id: { type: string, description: "The sale: the sell-back response's `transaction_id` and the statement entry's `sellback_id`. Key your ledger on it." }
@@ -6381,7 +6466,7 @@ components:
         xp: { type: number, description: 'The XP the tier starts at.' }
     CustomerRewards:
       type: object
-      description: Non-crypto model with rewards on. A customer's progress on the VIP ladder.
+      description: Partner Billing with rewards on. A customer's progress on the VIP ladder.
       required: [customer, xp, tier, next_tier, next_milestone, unopened_reward_packs, xp_boost]
       properties:
         customer: { type: string, description: 'The `customer` you asked for.' }
@@ -6420,7 +6505,7 @@ components:
             - type: 'null'
     XpBoost:
       type: object
-      description: Non-crypto model with rewards on. While it runs, an order reaching `in_vault` earns `multiplier` XP per $1, rounded to the cent. XP already earned is never recalculated.
+      description: Partner Billing with rewards on. While it runs, an order reaching `in_vault` earns `multiplier` XP per $1, rounded to the cent. XP already earned is never recalculated.
       required: [multiplier, starts_at, ends_at, active]
       properties:
         multiplier: { type: number, examples: [1.5] }
@@ -6440,7 +6525,7 @@ components:
             - $ref: '#/components/schemas/RewardTier'
             - type: 'null'
     Leaderboard:
-      description: Non-crypto model. Your own board (`board` `own`) or CatchBack's shared board (`board` `shared`).
+      description: Partner Billing. Your own board (`board` `own`) or CatchBack's shared board (`board` `shared`).
       oneOf:
         - $ref: '#/components/schemas/OwnLeaderboard'
         - $ref: '#/components/schemas/SharedLeaderboard'
@@ -6485,7 +6570,7 @@ components:
             - $ref: '#/components/schemas/SharedLeaderboardEntry'
     OwnLeaderboard:
       type: object
-      description: Non-crypto model with rewards on. Your customers ranked by the XP they earned in one UTC month.
+      description: Partner Billing with rewards on. Your customers ranked by the XP they earned in one UTC month.
       required: [board, period, starts_at, ends_at, status, total_customers, xp_boost, entries]
       properties:
         board: { type: string, enum: [own] }
@@ -6505,7 +6590,7 @@ components:
             - $ref: '#/components/schemas/LeaderboardEntry'
     RewardPack:
       type: object
-      description: Non-crypto model with rewards on. A reward pack a customer earned.
+      description: Partner Billing with rewards on. A reward pack a customer earned.
       required: [pack_id, pack_type, pack_name, reason, tier, status, order_id, granted_at, opened_at]
       properties:
         pack_id: { type: string, format: uuid, description: 'Pass it to Open a customer''s reward pack.' }

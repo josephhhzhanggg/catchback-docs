@@ -47,7 +47,7 @@ A refusal about particular tokens lists them in `token_ids`.
 
 | Status | Code | When |
 |---|---|---|
-| `400` | `CRYPTO_WALLET_MODEL_ONLY` | Your program is on the Non-crypto model: it has no tokens or wallets. Use [Estimate a customer shipment](/partner-api/v2/endpoints/estimate-customer-shipment) |
+| `400` | `CRYPTO_WALLET_MODEL_ONLY` | Your program is on Partner Billing: it has no tokens or wallets. Use [Estimate a customer shipment](/partner-api/v2/endpoints/estimate-customer-shipment) |
 | `400` | `BAD_JSON` | The body isn't JSON |
 | `400` | `BAD_TOKEN_IDS` | `token_ids` isn't a list of 1-25 distinct decimal token ids |
 | `400` | `BAD_HOLDER` | `holder` is not a wallet address on your mint chain |

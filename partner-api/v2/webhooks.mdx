@@ -39,13 +39,13 @@ Every event is a JSON `POST` with this envelope:
 
 | `type` | When | `data` |
 |---|---|---|
-| | **Crypto Wallet model** | |
+| | **Customer Wallets** | |
 | `nft_order.updated` | An order changes status after you created it: `paid`, `rolled`, `minted`, `mint_failed`, `expired`, `refund_due`, `refunded` | `{ "order": ... }`, as [`GET /orders/{id}`](/partner-api/v2/endpoints/get-order) returns it |
 | `sellback.updated` | A sell-back payout changes status: `pending` (the burn was seen), `sending`, `sent`, `held`, `failed` | `{ "quote": ... }`, as [`GET /quotes/{quoteId}`](/partner-api/v2/endpoints/get-quote) returns it |
-| `nft_shipment.updated` | Crypto Wallet model only: a token shipment is paid (`ready`), a token is burned (`redeemed`), or the box moves: `fulfilment.status` `pending`, `processing`, `shipped`, `delivered`, `exception`, `returned`, `cancelled`, `needs_review`. A Non-crypto program never receives it: see `shipment.updated` below | `{ "shipment": ... }`: the token's shipment with its `fulfilment` (below) |
-| | **Non-crypto model:** order, sell-back and shipment events name no NFTs (your customers never see one), with the customer by your id instead of a wallet, plus `reward.granted` | |
+| `nft_shipment.updated` | Customer Wallets only: a token shipment is paid (`ready`), a token is burned (`redeemed`), or the box moves: `fulfilment.status` `pending`, `processing`, `shipped`, `delivered`, `exception`, `returned`, `cancelled`, `needs_review`. A Partner Billing program never receives it: see `shipment.updated` below | `{ "shipment": ... }`: the token's shipment with its `fulfilment` (below) |
+| | **Partner Billing:** order, sell-back and shipment events name no NFTs (your customers never see one), with the customer by your id instead of a wallet, plus `reward.granted` | |
 | `order.updated` | The order opens into the vault (`in_vault`) or is refused (`refund_due`/`refunded`), sent seconds after the pack opens. `accepted` never sends an event: it is the state the order is created in. The `in_vault` event is sent even when [Create an order](/partner-api/v2/endpoints/create-order) already answered `in_vault`, so handle it idempotently | `{ "order": ... }`, with `custody: "vault"` and `customer` |
-| `sellback.updated` | A sell-back is credited to your statement, sent once per sale, seconds after [the sell-back](/partner-api/v2/endpoints/sell-back-customer-card) is made. A retry that answers `already_sold` sends no new event | `{ "sellback": { "id", "status": "credited", "customer", "card_id", "amount", "statement_entry_id", "created_at" } }`, [below](#non-crypto-sell-back-event) |
+| `sellback.updated` | A sell-back is credited to your statement, sent once per sale, seconds after [the sell-back](/partner-api/v2/endpoints/sell-back-customer-card) is made. A retry that answers `already_sold` sends no new event | `{ "sellback": { "id", "status": "credited", "customer", "card_id", "amount", "statement_entry_id", "created_at" } }`, [below](#partner-billing-sell-back-event) |
 | `shipment.updated` | A customer shipment is created (`processing`, its first event) or moves: `shipped`, `delivered`, `exception`, `returned`, `cancelled`; and, whatever its status, when its `tracking_number`, `expected_delivery` day or `tracking_detail` changes, and on each new failed delivery attempt. **Never** at `pending` or `needs_review`, which have no shipping order yet: read those with [Get a customer shipment](/partner-api/v2/endpoints/get-customer-shipment). Changes between two of our runs collapse into one event with the latest state ([statuses](/partner-api/v2/settlement#shipment-statuses)) | `{ "shipment": ... }`, exactly as [Get a customer shipment](/partner-api/v2/endpoints/get-customer-shipment) returns it, plus `customer` |
 | `reward.granted` | With [customer rewards](/partner-api/v2/rewards) on: a customer earned a reward pack. Sent once per pack | `{ "customer": ..., "reward_pack": ... }`, the pack always at `unopened` (with `pack_name_i18n` where there is one), as [`GET /customers/{customer}/reward-packs`](/partner-api/v2/endpoints/list-customer-reward-packs) lists it |
 | `pricing_profile.changed` | Both models: your program's active pricing profile changed, by you (your portal or the API) or by CatchBack. Orders placed from then on are priced on the new profile; orders already placed keep theirs | `{ "pricing_profile": { "key", "name", "card_value_pct", "sell_back_pct", "sell_back_window_minutes" }, "previous_profile", "changed_by", "changed_at" }`. `pricing_profile` is null when the program is back on CatchBack's standard terms; `previous_profile` is the previous profile's `key` (null from standard terms); `sell_back_window_minutes` is null when the sell-back rate has no expiry; `changed_by` is `partner` or `catchback` |
@@ -58,9 +58,9 @@ Every event is a JSON `POST` with this envelope:
 - **A burn window lapsing sends no event.** Watch `expires_at` and [renew](/partner-api/v2/endpoints/renew-shipment).
 - **Test events:** your manager (`catchbackcards.com/<slug>/admin/api`, Webhooks) can send any of these types as a test: signed like a real event, sent once, with `"test": true` in `data` and `test_` ids. Ignore them in production. The same tab shows each delivery's payload, retries a failed one and rotates the signing secret (the next delivery is signed with the new one).
 
-### Non-crypto sell-back event
+### Partner Billing sell-back event
 
-On the Non-crypto model, `sellback.updated` is sent once for each card you [sell back](/partner-api/v2/endpoints/sell-back-customer-card), when its payout is credited to your statement:
+On Partner Billing, `sellback.updated` is sent once for each card you [sell back](/partner-api/v2/endpoints/sell-back-customer-card), when its payout is credited to your statement:
 
 ```json
 {
@@ -105,10 +105,10 @@ On the Non-crypto model, `sellback.updated` is sent once for each card you [sell
 
 | Change | Sent |
 |---|---|
-| Non-crypto model: an order's packs open (`order.updated`, `in_vault`) | Seconds after the open, whether or not Create an order already answered with the cards |
-| Non-crypto model: a sell-back is credited (`sellback.updated`) | Seconds after the sell-back call |
-| Non-crypto model: a customer shipment is created (`shipment.updated`, `processing`) | Within seconds |
-| Crypto Wallet model: a sell-back payout (`sellback.updated`) | The moment we see the burn (`pending`) and as the payout moves (`sent`, `held`, `failed`). We look for burns every two minutes or so |
+| Partner Billing: an order's packs open (`order.updated`, `in_vault`) | Seconds after the open, whether or not Create an order already answered with the cards |
+| Partner Billing: a sell-back is credited (`sellback.updated`) | Seconds after the sell-back call |
+| Partner Billing: a customer shipment is created (`shipment.updated`, `processing`) | Within seconds |
+| Customer Wallets: a sell-back payout (`sellback.updated`) | The moment we see the burn (`pending`) and as the payout moves (`sent`, `held`, `failed`). We look for burns every two minutes or so |
 | Everything else | Within a few minutes: we pick these changes up every two minutes or so |
 
 A failed send is retried on the schedule above. In the [sandbox](/partner-api/v2/quickstart) the same timings apply, and `POST /sandbox/tick`, `POST /sandbox/payments/{intentId}` and `POST /sandbox/shipments/{id}` also send any events waiting, at once.
@@ -163,14 +163,14 @@ Poll, within the [request limits](/partner-api/v2/limits-and-compliance), when y
 
 | Waiting for | Poll | Every | Until |
 |---|---|---|---|
-| An order to finish | `GET /orders/{id}` | 5-10 s while `paid` or `rolled` (`accepted` on the Non-crypto model, which Create an order answers only past its 5-second wait or with `wait: false`); 30 s while `awaiting_payment` | `minted` (`in_vault` on the Non-crypto model), `expired`, `refunded` (or `completed` for a multi-pack order) |
+| An order to finish | `GET /orders/{id}` | 5-10 s while `paid` or `rolled` (`accepted` on Partner Billing, which Create an order answers only past its 5-second wait or with `wait: false`); 30 s while `awaiting_payment` | `minted` (`in_vault` on Partner Billing), `expired`, `refunded` (or `completed` for a multi-pack order) |
 | A sell-back payout | `GET /quotes/{quoteId}` | 15-30 s | `payout.status` is `sent` (or `held`: then hourly) |
 | A shipping payment | `GET /shipments/{id}` | 10-30 s | `status` is `ready` |
 | A shipment | `GET /shipments/{id}` | every few minutes until `delivered`; hourly once `shipped` is fine | `fulfilment.status` reaches `delivered` |
 | Holdings after a trade | `GET /wallets/{address}/tokens` | on demand | |
 | Catching up after downtime | `GET /orders`, `GET /quotes`, `GET /shipments` | once | You reach items you already know |
-| Non-crypto model: a customer's shipments | `GET /customers/{customer}/shipments` | every few minutes until `delivered` | `status` reaches `delivered` |
-| Non-crypto model: catching up after downtime | `GET /customer-shipments`, `GET /customer-reward-packs` (rewards on) with `since`, then `next_cursor` | at once while `has_more` is true; then every few minutes with the last `next_cursor` | `has_more` is false |
-| Non-crypto model: your statement | `GET /settlement` | on demand | |
+| Partner Billing: a customer's shipments | `GET /customers/{customer}/shipments` | every few minutes until `delivered` | `status` reaches `delivered` |
+| Partner Billing: catching up after downtime | `GET /customer-shipments`, `GET /customer-reward-packs` (rewards on) with `since`, then `next_cursor` | at once while `has_more` is true; then every few minutes with the last `next_cursor` | `has_more` is false |
+| Partner Billing: your statement | `GET /settlement` | on demand | |
 
 Our background processing runs every two minutes, so most steps finish within a few minutes of the event that triggers them.

@@ -1,12 +1,12 @@
 ---
 title: "Get a customer's vault"
 api: "GET /api/partner/v2/customers/{customer}/vault"
-description: "Non-crypto model: the cards a customer holds now, each with its live market value, grade and images and what it sells back for at this moment."
+description: "Partner Billing: the cards a customer holds now, each with its live market value, grade and images and what it sells back for at this moment."
 ---
 
 Scope: `nft:orders`
 
-For [Non-crypto model](/partner-api/v2/settlement) programs only; a Crypto Wallet program gets `400 NOT_PARTNER_SETTLED`.
+For [Partner Billing](/partner-api/v2/settlement) programs only; a Customer Wallets program gets `400 NOT_PARTNER_SETTLED`.
 
 The cards your orders pulled into this customer's vault that they still hold, newest order first (a multi-pack order's cards in pack order, as [List orders](/partner-api/v2/endpoints/list-orders) shows them), each with the card as it is right now (its current market value, grade, cert and images) and what a sell-back pays right now. A sold or shipped card leaves the vault. A customer you have never sold to has an empty vault, not a `404` (the customer shipment endpoints do answer `404 CUSTOMER_NOT_FOUND` for one).
 

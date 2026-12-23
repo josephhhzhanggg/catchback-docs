@@ -4,7 +4,7 @@ description: "Ship the physical item: estimate, pay once for 1-25 tokens in one 
 ---
 
 <Info>
-  This page is for the **Crypto Wallet** model. On [Non-crypto model](/partner-api/v2/settlement) you ship vault cards with an estimate and one call, and the shipping goes on your statement: no payment or burn.
+  This page is for **Customer Wallets**. On [Partner Billing](/partner-api/v2/settlement) you ship vault cards with an estimate and one call, and the shipping goes on your statement: no payment or burn.
 </Info>
 
 ## What shipping costs
@@ -31,7 +31,7 @@ A card worth $420 at $9.85 postage and a $7.14 premium is **$22.98** ($9.85 + $7
 
 **Import duties and taxes are not in `total`.** International shipments go out duties unpaid (DDU): the recipient pays any import duties, taxes and the carrier's clearance fees on delivery. Tell your customers before they ship; a parcel whose duties aren't paid comes back to us.
 
-Who pays depends on your model: on the Crypto Wallet model the holder pays the `total` before the box ships; on the [Non-crypto model](/partner-api/v2/settlement#ship-estimate-then-create) the `total` goes on your statement, and you charge your customer however you choose.
+Who pays depends on your model: on Customer Wallets the holder pays the `total` before the box ships; on the [Partner Billing](/partner-api/v2/settlement#ship-estimate-then-create) the `total` goes on your statement, and you charge your customer however you choose.
 
 ## Two ways to ship
 
@@ -156,7 +156,7 @@ We never ship to a comprehensively sanctioned country: Cuba, Iran, North Korea, 
 
 ### Recipient screening
 
-Every shipment's recipient is screened against US government restricted-party lists. A possible match is never refused at create: the shipment is created and charged as usual, and stays `processing` while our team reviews it. If it can't ship, we cancel it (`cancelled`), and its charge comes off your statement on the [Non-crypto model](/partner-api/v2/settlement#cancel-a-shipment); on the Crypto Wallet model, contact us.
+Every shipment's recipient is screened against US government restricted-party lists. A possible match is never refused at create: the shipment is created and charged as usual, and stays `processing` while our team reviews it. If it can't ship, we cancel it (`cancelled`), and its charge comes off your statement on the [Partner Billing](/partner-api/v2/settlement#cancel-a-shipment); on Customer Wallets, contact us.
 
 ### In the sandbox
 
@@ -176,7 +176,7 @@ Insurance is not optional. Every shipment is insured for its items' full value, 
 A box with over $500 of trading cards, or over $250 of jewelry or watches, needs a signature on delivery, in the US and abroad: our insurer requires it. The limits are on the total of each kind in the box; streetwear doesn't count toward either.
 
 - Each rate then has a `signature_cost`, the carrier's signature surcharge (`0` where the service includes a signature), included in its `total`. A service that can't carry a signature is not offered.
-- On the Non-crypto model the estimate and the shipment also carry `signature_required: true`. An [export over $2,500](/partner-api/v2/settlement#high-value-exports) always needs a signature.
+- On Partner Billing the estimate and the shipment also carry `signature_required: true`. An [export over $2,500](/partner-api/v2/settlement#high-value-exports) always needs a signature.
 - Tell your customers someone must be there to sign for the parcel.
 - **In the sandbox** a signature is $6.25.
 
@@ -201,7 +201,7 @@ If not every token was burned within the 24 hours, the shipment shows `status: "
 ## Statuses
 
 <Note>
-These are the **Crypto Wallet** model's statuses, sent as `nft_shipment.updated`. On the Non-crypto model a shipment has one `status` of its own, sent as `shipment.updated`, and `pending` and `needs_review` send no webhook there: see [Shipment statuses](/partner-api/v2/settlement#shipment-statuses).
+These are the **Customer Wallets**'s statuses, sent as `nft_shipment.updated`. On Partner Billing a shipment has one `status` of its own, sent as `shipment.updated`, and `pending` and `needs_review` send no webhook there: see [Shipment statuses](/partner-api/v2/settlement#shipment-statuses).
 </Note>
 
 | `status` | Meaning |

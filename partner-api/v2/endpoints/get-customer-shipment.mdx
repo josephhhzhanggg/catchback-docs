@@ -1,13 +1,13 @@
 ---
 title: "Get a customer shipment"
 api: "GET /api/partner/v2/customers/{customer}/shipments/{id}"
-description: "Non-crypto model: one customer shipment, by its id or the Idempotency-Key you created it with, with its status and tracking."
+description: "Partner Billing: one customer shipment, by its id or the Idempotency-Key you created it with, with its status and tracking."
 ---
 
 Scope: `nft:orders`
 
-For [Non-crypto model](/partner-api/v2/settlement) programs only; a Crypto Wallet program gets `400 NOT_PARTNER_SETTLED`.
-On the Crypto Wallet model, read a shipment with [Get a wallet shipment](/partner-api/v2/endpoints/get-shipment) instead: it is a different object, with tokens, burns and a `fulfilment`.
+For [Partner Billing](/partner-api/v2/settlement) programs only; a Customer Wallets program gets `400 NOT_PARTNER_SETTLED`.
+On Customer Wallets, read a shipment with [Get a wallet shipment](/partner-api/v2/endpoints/get-shipment) instead: it is a different object, with tokens, burns and a `fulfilment`.
 
 One of the customer's shipments, in exactly the shape of one item of [List a customer's shipments](/partner-api/v2/endpoints/list-customer-shipments), and of `data.shipment` in the [`shipment.updated`](/partner-api/v2/webhooks#events) webhook (which adds `customer`).
 The response is the shipment itself, not wrapped in `{ "shipment": ... }`.

@@ -1,12 +1,12 @@
 ---
 title: "Create a customer shipment"
 api: "POST /api/partner/v2/customers/{customer}/shipments"
-description: "Non-crypto model: ship 1-10 of a customer's vault cards in one box, with the postage on your statement."
+description: "Partner Billing: ship 1-10 of a customer's vault cards in one box, with the postage on your statement."
 ---
 
 Scope: `nft:orders` · Rate limit: 30 a minute, shared with [Create an order](/partner-api/v2/endpoints/create-order) and [Sell back a customer's card](/partner-api/v2/endpoints/sell-back-customer-card)
 
-For [Non-crypto model](/partner-api/v2/settlement) programs only; a Crypto Wallet program gets `400 NOT_PARTNER_SETTLED`.
+For [Partner Billing](/partner-api/v2/settlement) programs only; a Customer Wallets program gets `400 NOT_PARTNER_SETTLED`.
 
 Ships 1-10 of a customer's vault cards in one box at a rate from [Estimate a customer shipment](/partner-api/v2/endpoints/estimate-customer-shipment). We re-check the address and re-quote the rate; the shipment's cost (the postage, any signature, the insurance premium and the card processing fee) goes on your statement, and nothing is paid or signed. A shipment that doesn't go through is taken off your statement.
 
@@ -48,7 +48,7 @@ The response is the shipment (`processing`) with its `id`, as the whole body. It
 **201** (200 with `"idempotent_replay": true` on a replay, with the shipment as it stands now).
 
 <Note>
-  The shipment is the whole body, not wrapped: read `id` at the top level. This differs from [Create an order](/partner-api/v2/endpoints/create-order) (`{ "order": ... }`), [Sell back a customer's card](/partner-api/v2/endpoints/sell-back-customer-card) (`{ "sellback": ... }`) and the Crypto Wallet [Create a shipment](/partner-api/v2/endpoints/create-shipment) (`{ "shipment": ... }`). A shipment from [List a customer's shipments](/partner-api/v2/endpoints/list-customer-shipments) has the same fields.
+  The shipment is the whole body, not wrapped: read `id` at the top level. This differs from [Create an order](/partner-api/v2/endpoints/create-order) (`{ "order": ... }`), [Sell back a customer's card](/partner-api/v2/endpoints/sell-back-customer-card) (`{ "sellback": ... }`) and the Customer Wallets [Create a shipment](/partner-api/v2/endpoints/create-shipment) (`{ "shipment": ... }`). A shipment from [List a customer's shipments](/partner-api/v2/endpoints/list-customer-shipments) has the same fields.
 </Note>
 
 <ResponseField name="id" type="string">The shipment. In the sandbox, pass it to [Move a shipment along](/partner-api/v2/endpoints/sandbox-ship).</ResponseField>
