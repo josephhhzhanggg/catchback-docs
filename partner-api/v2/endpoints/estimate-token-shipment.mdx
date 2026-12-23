@@ -35,7 +35,7 @@ The same as [Estimate a shipment](/partner-api/v2/endpoints/estimate-shipment), 
 
 | Status | Code | When |
 |---|---|---|
-| `400` | `CRYPTO_WALLET_MODEL_ONLY` | Your program is on the Non-crypto model: it has no tokens or wallets. Use [Estimate a customer shipment](/partner-api/v2/endpoints/estimate-customer-shipment) |
+| `400` | `CRYPTO_WALLET_MODEL_ONLY` | Your program is on Partner Billing: it has no tokens or wallets. Use [Estimate a customer shipment](/partner-api/v2/endpoints/estimate-customer-shipment) |
 | `400` | `BAD_JSON` | The body isn't JSON |
 | `400` | `BAD_HOLDER` | `holder` is not a wallet address on your mint chain |
 | `400` | `BAD_ADDRESS` | The shipping address is invalid; `fields` maps each bad field to a message |

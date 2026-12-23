@@ -33,7 +33,7 @@ The only endpoint that takes no key is the [public token metadata](/partner-api/
 ## Scope and program
 
 - **Scope:** every v2 endpoint needs the scope `nft:orders` on your key.
-- **Program:** your key is linked to your partner program, which fixes its payment model (`payment_mode`: `wallet` or `partner`, for [Non-crypto model](/partner-api/v2/settlement)) and, on the Crypto Wallet model, the chain your NFTs mint on (`mint_chain`) and your collection contract. Every endpoint acts within your program: an order, token, quote or shipment from another program answers `404`.
+- **Program:** your key is linked to your partner program, which fixes its payment model (`payment_mode`: `wallet` or `partner`, for [Partner Billing](/partner-api/v2/settlement)) and, on Customer Wallets, the chain your NFTs mint on (`mint_chain`) and your collection contract. Every endpoint acts within your program: an order, token, quote or shipment from another program answers `404`.
 
 ## Errors every endpoint can return first
 
@@ -53,7 +53,7 @@ These come before an endpoint does anything else:
 
 A path under `/api/partner/v2` that is no endpoint answers `404` with the code `NOT_FOUND`, before any key check.
 
-Each model's own endpoints refuse the other model's programs with `400`: `NOT_PARTNER_SETTLED` on the [Non-crypto model](/partner-api/v2/settlement) endpoints, `CRYPTO_WALLET_MODEL_ONLY` on the wallet, token, quote and shipment endpoints.
+Each model's own endpoints refuse the other model's programs with `400`: `NOT_PARTNER_SETTLED` on the [Partner Billing](/partner-api/v2/settlement) endpoints, `CRYPTO_WALLET_MODEL_ONLY` on the wallet, token, quote and shipment endpoints.
 
 ## Read the key
 

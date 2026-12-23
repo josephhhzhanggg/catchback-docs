@@ -9,11 +9,11 @@ This page says what moves them, how often, and which number to record.
 ## Pack prices
 
 **The real price is the order's.**
-`order.price` (and, on a multi-pack order, `order.unit_price` for one pack) is exactly what is charged: the Crypto Wallet `payment.amount`, or the statement entry on the Non-crypto model.
+`order.price` (and, on a multi-pack order, `order.unit_price` for one pack) is exactly what is charged: the Customer Wallets `payment.amount`, or the statement entry on Partner Billing.
 It is fixed when the order is created and never moves after that.
 No CatchBack promo code, add-on or sale applies to a partner order, so nothing is taken off or added at checkout.
-The one exception is your own [discount code](/partner-api/v2/discount-codes): on the Crypto Wallet model it lowers what the customer pays (`order.price` is then the discounted price), and on the Non-crypto model your statement is still charged the full price.
-Show `order.customer_price` (on the Crypto Wallet model, the same as `order.price` and `payment.amount`) on your confirmation screen.
+The one exception is your own [discount code](/partner-api/v2/discount-codes): on Customer Wallets it lowers what the customer pays (`order.price` is then the discounted price), and on Partner Billing your statement is still charged the full price.
+Show `order.customer_price` (on Customer Wallets, the same as `order.price` and `payment.amount`) on your confirmation screen.
 
 **What can change a pack's price, and how often:**
 
@@ -37,7 +37,7 @@ The pack opens at the price it was ordered at, or not at all:
 
 - If the pack's price goes up before it opens, it is not opened at the new price. The order is refunded in full, with `failure_reason: "PRICE_CHANGED"`.
 - If the pack goes on sale before it opens, the order is refunded in full, with `failure_reason: "PACK_ON_SALE"`.
-- On the Crypto Wallet model a refunded order goes `refund_due` then `refunded` ([order statuses](/partner-api/v2/orders#order-statuses-crypto-wallet-model)). On the Non-crypto model it is taken off your statement.
+- On Customer Wallets a refunded order goes `refund_due` then `refunded` ([order statuses](/partner-api/v2/orders#order-statuses-customer-wallets)). On Partner Billing it is taken off your statement.
 
 ## Sell-back prices
 
@@ -52,13 +52,13 @@ Only the market phase follows the card's current market value:
 
 `market_value_last_updated` on a card says when its value was last set.
 
-**Crypto Wallet model: the quote is the price.**
+**Customer Wallets: the quote is the price.**
 [`POST /tokens/{tokenId}/quote`](/partner-api/v2/endpoints/create-sellback-quote) fixes the exact amount, and the burn pays exactly that amount or nothing.
 The contract only redeems our signature over that amount, before `expires_at`, and a quote at the fresh rate expires when the fresh window does.
 A price change after the quote never changes what that quote pays, and a burn after `expires_at` reverts on chain (on Solana the token is sent back), so the holder asks for a new quote.
 So show your customer the quote's `amount_usd`, not an amount you worked out earlier, and book that same number: it is `amount_usd` on the quote, `payout.amount_usd` once the burn is seen, and the `sellback.updated` webhook carries the same quote.
 
-**Non-crypto model: the sale is the price.**
+**Partner Billing: the sale is the price.**
 There is no quote: [`POST /customers/{customer}/cards/{card_id}/sellback`](/partner-api/v2/endpoints/sell-back-customer-card) sells at the offer at that moment.
 To keep it equal to what your customer saw:
 
@@ -69,14 +69,14 @@ To keep it equal to what your customer saw:
 `min_payout` is the looser option: it refuses only a lower offer, and if the offer rose in between, the sale pays the higher amount.
 Send one or the other, not both (`400 BAD_EXPECTED_PAYOUT`).
 
-### Reconciling a Non-crypto sell-back
+### Reconciling a Partner Billing sell-back
 
 Every record of a sale names the same amount and the same ids:
 
 | Where | Amount | Ids |
 |---|---|---|
 | Sell-back response (`sold` or `already_sold`) | `payout_amount` | `transaction_id`, `statement_entry_id` |
-| [`sellback.updated` webhook](/partner-api/v2/webhooks#non-crypto-sell-back-event) | `amount` | `id` (the `transaction_id`), `statement_entry_id` |
+| [`sellback.updated` webhook](/partner-api/v2/webhooks#partner-billing-sell-back-event) | `amount` | `id` (the `transaction_id`), `statement_entry_id` |
 | [`GET /settlement`](/partner-api/v2/endpoints/get-settlement) entry (`kind: "sellback"`) | `-amount` (it takes from what you owe) | `id` (the `statement_entry_id`), `sellback_id` (the `transaction_id`) |
 
 A retry after a lost response returns the first sale with the same `transaction_id`, `payout_amount` and `statement_entry_id`, whatever `expected_payout` it sends, so key your ledger on `transaction_id`.
@@ -84,5 +84,5 @@ A retry after a lost response returns the first sale with the same `transaction_
 
 ### Why there is no price stream
 
-There is no stream or WebSocket for prices, and you don't need one: an offer is fixed for the first 7 days, after that it moves at most about once a day plus the odd manual change, and the quote (Crypto Wallet model) or `expected_payout` (Non-crypto model) fixes the amount at the moment of the sale.
+There is no stream or WebSocket for prices, and you don't need one: an offer is fixed for the first 7 days, after that it moves at most about once a day plus the odd manual change, and the quote (Customer Wallets) or `expected_payout` (Partner Billing) fixes the amount at the moment of the sale.
 Re-read a card when you show its offer, as [Keeping values fresh](/partner-api/v2/settlement#keeping-values-fresh) describes, and reconcile on the amounts in the table above.

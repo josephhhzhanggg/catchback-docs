@@ -7,7 +7,7 @@ description: "Your revenue share, month by month (and week by week on weekly set
 Scope: `nft:orders`
 
 Your revenue share, month by month: one month with `period`, or the last 12 months (newest first) without it. A sale (and its discount) counts in the month it was paid; a refund in the month it was refunded. Amounts in USD.
-A [Non-crypto model](/partner-api/v2/settlement#monthly-or-weekly-settlement) program on weekly settlement also gets its ISO weeks in `weeks`.
+A [Partner Billing](/partner-api/v2/settlement#monthly-or-weekly-settlement) program on weekly settlement also gets its ISO weeks in `weeks`.
 
 **The standard share is 3% of every pack opening.** Premier partners earn more. `share_pct` is the rate that applies to you.
 
@@ -20,7 +20,7 @@ A [Non-crypto model](/partner-api/v2/settlement#monthly-or-weekly-settlement) pr
 
 <ResponseField name="program" type="string">Your program.</ResponseField>
 <ResponseField name="currency" type="string">`USD`.</ResponseField>
-<ResponseField name="cadence" type="string">`monthly`, or `weekly` for a Non-crypto program on weekly settlement.</ResponseField>
+<ResponseField name="cadence" type="string">`monthly`, or `weekly` for a Partner Billing program on weekly settlement.</ResponseField>
 <ResponseField name="months" type="object[]">
   <Expandable title="month">
     <ResponseField name="period" type="string">`YYYY-MM`.</ResponseField>
@@ -29,15 +29,15 @@ A [Non-crypto model](/partner-api/v2/settlement#monthly-or-weekly-settlement) pr
     <ResponseField name="share_pct" type="number">Your share rate.</ResponseField>
     <ResponseField name="share_amount" type="number">What it earned on `gmv`.</ResponseField>
     <ResponseField name="refunds" type="object">Refunds that month: `count`, their price (`gmv`), and the share they take back (`share_amount`).</ResponseField>
-    <ResponseField name="discounts" type="object">Crypto Wallet model: packs sold with your discount codes that month, net of refunded ones (`count`), and the total discount (`amount`), which you pay out of your share. Always 0 on the Non-crypto model, where your statement already charged the full price.</ResponseField>
-    <ResponseField name="reward_orders" type="object">Non-crypto model with [customer rewards](/partner-api/v2/rewards): reward packs opened that month (`count`), their price (`gmv`), and those refunded (`refunds`: `count`, `gmv`). They are on your statement as `reward_order` and earn no share, so they are not in `orders` or `gmv`. Always 0 otherwise.</ResponseField>
-    <ResponseField name="net_gmv" type="number">After refunds. On the Non-crypto model `net_gmv` × `share_pct` is `net_share`, within a few cents (each order's share is rounded to the cent).</ResponseField>
+    <ResponseField name="discounts" type="object">Customer Wallets: packs sold with your discount codes that month, net of refunded ones (`count`), and the total discount (`amount`), which you pay out of your share. Always 0 on Partner Billing, where your statement already charged the full price.</ResponseField>
+    <ResponseField name="reward_orders" type="object">Partner Billing with [customer rewards](/partner-api/v2/rewards): reward packs opened that month (`count`), their price (`gmv`), and those refunded (`refunds`: `count`, `gmv`). They are on your statement as `reward_order` and earn no share, so they are not in `orders` or `gmv`. Always 0 otherwise.</ResponseField>
+    <ResponseField name="net_gmv" type="number">After refunds. On Partner Billing `net_gmv` × `share_pct` is `net_share`, within a few cents (each order's share is rounded to the cent).</ResponseField>
     <ResponseField name="net_share" type="number">The month's share after refunds and discounts.</ResponseField>
     <ResponseField name="carried_in" type="number">What you still owed from earlier months (0, or negative): discounts that were more than an earlier month's share.</ResponseField>
     <ResponseField name="payable" type="number">`net_share + carried_in`. Positive: what we pay you for the month. Negative: what you owe; nothing is paid, and it becomes the next month's `carried_in`.</ResponseField>
     <ResponseField name="payout" type="object">
       `status`: `open` (the month is still running), `due` (closed, `payable` positive and not paid yet), `paid` (with `amount`, `reference` and `paid_at`), `owed` (closed, and your discounts outweighed your share: you owe `-payable`, carried into the next month) or `none` (nothing either way).
-      On the Non-crypto model a closed month is `paid` once its whole share is credited to your statement, whether by month or, on weekly settlement, by its weeks.
+      On Partner Billing a closed month is `paid` once its whole share is credited to your statement, whether by month or, on weekly settlement, by its weeks.
     </ResponseField>
   </Expandable>
 </ResponseField>

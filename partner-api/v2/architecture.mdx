@@ -11,10 +11,10 @@ Every pack opened through the Partner API pulls a **real item we hold in a vault
 The only question a program answers at onboarding — its `payment_mode` — is where the item goes and who pays.
 
 <CardGroup cols={2}>
-  <Card title="Crypto Wallet model" icon="wallet">
+  <Card title="Customer Wallets" icon="wallet">
     `payment_mode: wallet` — the customer pays in USDC from their own crypto wallet; we mint the item as an NFT to their wallet (Base, Solana, or a custom EVM chain). Sell-back and shipping take one signed message; we pay the gas.
   </Card>
-  <Card title="Non-crypto model" icon="building-columns">
+  <Card title="Partner Billing" icon="building-columns">
     `payment_mode: partner` — the customer has no wallet. The partner pays for every order on a monthly statement, and the item goes into a CatchBack vault kept for that customer. Sell-back and shipping are server-to-server API calls credited to the statement.
   </Card>
 </CardGroup>
@@ -148,7 +148,7 @@ pack_pool_rows('pokemon_cards', allow_consigned, band_min, band_max, card_id, co
 
 Grading, tag and goods filtering never moved — it always ran in JS on the rows returned.
 
-## The statement — how money moves on the Non-crypto model
+## The statement — how money moves on Partner Billing
 
 No balance, no wallet, no payment step. A program has **one running ledger** — `partner_settlement_entries` — and a single cached counter, `owed`.
 

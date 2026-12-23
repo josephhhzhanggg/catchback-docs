@@ -100,7 +100,7 @@
             ]
           },
           {
-            "group": "Crypto Wallet model",
+            "group": "Customer Wallets",
             "pages": [
               "partner-api/v2/payments",
               "partner-api/v2/sell-back",
@@ -109,9 +109,10 @@
             ]
           },
           {
-            "group": "Non-crypto model",
+            "group": "Partner Billing",
             "pages": [
               "partner-api/v2/settlement",
+              "partner-api/v2/card-assignments",
               "partner-api/v2/rewards"
             ]
           },
@@ -124,6 +125,7 @@
               "partner-api/v2/endpoints/price-custom-pack",
               "partner-api/v2/endpoints/estimate-order",
               "partner-api/v2/endpoints/create-order",
+              "partner-api/v2/endpoints/create-assignment",
               "partner-api/v2/endpoints/list-orders",
               "partner-api/v2/endpoints/get-order",
               "partner-api/v2/endpoints/get-order-verification"
@@ -180,7 +182,7 @@
             ]
           },
           {
-            "group": "Non-crypto model endpoints",
+            "group": "Partner Billing endpoints",
             "pages": [
               "partner-api/v2/endpoints/get-customer-vault",
               "partner-api/v2/endpoints/get-customer-card",
@@ -235,6 +237,7 @@
             "pages": [
               "POST /api/partner/v2/orders/estimate",
               "POST /api/partner/v2/orders",
+              "POST /api/partner/v2/assignments",
               "GET /api/partner/v2/orders",
               "GET /api/partner/v2/orders/{id}",
               "GET /api/partner/v2/orders/{id}/verification"
@@ -277,7 +280,7 @@
             ]
           },
           {
-            "group": "Non-crypto",
+            "group": "Partner Billing",
             "pages": [
               "GET /api/partner/v2/customers/{customer}/vault",
               "GET /api/partner/v2/customers/{customer}/cards/{card_id}",

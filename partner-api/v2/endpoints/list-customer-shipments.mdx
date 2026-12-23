@@ -1,12 +1,12 @@
 ---
 title: "List a customer's shipments"
 api: "GET /api/partner/v2/customers/{customer}/shipments"
-description: "Non-crypto model: a customer's latest 100 shipments, newest first, with status and tracking."
+description: "Partner Billing: a customer's latest 100 shipments, newest first, with status and tracking."
 ---
 
 Scope: `nft:orders`
 
-For [Non-crypto model](/partner-api/v2/settlement) programs only; a Crypto Wallet program gets `400 NOT_PARTNER_SETTLED`.
+For [Partner Billing](/partner-api/v2/settlement) programs only; a Customer Wallets program gets `400 NOT_PARTNER_SETTLED`.
 
 The customer's latest 100 shipments, newest first, each in the shape [Create a customer shipment](/partner-api/v2/endpoints/create-customer-shipment) returns. To read one, by its `id` or your `Idempotency-Key`, use [Get a customer shipment](/partner-api/v2/endpoints/get-customer-shipment). `status` moves `processing` → `shipped` (with `carrier` and `tracking_number`) → `delivered`, or to `exception` or `returned`; each status is explained in [Shipment statuses](/partner-api/v2/settlement#shipment-statuses). We never return the delivery address.
 

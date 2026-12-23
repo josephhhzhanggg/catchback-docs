@@ -24,8 +24,8 @@ Every pack pulls a real item that we store. Where that item goes, and how money 
 
 | If your customers… | You use | The item goes |
 |---|---|---|
-| have a crypto wallet with you | **Crypto Wallet model** | to their wallet, as an NFT on Base, Solana or your own chain, the moment the pack opens |
-| don't have a crypto wallet | **Non-crypto model** | into a CatchBack vault kept for that customer |
+| have a crypto wallet with you | **Customer Wallets** | to their wallet, as an NFT on Base, Solana or your own chain, the moment the pack opens |
+| don't have a crypto wallet | **Partner Billing** | into a CatchBack vault kept for that customer |
 
 Either way, the packs you sell, their odds and your customers' buyback rate are [agreed with you](/partner-api/v2/integration-models#your-programs-terms), and your customers always buy and sell back at the terms they're shown. You choose the model in **Get started** in your manager before you go live.
 
@@ -46,7 +46,7 @@ Either way, the packs you sell, their odds and your customers' buyback rate are 
   </Card>
 </CardGroup>
 
-### Crypto Wallet model
+### Customer Wallets
 
 Your customer pays from their own wallet, and the item is minted to it as an NFT, on Base, Solana or your own chain. They sell back or ship by signing one message, and we pay the gas.
 
@@ -72,7 +72,7 @@ sequenceDiagram
   CB->>Ch: Sell-back: USDC to the customer's wallet
 ```
 
-### Non-crypto model
+### Partner Billing
 
 You pay for your customers' packs and receive their sell-backs, on one statement. Their items stay in a vault we keep for each customer. Your customers never see a crypto step; you charge and credit them however you like.
 
@@ -99,7 +99,7 @@ sequenceDiagram
 
 ### Side by side
 
-| | **Crypto Wallet model** | **Non-crypto model** |
+| | **Customer Wallets** | **Partner Billing** |
 |---|---|---|
 | **Who the customer is** | Their wallet address | Your customer id |
 | **Who pays for a pack** | The customer, in USDC from their wallet | You, on your statement |
@@ -110,18 +110,18 @@ sequenceDiagram
 | **Crypto your customer sees** | A wallet and one signature | None |
 | **Your revenue share** | Paid monthly to your USDC address | Credited to your statement when each month (or, on weekly settlement, each week) closes |
 
-Your customer never holds a CatchBack balance: on the Crypto Wallet model, money moves between their wallet and us; on the Non-crypto model, only between you and us. **[Integration models](/partner-api/v2/integration-models)** goes further: an item's life, where every payment goes, your program's terms, guarantees, and which endpoints each model uses.
+Your customer never holds a CatchBack balance: on Customer Wallets, money moves between their wallet and us; on Partner Billing, only between you and us. **[Integration models](/partner-api/v2/integration-models)** goes further: an item's life, where every payment goes, your program's terms, guarantees, and which endpoints each model uses.
 
 ## Why partners integrate
 
 - **A new product with no inventory.** We source, store and ship every item, and back every digital representation with the real thing.
 - **Revenue share on every pack.** The standard share is 3% of every pack opening. Premier partners earn more. See [your revenue statement](/partner-api/v2/endpoints/get-revenue).
-- **No inventory and no custody.** We hold every real item. On the Crypto Wallet model you don't prefund or touch money at all: your users pay us directly and their items and payouts go to their wallets. Non-crypto model needs no prefunding either: you settle a statement with us, within a credit limit.
+- **No inventory and no custody.** We hold every real item. On Customer Wallets you don't prefund or touch money at all: your users pay us directly and their items and payouts go to their wallets. Partner Billing needs no prefunding either: you settle a statement with us, within a credit limit.
 - **An offer your users can see.** Every item they pull carries a sell-back offer they can take or leave.
 
 ## New to crypto?
 
-On **Non-crypto model** your users never touch crypto, and neither do you: skip to [Non-crypto model](/partner-api/v2/settlement). The rest of this section is for the **Crypto Wallet** model.
+On **Partner Billing** your users never touch crypto, and neither do you: skip to [Partner Billing](/partner-api/v2/settlement). The rest of this section is for **Customer Wallets**.
 
 You don't need crypto expertise to integrate. The API is ordinary JSON over HTTPS, and we handle every on-chain step for you:
 
@@ -132,11 +132,11 @@ You don't need crypto expertise to integrate. The API is ordinary JSON over HTTP
 
 The one thing your users do need is **their own crypto wallet**, the kind where only they hold the keys. Their digital representations go there, and they sign from it for each item they sell back or ship (on EVM chains a signature is enough, so they need no gas). If your users already have wallets, as on an exchange or wallet app, there's nothing extra to set up.
 
-If your users don't have wallets, use [Non-crypto model](/partner-api/v2/settlement) instead.
+If your users don't have wallets, use [Partner Billing](/partner-api/v2/settlement) instead.
 
 | Term | In plain terms |
 |---|---|
-| **Crypto Wallet model** | The user's crypto account. It holds their digital representations and USDC. |
+| **Customer Wallets** | The user's crypto account. It holds their digital representations and USDC. |
 | **Digital representation (NFT)** | A digital certificate of ownership. Here, each one stands for one real item in our vault. |
 | **USDC** | Cryptocurrency equivalent of $1 US. |
 | **Burn** | Permanently destroying a digital representation. A user burns one to sell it back or ship it, so the same item can never be claimed twice. |
@@ -148,12 +148,12 @@ Your platform is the storefront. CatchBack does everything behind it.
 
 | Step | Your platform | CatchBack |
 |---|---|---|
-| **1. The user buys a pack** | Shows the packs and their odds. **Crypto Wallet model:** sends us the user's wallet address and opens our payment screen. **Non-crypto model:** charges the user its own way and sends us its id for them | Supplies the packs, prices and odds. **Crypto Wallet model:** takes the payment, and refunds it if anything goes wrong. **Non-crypto model:** puts the order on your statement |
-| **2. The user receives their item** | Shows what they pulled | Opens the pack fairly. **Crypto Wallet model:** delivers the digital representation to their wallet, paying the network fee. **Non-crypto model:** holds it in their CatchBack vault |
+| **1. The user buys a pack** | Shows the packs and their odds. **Customer Wallets:** sends us the user's wallet address and opens our payment screen. **Partner Billing:** charges the user its own way and sends us its id for them | Supplies the packs, prices and odds. **Customer Wallets:** takes the payment, and refunds it if anything goes wrong. **Partner Billing:** puts the order on your statement |
+| **2. The user receives their item** | Shows what they pulled | Opens the pack fairly. **Customer Wallets:** delivers the digital representation to their wallet, paying the network fee. **Partner Billing:** holds it in their CatchBack vault |
 | **3. The user keeps it, sells it back, or ships it** | Shows those options, and collects the shipping address | Buys it back at its offer if the user chooses, or packs and ships the real item with tracking |
 
 <Note>
-  **v2 replaces v1.** The v1 Partner API is retired. v2 has no prefunded partner balance: on the Crypto Wallet model each customer pays for their own pack, and on the non-crypto model you settle a statement within a credit limit.
+  **v2 replaces v1.** The v1 Partner API is retired. v2 has no prefunded partner balance: on Customer Wallets each customer pays for their own pack, and on Partner Billing you settle a statement within a credit limit.
 </Note>
 
 ## The API flow
@@ -162,7 +162,7 @@ To start, sign up at [catchbackcards.com/partners/signup](https://catchbackcards
 
 At purchase, each pack algorithmically selects one real item from our vault, with the same [provably fair](/partner-api/v2/verify-a-pull) draw on both models.
 
-### Non-crypto model
+### Partner Billing
 
 ```text
  1. POST /orders { customer }  ──▶ charged to your statement; each pack opens ─▶ in_vault
@@ -178,9 +178,9 @@ At purchase, each pack algorithmically selects one real item from our vault, wit
  GET /settlement ──▶ what you owe against your credit limit, and every entry by customer id
 ```
 
-No wallets, tokens or burns. Full details: [Non-crypto model](/partner-api/v2/settlement).
+No wallets, tokens or burns. Full details: [Partner Billing](/partner-api/v2/settlement).
 
-### Crypto Wallet model
+### Customer Wallets
 
 The customer receives an NFT (a digital representation showing ownership) of that item in their wallet. They can then trade it, sell the hit back, or have the collectible shipped. Selling back and shipping burn the NFT.
 
@@ -222,7 +222,7 @@ A multi-pack order (`quantity` 2-10) is paid once, then each pack opens and mint
 
 ##### Where the money goes
 
-On the Crypto Wallet model, every payment and payout moves between the customer and CatchBack directly.
+On Customer Wallets, every payment and payout moves between the customer and CatchBack directly.
 
 | Money | Goes to | Details |
 |---|---|---|

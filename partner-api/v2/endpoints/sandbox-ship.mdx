@@ -8,10 +8,10 @@ description: "Sandbox only: play our shipping team and the carrier through every
 Scope: `nft:orders` · **Sandbox only:** `404` outside the [sandbox](/partner-api/v2/quickstart)
 
 Plays our shipping team and the carrier.
-Each step runs the same code the real change runs, so it sends the same webhook a real one would (`shipment.updated` on the [Non-crypto model](/partner-api/v2/settlement), `nft_shipment.updated` on the Crypto Wallet model), and the call delivers any webhooks it produced before it answers.
+Each step runs the same code the real change runs, so it sends the same webhook a real one would (`shipment.updated` on the [Partner Billing](/partner-api/v2/settlement), `nft_shipment.updated` on Customer Wallets), and the call delivers any webhooks it produced before it answers.
 
-On a Crypto Wallet program, `{id}` is a burned shipment's `shipment_id` or `quote_id`; read the result with [Get a wallet shipment](/partner-api/v2/endpoints/get-shipment).
-On a Non-crypto program, `{id}` is a customer shipment's `id` from [Create a customer shipment](/partner-api/v2/endpoints/create-customer-shipment) (there is nothing to burn); read the result with [Get a customer shipment](/partner-api/v2/endpoints/get-customer-shipment).
+On a Customer Wallets program, `{id}` is a burned shipment's `shipment_id` or `quote_id`; read the result with [Get a wallet shipment](/partner-api/v2/endpoints/get-shipment).
+On a Partner Billing program, `{id}` is a customer shipment's `id` from [Create a customer shipment](/partner-api/v2/endpoints/create-customer-shipment) (there is nothing to burn); read the result with [Get a customer shipment](/partner-api/v2/endpoints/get-customer-shipment).
 
 ## Steps
 
@@ -25,8 +25,8 @@ On a Non-crypto program, `{id}` is a customer shipment's `id` from [Create a cus
 | `{ "status": "out_for_delivery" }` | `shipped` | **New.** Stays `shipped`; `tracking_detail: "out_for_delivery"` |
 | `{ "status": "delayed" }` | `shipped` | **New.** Stays `shipped`; `tracking_detail: "delayed"`, `expected_delivery` two days later, `delayed: true` |
 | `{ "status": "delivery_exception" }`, optionally with `"exception_reason"` | `shipped` | **New.** Stays `shipped`; `tracking_detail: "delivery_exception"` and `exception_reason` (default `delivery_attempted`). Sending it again is another failed attempt, with another webhook |
-| `{ "status": "needs_review" }` | `processing`, no label | **New.** Non-crypto model only. As after `SHIPMENT_OUTCOME_UNKNOWN`: held at `needs_review`, its cards back in the vault, its charge still on your statement. Sends **no** webhook, as in production |
-| `{ "status": "cancelled" }` | `processing` (no label), `needs_review` | **New.** Non-crypto model only. Our team cancelling it: its cards go back to the vault, its charge comes off your statement, and `shipment.updated` goes out at `cancelled`. Your own cancel stays [Cancel a customer shipment](/partner-api/v2/endpoints/cancel-customer-shipment) |
+| `{ "status": "needs_review" }` | `processing`, no label | **New.** Partner Billing only. As after `SHIPMENT_OUTCOME_UNKNOWN`: held at `needs_review`, its cards back in the vault, its charge still on your statement. Sends **no** webhook, as in production |
+| `{ "status": "cancelled" }` | `processing` (no label), `needs_review` | **New.** Partner Billing only. Our team cancelling it: its cards go back to the vault, its charge comes off your statement, and `shipment.updated` goes out at `cancelled`. Your own cancel stays [Cancel a customer shipment](/partner-api/v2/endpoints/cancel-customer-shipment) |
 
 `pending` can't be simulated: it lasts only while a create call runs.
 
@@ -41,10 +41,10 @@ You don't have to call this. The sandbox also moves every created shipment along
 </Note>
 
 <ParamField path="id" type="string" required>
-  A `shipment_id` or a `quote_id`. On a non-crypto program, a customer shipment's `id` or the `Idempotency-Key` you created it with.
+  A `shipment_id` or a `quote_id`. On a Partner Billing program, a customer shipment's `id` or the `Idempotency-Key` you created it with.
 </ParamField>
 <ParamField body="status" type="string" required>
-  `shipped`, `delivered`, `returned`, `exception`, `out_for_delivery`, `delayed`, `delivery_exception`, `needs_review` or `cancelled` (the last two on the Non-crypto model only).
+  `shipped`, `delivered`, `returned`, `exception`, `out_for_delivery`, `delayed`, `delivery_exception`, `needs_review` or `cancelled` (the last two on Partner Billing only).
 </ParamField>
 <ParamField body="exception_reason" type="string">
   With `exception` or `delivery_exception` only: `delivery_attempted`, `notice_left`, `address_issue`, `location_inaccessible`, `package_lost`, `package_undeliverable`, `package_unclaimed`, `package_disposed` or `return_to_sender`. It comes back as the shipment's `exception_reason`.
@@ -63,11 +63,11 @@ You don't have to call this. The sandbox also moves every created shipment along
 |---|---|---|
 | `400` | `BAD_STATUS` | `status` isn't one of the steps above |
 | `400` | `BAD_EXCEPTION_REASON` | `exception_reason` was sent with another step, or isn't one of the reasons above |
-| `400` | `NOT_PARTNER_SETTLED` | `needs_review` or `cancelled` on a Crypto Wallet program |
+| `400` | `NOT_PARTNER_SETTLED` | `needs_review` or `cancelled` on a Customer Wallets program |
 | `404` | `UNKNOWN_SHIPMENT` | No such shipment in your program |
 | `404` | | Not the sandbox |
-| `409` | `NOT_BURNED` | Crypto Wallet model: the shipment has no shipping order yet: burn every token, then [tick](/partner-api/v2/endpoints/sandbox-tick) |
-| `409` | `NOT_CREATED` | Non-crypto model: that customer shipment is still `pending` (being created) |
+| `409` | `NOT_BURNED` | Customer Wallets: the shipment has no shipping order yet: burn every token, then [tick](/partner-api/v2/endpoints/sandbox-tick) |
+| `409` | `NOT_CREATED` | Partner Billing: that customer shipment is still `pending` (being created) |
 | `409` | `NO_SHIPPING_ORDER` | The shipment has no shipping order |
 | `409` | `BAD_TRANSITION` | That step can't be taken from where the shipment is; `status` says where it is. Also sent if the shipment moved on (for example on its own) while your call was updating it: read it and try again |
 | `409` | `CARDS_NOT_IN_VAULT` | Re-shipping a `returned` shipment whose cards are no longer all in the customer's vault |

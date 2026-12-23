@@ -10,8 +10,8 @@ MCP (the [Model Context Protocol](https://modelcontextprotocol.io)) is the open 
 ## What an assistant can and can't do
 
 - **It can** search and read these docs, browse packs and odds, create orders, follow them until the item is delivered, check what a wallet holds, get sell-back quotes, estimate and create shipments, manage your webhook, read your revenue statement, and drive the sandbox.
-- **On the Crypto Wallet model it can't move money or tokens.** Your customer pays for each order and shipment, and the person holding a token signs the transaction that sells it back or ships it. Nothing is charged to your key.
-- **On the Non-crypto model it can.** `create_order`, `sell_back_customer_card`, `create_customer_shipment` and `open_customer_reward_pack` put an order, a sell-back credit or a shipment on your statement, in real money outside the sandbox.
+- **On Customer Wallets it can't move money or tokens.** Your customer pays for each order and shipment, and the person holding a token signs the transaction that sells it back or ships it. Nothing is charged to your key.
+- **On Partner Billing it can.** `create_order`, `sell_back_customer_card`, `create_customer_shipment` and `open_customer_reward_pack` put an order, a sell-back credit or a shipment on your statement, in real money outside the sandbox.
 - **It can't rotate or revoke keys.** Do that through the API, so an assistant can never lock itself out.
 
 ## Connect
@@ -72,7 +72,7 @@ Once connected, ask your assistant to:
 | `list_discount_codes` | Your discount codes and your program's cap | [List discount codes](/partner-api/v2/endpoints/list-discount-codes) |
 | `create_discount_code` | A new discount code for your own one-pack orders, at your cost | [Create a discount code](/partner-api/v2/endpoints/create-discount-code) |
 | `update_discount_code` | End a discount code, or change its end and limits | [Update a discount code](/partner-api/v2/endpoints/update-discount-code) |
-| `create_order` | Buy 1-10 packs for a customer's wallet, or by `customer` on a [Non-crypto model](/partner-api/v2/settlement) program | [Create an order](/partner-api/v2/endpoints/create-order) |
+| `create_order` | Buy 1-10 packs for a customer's wallet, or by `customer` on a [Partner Billing](/partner-api/v2/settlement) program | [Create an order](/partner-api/v2/endpoints/create-order) |
 | `list_orders` | Your orders, newest first | [List orders](/partner-api/v2/endpoints/list-orders) |
 | `get_order` | One order and its status | [Get an order](/partner-api/v2/endpoints/get-order) |
 | `get_order_verification` | The provably fair proof of a pull | [Verify an order's pull](/partner-api/v2/endpoints/get-order-verification) |
@@ -93,22 +93,22 @@ Once connected, ask your assistant to:
 | `delete_webhook` | Remove your webhook | [Delete a webhook](/partner-api/v2/endpoints/delete-webhook) |
 | `test_webhook` | Send a signed test event now | [Test a webhook](/partner-api/v2/endpoints/test-webhook) |
 | `get_revenue` | Your revenue statement, by month (and by week on weekly settlement) | [Get your revenue statement](/partner-api/v2/endpoints/get-revenue) |
-| `get_customer_vault` | Non-crypto model: a customer's vault cards, each with its live market value and today's sell-back | [Their vault](/partner-api/v2/settlement) |
-| `get_customer_card` | Non-crypto model: one vault card, as the vault lists it | [One card](/partner-api/v2/endpoints/get-customer-card) |
-| `sell_back_customer_card` | Non-crypto model: sell a vault card back, credited to your statement | [Sell back](/partner-api/v2/settlement) |
-| `estimate_customer_shipment` | Non-crypto model: rates to ship vault cards | [Ship](/partner-api/v2/settlement) |
-| `create_customer_shipment` | Non-crypto model: ship vault cards, shipping on your statement | [Ship](/partner-api/v2/settlement) |
-| `list_customer_shipments` | Non-crypto model: a customer's shipments and tracking | [Ship](/partner-api/v2/settlement) |
-| `get_customer_shipment` | Non-crypto model: one customer shipment, `pending` and `needs_review` included. Its `shipment_id` argument is the shipment's `id` or the `order_id` (the `Idempotency-Key`) `create_customer_shipment` was sent with | [Get a customer shipment](/partner-api/v2/endpoints/get-customer-shipment) |
-| `cancel_customer_shipment` | Non-crypto model: cancel a shipment before its label is bought, its charge off your statement | [Cancel a shipment](/partner-api/v2/settlement#cancel-a-shipment) |
-| `list_customer_shipment_changes` | Non-crypto model: every customer shipment that changed since a time, oldest first, to catch up on missed `shipment.updated` webhooks | [List shipment changes](/partner-api/v2/endpoints/list-customer-shipment-changes) |
-| `get_customer_rewards` | Non-crypto model with rewards on: a customer's XP, tier and next reward | [Get a customer's rewards](/partner-api/v2/endpoints/get-customer-rewards) |
-| `list_customer_reward_packs` | Non-crypto model with rewards on: the reward packs a customer has earned | [List a customer's reward packs](/partner-api/v2/endpoints/list-customer-reward-packs) |
-| `list_customer_reward_pack_grants` | Non-crypto model with rewards on: every reward pack granted since a time, oldest first, to catch up on missed `reward.granted` webhooks | [List reward pack grants](/partner-api/v2/endpoints/list-customer-reward-pack-grants) |
-| `open_customer_reward_pack` | Non-crypto model with rewards on: open a reward pack into the vault, charged to your statement | [Open a customer's reward pack](/partner-api/v2/endpoints/open-customer-reward-pack) |
-| `set_customer_tier` | Non-crypto model with rewards on: start a customer at a tier | [Set a customer's tier](/partner-api/v2/endpoints/set-customer-tier) |
-| `get_leaderboard` | Non-crypto model: your customers ranked by the XP they earned in a month (rewards on), or CatchBack's monthly board shared with your customers | [Get your leaderboard](/partner-api/v2/endpoints/get-leaderboard) |
-| `get_settlement` | Non-crypto model: what you owe, your limits, and a month or week of your statement with its reconciliation on weekly settlement | [Your statement](/partner-api/v2/settlement) |
+| `get_customer_vault` | Partner Billing: a customer's vault cards, each with its live market value and today's sell-back | [Their vault](/partner-api/v2/settlement) |
+| `get_customer_card` | Partner Billing: one vault card, as the vault lists it | [One card](/partner-api/v2/endpoints/get-customer-card) |
+| `sell_back_customer_card` | Partner Billing: sell a vault card back, credited to your statement | [Sell back](/partner-api/v2/settlement) |
+| `estimate_customer_shipment` | Partner Billing: rates to ship vault cards | [Ship](/partner-api/v2/settlement) |
+| `create_customer_shipment` | Partner Billing: ship vault cards, shipping on your statement | [Ship](/partner-api/v2/settlement) |
+| `list_customer_shipments` | Partner Billing: a customer's shipments and tracking | [Ship](/partner-api/v2/settlement) |
+| `get_customer_shipment` | Partner Billing: one customer shipment, `pending` and `needs_review` included. Its `shipment_id` argument is the shipment's `id` or the `order_id` (the `Idempotency-Key`) `create_customer_shipment` was sent with | [Get a customer shipment](/partner-api/v2/endpoints/get-customer-shipment) |
+| `cancel_customer_shipment` | Partner Billing: cancel a shipment before its label is bought, its charge off your statement | [Cancel a shipment](/partner-api/v2/settlement#cancel-a-shipment) |
+| `list_customer_shipment_changes` | Partner Billing: every customer shipment that changed since a time, oldest first, to catch up on missed `shipment.updated` webhooks | [List shipment changes](/partner-api/v2/endpoints/list-customer-shipment-changes) |
+| `get_customer_rewards` | Partner Billing with rewards on: a customer's XP, tier and next reward | [Get a customer's rewards](/partner-api/v2/endpoints/get-customer-rewards) |
+| `list_customer_reward_packs` | Partner Billing with rewards on: the reward packs a customer has earned | [List a customer's reward packs](/partner-api/v2/endpoints/list-customer-reward-packs) |
+| `list_customer_reward_pack_grants` | Partner Billing with rewards on: every reward pack granted since a time, oldest first, to catch up on missed `reward.granted` webhooks | [List reward pack grants](/partner-api/v2/endpoints/list-customer-reward-pack-grants) |
+| `open_customer_reward_pack` | Partner Billing with rewards on: open a reward pack into the vault, charged to your statement | [Open a customer's reward pack](/partner-api/v2/endpoints/open-customer-reward-pack) |
+| `set_customer_tier` | Partner Billing with rewards on: start a customer at a tier | [Set a customer's tier](/partner-api/v2/endpoints/set-customer-tier) |
+| `get_leaderboard` | Partner Billing: your customers ranked by the XP they earned in a month (rewards on), or CatchBack's monthly board shared with your customers | [Get your leaderboard](/partner-api/v2/endpoints/get-leaderboard) |
+| `get_settlement` | Partner Billing: what you owe, your limits, and a month or week of your statement with its reconciliation on weekly settlement | [Your statement](/partner-api/v2/settlement) |
 | `sandbox_pay` | Sandbox only: pay a payment | [Sandbox: pay](/partner-api/v2/endpoints/sandbox-pay) |
 | `sandbox_tick` | Sandbox only: run the background work now | [Sandbox: tick](/partner-api/v2/endpoints/sandbox-tick) |
 | `sandbox_ship` | Sandbox only: move a shipment through any status or tracking detail, as our shipping team and the carrier would | [Sandbox: ship](/partner-api/v2/endpoints/sandbox-ship) |
@@ -118,7 +118,7 @@ The `sandbox_` tools return `404` outside the sandbox.
 ## Arguments
 
 - **`order_id`:** `create_order`, `create_shipment`, `create_token_shipment`, `create_customer_shipment` and `sell_back_customer_card` take an `order_id`, which is sent as the `Idempotency-Key`. Have the assistant make a new one for each order, shipment or sell-back and reuse it when retrying that one: a retry with the same `order_id` returns the same order (or the same sale, even if the customer has pulled the card again since), while a new `order_id` creates a second one. `get_order` and `get_order_verification` also take `order_id`, your id or ours.
-- **Ids in the path:** `token_id` (token, quote and one-token shipment tools), `quote_id` (`get_quote`), `shipment_id` (`get_shipment`, `renew_shipment`, `sandbox_ship`), `wallet` (`list_wallet_tokens`), `webhook_id` (`delete_webhook`, `test_webhook`), `intent_id` (`sandbox_pay`), and on a non-crypto program `customer` (the tools for one customer), `card_id` (`get_customer_card`, `sell_back_customer_card`), `shipment_id` (`get_customer_shipment`, `cancel_customer_shipment`: the shipment's `id` or the `order_id` it was created with) and `pack_id` (`open_customer_reward_pack`).
+- **Ids in the path:** `token_id` (token, quote and one-token shipment tools), `quote_id` (`get_quote`), `shipment_id` (`get_shipment`, `renew_shipment`, `sandbox_ship`), `wallet` (`list_wallet_tokens`), `webhook_id` (`delete_webhook`, `test_webhook`), `intent_id` (`sandbox_pay`), and on a Partner Billing program `customer` (the tools for one customer), `card_id` (`get_customer_card`, `sell_back_customer_card`), `shipment_id` (`get_customer_shipment`, `cancel_customer_shipment`: the shipment's `id` or the `order_id` it was created with) and `pack_id` (`open_customer_reward_pack`).
 - **Everything else** is the endpoint's query parameter or body field of the same name.
 - **Errors** come back as a tool result with `isError: true`, the HTTP status and the error body, including its `code`, so the assistant can read it and react. A few codes come from the MCP server itself, with no HTTP status (`UNKNOWN_TOOL`, `MISSING_SCOPE`, `MISSING_ARGUMENT`, `UNKNOWN_ARGUMENT`, `BAD_ARGUMENT`, `BAD_PATH`, `DOC_NOT_FOUND`, `DOCS_UNAVAILABLE`): see [Errors](/partner-api/v2/errors#mcp-server-codes).
 

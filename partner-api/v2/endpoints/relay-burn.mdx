@@ -48,7 +48,7 @@ How the holder signs: [Sell-back](/partner-api/v2/sell-back#evm-without-gas).
 | `400` | `BAD_HOLDER_SIGNATURE` | `holder_signature` isn't hex, or isn't the holder's signature over this quote |
 | `400` | `BAD_PERMIT_SIGNATURE` | `permit_signature` isn't hex, isn't the holder's signature over the shipment's `payment.sign`, or the quote isn't a one-tap shipment |
 | `400` | `RELAY_NOT_SUPPORTED` | A Solana program; sign the quote's transaction instead |
-| `400` | `CRYPTO_WALLET_MODEL_ONLY` | Your program is on the Non-crypto model: it has no tokens or wallets |
+| `400` | `CRYPTO_WALLET_MODEL_ONLY` | Your program is on Partner Billing: it has no tokens or wallets |
 | `402` | `INSUFFICIENT_FUNDS` | One-tap: the holder's wallet doesn't hold the postage in the stablecoin |
 | `403` | `NOT_HOLDER` | The token moved after the quote |
 | `404` | `UNKNOWN_TOKEN` | No such token on your program's contract |

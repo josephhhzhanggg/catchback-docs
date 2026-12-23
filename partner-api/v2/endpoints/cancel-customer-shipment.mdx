@@ -1,12 +1,12 @@
 ---
 title: "Cancel a customer shipment"
 api: "POST /api/partner/v2/customers/{customer}/shipments/{id}/cancel"
-description: "Non-crypto model: cancel a shipment before its label is bought. Its cards go back to the vault and its charge comes off your statement."
+description: "Partner Billing: cancel a shipment before its label is bought. Its cards go back to the vault and its charge comes off your statement."
 ---
 
 Scope: `nft:orders`
 
-For [Non-crypto model](/partner-api/v2/settlement) programs only; a Crypto Wallet program gets `400 NOT_PARTNER_SETTLED` (contact CatchBack support to cancel a wallet shipment).
+For [Partner Billing](/partner-api/v2/settlement) programs only; a Customer Wallets program gets `400 NOT_PARTNER_SETTLED` (contact CatchBack support to cancel a wallet shipment).
 
 No body. Until we buy the shipment's label, this cancels it:
 

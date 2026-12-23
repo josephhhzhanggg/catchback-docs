@@ -7,10 +7,10 @@ In about 15 minutes you'll run the whole flow a customer goes through: buy a pac
 There's one walkthrough per [integration model](/partner-api/v2/integration-models). Your sandbox runs the model you chose in Get started.
 
 <CardGroup cols={2}>
-  <Card title="Crypto Wallet model" icon="wallet" href="#before-you-start">
+  <Card title="Customer Wallets" icon="wallet" href="#before-you-start">
     Steps 1-6 below: a test wallet, a simulated payment, a real testnet NFT, sell-back and shipping.
   </Card>
-  <Card title="Non-crypto model" icon="building-columns" href="#non-crypto-model-in-the-sandbox">
+  <Card title="Partner Billing" icon="building-columns" href="#partner-billing-in-the-sandbox">
     No wallet and no payment step: an order for a test customer, their vault, a sell-back, a shipment and your statement.
   </Card>
 </CardGroup>
@@ -19,7 +19,7 @@ There's one walkthrough per [integration model](/partner-api/v2/integration-mode
 
 **Get access (about 5 minutes).** Sign up at [catchbackcards.com/partners/signup](https://catchbackcards.com/partners/signup) with a CatchBack account that has a verified phone number. The account you're signed in with becomes your program's owner (the form names it, with **Not you? Switch account**), so sign in with the one your team will manage it from. You pick a slug, and land in your manager at `catchbackcards.com/<slug>/admin/api`.
 
-**Get your sandbox key.** Signing up sets up your sandbox and records how your customers pay (Crypto Wallet or Non-crypto), which you can change in **Get started** until your program goes live.
+**Get your sandbox key.** Signing up sets up your sandbox and records how your customers pay (Customer Wallets or Partner Billing), which you can change in **Get started** until your program goes live.
 If Get started shows **Set up my sandbox**, an owner clicks it.
 Then an owner creates a sandbox key (`cb_test_`) in Get started (only an owner can create keys; add your engineers under **Team**).
 Copy it when it's shown: it isn't shown again.
@@ -47,7 +47,7 @@ curl "$CATCHBACK_BASE_URL/api/partner/v2/keys" \
   -H "Authorization: Bearer $CATCHBACK_KEY"
 ```
 
-You should see your key with `"scopes": ["nft:orders"]`, your `program` and its `payment_mode`: `wallet` for the Crypto Wallet model (the steps below) or `partner` for the [Non-crypto model](#non-crypto-model-in-the-sandbox). If it isn't the model you're building for, change it in Get started first: each model's endpoints refuse the other's programs. A `401` means the key is wrong; a `403` means it's missing the `nft:orders` scope, so contact us.
+You should see your key with `"scopes": ["nft:orders"]`, your `program` and its `payment_mode`: `wallet` for Customer Wallets (the steps below) or `partner` for the [Partner Billing](#partner-billing-in-the-sandbox). If it isn't the model you're building for, change it in Get started first: each model's endpoints refuse the other's programs. A `401` means the key is wrong; a `403` means it's missing the `nft:orders` scope, so contact us.
 
 ## 2. Pick a pack
 
@@ -148,7 +148,7 @@ When `quote.payout.status` is `sent`, the sale is complete, and in the sandbox t
 
 That's the whole flow. To try shipping instead, see [Shipping](/partner-api/v2/shipping): estimate, create and pay a shipment, burn, then mark it shipped with [`POST /sandbox/shipments/{id}`](/partner-api/v2/endpoints/sandbox-ship). After the last burn, tick (usually one to three times, while the burn confirms and the shipping order is created) until `GET /shipments/{id}` shows `fulfilment.status: "processing"`; while it is still `pending`, marking it shipped answers `409 NOT_BURNED`.
 
-## Non-crypto model in the sandbox
+## Partner Billing in the sandbox
 
 No wallet and no payment: orders go on your sandbox statement, and a customer is your own id for them. Pick any test id, and a pack with `available: true` from [step 2](#2-pick-a-pack) as `PACK`.
 
@@ -207,7 +207,7 @@ curl "$CATCHBACK_BASE_URL/api/partner/v2/settlement" -H "Authorization: Bearer $
 
 **Webhooks.** If you registered one, the events for these steps (`order.updated`, `sellback.updated`, `shipment.updated`) arrive within about two minutes, when our background work picks them up. To get them at once, call [`POST /sandbox/tick`](/partner-api/v2/endpoints/sandbox-tick) after a step; `POST /sandbox/shipments/{id}` sends its own straight away.
 
-Get started in your manager runs these same steps for you and ticks each one off as it sees it. Full details: [Non-crypto model](/partner-api/v2/settlement).
+Get started in your manager runs these same steps for you and ticks each one off as it sees it. Full details: [Partner Billing](/partner-api/v2/settlement).
 
 ## How the sandbox differs from production
 
@@ -225,17 +225,17 @@ Get started in your manager runs these same steps for you and ticks each one off
 | Paying one intent twice at once | Each call can answer `200`; the payment still settles once (one pull, one charge). One call at a time gets `409 ALREADY_PAID` |
 | Token metadata | Served from `https://sandbox.catchbackcards.com/api/partner-nfts/metadata/...`, which is what the sandbox contract's `tokenURI` returns |
 | Speed | Slower than production: allow up to 30 seconds for `POST /orders`, `POST /sandbox/payments` and `POST /sandbox/tick`, and retry with the same `Idempotency-Key` on a timeout |
-| Your statement (Non-crypto model) | A sandbox statement with its own limits ($10,000 credit, $500 per customer per UTC day); nothing is ever billed |
+| Your statement (Partner Billing) | A sandbox statement with its own limits ($10,000 credit, $500 per customer per UTC day); nothing is ever billed |
 
 All three sandbox endpoints return **404** outside the sandbox.
 
-Some refusals can be reached on purpose: an OFAC-listed address (for example `0x098B716B8Aaf21512996dC57EB0615e2383E2f96`) as `recipient`, `refund_address` or `payout_address` gets `403 WALLET_REFUSED`; sell-backs paying one address more than $5,000 in a UTC day come back `held`; and on the Non-crypto model, orders across many customers reach `402 CREDIT_LIMIT` at $10,000 owed. Time-based states (a 24-hour expiry, a lapsed burn window) can't be sped up yet.
+Some refusals can be reached on purpose: an OFAC-listed address (for example `0x098B716B8Aaf21512996dC57EB0615e2383E2f96`) as `recipient`, `refund_address` or `payout_address` gets `403 WALLET_REFUSED`; sell-backs paying one address more than $5,000 in a UTC day come back `held`; and on Partner Billing, orders across many customers reach `402 CREDIT_LIMIT` at $10,000 owed. Time-based states (a 24-hour expiry, a lapsed burn window) can't be sped up yet.
 
 | Endpoint | What it does |
 |---|---|
 | [`POST /sandbox/payments/{intentId}`](/partner-api/v2/endpoints/sandbox-pay) | Pays an order's or a shipment's sandbox intent, exactly as a settled payment would |
 | [`POST /sandbox/tick`](/partner-api/v2/endpoints/sandbox-tick) | Runs one pass of the background work (open, mint, watch the chain, pay out, ship) and delivers the webhooks it produced |
-| [`POST /sandbox/shipments/{id}`](/partner-api/v2/endpoints/sandbox-ship) | Plays our shipping team and the carrier: moves a burned shipment (or, on the non-crypto model, a created one) to `shipped`, `delivered`, `exception` or `returned`, re-ships a returned one, plays carrier scans (out for delivery, a delay, a failed delivery attempt) and, on the non-crypto model, `needs_review` and our team's `cancelled`. Shipments also move along on their own (about 1 hour to `shipped`, 3 more to `delivered`) |
+| [`POST /sandbox/shipments/{id}`](/partner-api/v2/endpoints/sandbox-ship) | Plays our shipping team and the carrier: moves a burned shipment (or, on Partner Billing, a created one) to `shipped`, `delivered`, `exception` or `returned`, re-ships a returned one, plays carrier scans (out for delivery, a delay, a failed delivery attempt) and, on Partner Billing, `needs_review` and our team's `cancelled`. Shipments also move along on their own (about 1 hour to `shipped`, 3 more to `delivered`) |
 
 ## A full run (TypeScript + viem)
 

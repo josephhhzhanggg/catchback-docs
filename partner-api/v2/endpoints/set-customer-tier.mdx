@@ -1,12 +1,12 @@
 ---
 title: "Set a customer's tier"
 api: "POST /api/partner/v2/customers/{customer}/tier"
-description: "Non-crypto model with rewards on: start one of your VIPs at a tier. Upward only."
+description: "Partner Billing with rewards on: start one of your VIPs at a tier. Upward only."
 ---
 
 Scope: `nft:orders` · Rate limit: 30 a minute, shared with [Create an order](/partner-api/v2/endpoints/create-order), [Sell back a customer's card](/partner-api/v2/endpoints/sell-back-customer-card) and [Create a customer shipment](/partner-api/v2/endpoints/create-customer-shipment)
 
-For [Non-crypto model](/partner-api/v2/settlement) programs with [customer rewards](/partner-api/v2/rewards) turned on; a Crypto Wallet program gets `400 NOT_PARTNER_SETTLED`, and a program with rewards off gets `403 REWARDS_NOT_ENABLED`.
+For [Partner Billing](/partner-api/v2/settlement) programs with [customer rewards](/partner-api/v2/rewards) turned on; a Customer Wallets program gets `400 NOT_PARTNER_SETTLED`, and a program with rewards off gets `403 REWARDS_NOT_ENABLED`.
 
 Starts a customer at a tier, for your own VIPs. Upward only: the customer's XP rises to the tier's floor, and they get every tier and milestone pack up to it, the tier itself included, as if they had climbed there (lifting to Gold grants 9 reward packs, each with its own `reward.granted` webhook). Each pack is charged only when opened. Their next rewards come from there. It works before their first order: a new `customer` id is set up for it. A customer already at or above the tier is unchanged (`lifted: false`) and gets nothing more. The lift itself charges nothing.
 

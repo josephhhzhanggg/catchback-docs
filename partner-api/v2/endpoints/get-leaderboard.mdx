@@ -1,12 +1,12 @@
 ---
 title: "Get your leaderboard"
 api: "GET /api/partner/v2/leaderboard"
-description: "Non-crypto model: your own customers ranked by the XP they earned in one UTC month, or CatchBack's monthly board shared with your customers."
+description: "Partner Billing: your own customers ranked by the XP they earned in one UTC month, or CatchBack's monthly board shared with your customers."
 ---
 
 Scope: `nft:orders`
 
-For [Non-crypto model](/partner-api/v2/settlement) programs; a Crypto Wallet program gets `400 NOT_PARTNER_SETTLED`. Your program has one of two boards, set by CatchBack, and `board` in the response says which:
+For [Partner Billing](/partner-api/v2/settlement) programs; a Customer Wallets program gets `400 NOT_PARTNER_SETTLED`. Your program has one of two boards, set by CatchBack, and `board` in the response says which:
 
 - `own` (the default, needs [customer rewards](/partner-api/v2/rewards) on, else `403 REWARDS_NOT_ENABLED`): your customers only, described first below.
 - `shared` (rewards not needed): CatchBack's monthly board with your customers on it. See [Shared board](#shared-board) below.

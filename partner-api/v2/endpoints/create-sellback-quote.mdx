@@ -64,7 +64,7 @@ On a **Solana** program:
 | `400` | `PAYOUT_CHAIN_NOT_SUPPORTED` | `payout_chain` is not `evm:8453` or `solana:mainnet` |
 | `400` | `PAYOUT_CHAIN_NOT_ENABLED` | Production only: payouts on that chain aren't switched on yet (today: `solana:mainnet`) |
 | `400` | `BAD_PAYOUT_ADDRESS` | No usable `payout_address` for the payout chain, or it is the zero address, your NFT contract, Permit2 or USDC |
-| `400` | `CRYPTO_WALLET_MODEL_ONLY` | Your program is on the Non-crypto model: it has no tokens or wallets. Use [Sell back a card](/partner-api/v2/endpoints/sell-back-customer-card) |
+| `400` | `CRYPTO_WALLET_MODEL_ONLY` | Your program is on Partner Billing: it has no tokens or wallets. Use [Sell back a card](/partner-api/v2/endpoints/sell-back-customer-card) |
 | `403` | `NOT_HOLDER` | That wallet does not hold the token on chain right now |
 | `403` | `WALLET_REFUSED` | The holder or payout address failed sanctions screening |
 | `404` | `UNKNOWN_TOKEN` | No such token on your program's contract |
