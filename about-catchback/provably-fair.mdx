@@ -24,7 +24,7 @@ For a regular pack, you can check that your result follows from its seed and tha
     title="Stage 2: Card Selection"
     icon="cards"
   >
-    More draws from the same seed shuffle the band's cards and pick the specific card
+    More draws from the same seed pick the specific card from the band
   </Card>
 </CardGroup>
 
@@ -44,7 +44,7 @@ A pull's card is chosen in these steps:
 2. **Draws.** A Linear Congruential Generator started from the seed produces the draws, one per step: `state = (0x41C64E6D × state + 0x6073) mod 2^32`.
 3. **Bucket.** One draw picks the value bucket, using the bucket odds.
 4. **Shuffle.** For a bucket of `n` cards, `n − 1` more draws shuffle its cards.
-5. **Card.** The next draw picks a place in the shuffled list.
+5. **Card.** The next draw picks a place in the shuffled list. Cards inside a band aren't all equally likely, and how they're weighted isn't published, so this step is recomputed by our check rather than by you.
 6. **Result hash.** A SHA-256 hash of the seed, bucket, place and card id is recorded with the pull.
 
 The current algorithm is named `shuffle-scaled-v3`. The full steps, with code you can run, are in [Verify a pull](/partner-api/v2/verify-a-pull).
