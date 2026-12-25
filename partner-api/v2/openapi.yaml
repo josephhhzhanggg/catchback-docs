@@ -317,6 +317,11 @@ paths:
                     grade: 10
                     cert_number: '81234567'
                     image_url: https://...
+                    front_image: https://...
+                    back_image: https://...
+                    render_image: https://...
+                    display_url: https://...
+                    thumb_url: https://...
                     value: 410
                 next_cursor: eyJ2Ijo0MTAsImlkIjoiMGU5NGRjNjEifQ
         '400':
@@ -5140,6 +5145,9 @@ components:
         grade: { type: [number, string, 'null'] }
         cert_number: { type: [string, 'null'] }
         image_url: { type: [string, 'null'] }
+        front_image: { type: [string, 'null'], description: 'The front scan, the original upload.' }
+        back_image: { type: [string, 'null'], description: 'The back scan, the original upload.' }
+        render_image: { type: [string, 'null'], description: 'The render (the slab on our display pedestal), the original upload.' }
         display_url: { type: [string, 'null'], description: '`image_url` resized to 1600 px wide.' }
         thumb_url: { type: [string, 'null'], description: 'The render resized to 800 px wide (the 1600 px image when there is no render).' }
         value: { type: number, description: 'Its value in dollars, which the price is figured from.' }

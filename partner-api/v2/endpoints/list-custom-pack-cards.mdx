@@ -37,7 +37,7 @@ The cards a customer can put in a [custom pack](/partner-api/v2/custom-packs): t
   `value_desc` or `value_asc`: the order of `cards`.
 </ResponseField>
 <ResponseField name="cards" type="object[]">
-  Each card: `card_source`, `id`, `name`, `set`, `grading_company`, `grade`, `cert_number`, `image_url`, `display_url` and `thumb_url` (resized links, see [Card images](/partner-api/v2/endpoints/get-pack-pool#card-images)) and `value` (dollars, what the price is figured from).
+  Each card: `card_source`, `id`, `name`, `set`, `grading_company`, `grade`, `cert_number`, `image_url`, `front_image`, `back_image` and `render_image` (the original uploads), `display_url` and `thumb_url` (resized links, see [Card images](/partner-api/v2/endpoints/get-pack-pool#card-images)) and `value` (dollars, what the price is figured from).
 </ResponseField>
 <ResponseField name="next_cursor" type="string | null">
   Pass it back as `cursor` for the next page. A page can be shorter than `limit` and still have one; read until it is `null`.
