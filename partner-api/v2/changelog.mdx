@@ -5,6 +5,10 @@ description: "What changed in Partner API v2, newest first."
 
 Changes to `v2` are additive: a response can gain fields, an enum can gain values, and a new endpoint can appear, so build your parser to ignore what it doesn't know. Dates are US Pacific time.
 
+<Update label="December 25, 2026" description="Card images on custom pack cards">
+  - [List custom pack cards](/partner-api/v2/endpoints/list-custom-pack-cards) now returns `front_image`, `back_image` and `render_image` on each card, the same original image links every other card read carries.
+</Update>
+
 <Update label="December 23, 2026" description="Card assignments, and new names for the two models">
   - New: [Assign a card](/partner-api/v2/endpoints/create-assignment) (`POST /assignments`), on Partner Billing, turned on per program. Send `customer`, `category` and a `min_value` / `max_value` range, and we open one in-stock card of that category in the range into the customer's vault, charged to your statement at its value; it sells back at 100% of that value for 24 hours. See [Card assignments](/partner-api/v2/card-assignments).
   - An assignment is an order: [Get an order](/partner-api/v2/endpoints/get-order), [List orders](/partner-api/v2/endpoints/list-orders) and `order.updated` show it with `pack_type` and `category` `assignment`, `odds: null` and an `assignment` block. If you switch on `pack_type`, handle the new value.
