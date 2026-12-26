@@ -5,6 +5,11 @@ description: "What changed in Partner API v2, newest first."
 
 Changes to `v2` are additive: a response can gain fields, an enum can gain values, and a new endpoint can appear, so build your parser to ignore what it doesn't know. Dates are US Pacific time.
 
+<Update label="December 26, 2026" description="Card assignments include raw cards">
+  - [Assign a card](/partner-api/v2/endpoints/create-assignment) in `pokemon`, `onepiece`, `sports` or `riftbound` now picks from raw (ungraded) cards as well as graded ones, so low ranges such as $1-5 and $5-10 have stock instead of answering `409 NO_CARDS_IN_RANGE`.
+  - A raw card's `pull.category` is `singles` (an existing [ItemCategory](/partner-api/v2/endpoints/get-order) value), not the category you sent; the `assignment` block still echoes yours. Read the card's category from `pull`, and use it in the vault, sell-back and shipping. `singles` is not accepted as an assignment's `category` (`400 BAD_ASSIGNMENT`). See [Raw cards](/partner-api/v2/card-assignments#raw-cards).
+</Update>
+
 <Update label="December 25, 2026" description="Card images on custom pack cards">
   - [List custom pack cards](/partner-api/v2/endpoints/list-custom-pack-cards) now returns `front_image`, `back_image` and `render_image` on each card, the same original image links every other card read carries.
 </Update>
