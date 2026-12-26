@@ -24,12 +24,18 @@ One category per assignment:
 
 | `category` | What it is |
 |---|---|
-| `pokemon` | Graded Pokémon cards |
-| `onepiece` | Graded One Piece cards |
-| `sports` | Graded sports cards |
-| `riftbound` | Graded Riftbound cards |
+| `pokemon` | Pokémon cards, graded and raw |
+| `onepiece` | One Piece cards, graded and raw |
+| `sports` | Sports cards, graded and raw |
+| `riftbound` | Riftbound cards, graded and raw |
 | `watches` | Watches |
 | `goods` | CatchBack's streetwear. A piece sold by size ships in the size the customer picks |
+
+### Raw cards
+
+The four card categories include raw (ungraded) cards as well as graded slabs, so low ranges such as $1-5 or $5-10 have stock. Graded and raw cards in the range are picked from alike.
+
+A raw card comes back with `pull.category: "singles"`, not the category you asked for, and keeps that category everywhere after: in the vault, on [Get an order](/partner-api/v2/endpoints/get-order), and when you [sell it back](/partner-api/v2/endpoints/sell-back-customer-card) or ship it. The `assignment` block still echoes the category you sent. Don't send `singles` as an assignment's `category`: it is `400 BAD_ASSIGNMENT`.
 
 ## What it costs, and what it sells back for
 

@@ -413,7 +413,7 @@ paths:
       description: |-
         **Partner Billing programs with card assignments turned on.** **Rate limit:** 30 a minute, shared with Create an order, Sell back a customer's card and Create a customer shipment.
 
-        Gives the customer one in-stock card of `category` valued between `min_value` and `max_value`, picked at random, charged to your statement at its value and opened into their vault. It sells back at 100% of that value for 24 hours, then on the usual schedule. The response waits for the card (usually 1-2 seconds) and returns the order `in_vault` with its `pull`; past 5 seconds, or with `wait: false`, it is `accepted` and `order.updated` follows. The order has `pack_type` and `category` `assignment`, `odds` null and an `assignment` block.
+        Gives the customer one in-stock card of `category` valued between `min_value` and `max_value`, picked at random, charged to your statement at its value and opened into their vault. It sells back at 100% of that value for 24 hours, then on the usual schedule. The response waits for the card (usually 1-2 seconds) and returns the order `in_vault` with its `pull`; past 5 seconds, or with `wait: false`, it is `accepted` and `order.updated` follows. The order has `pack_type` and `category` `assignment`, `odds` null and an `assignment` block. The four card categories include raw (ungraded) cards, so low ranges have stock; a raw card's `pull.category` is `singles`.
 
         A retry with the same `Idempotency-Key` returns the same card (`200`, `idempotent_replay: true`); the same key with a different customer, category or range is `422 IDEMPOTENCY_KEY_REUSED`. A refused assignment creates nothing and leaves the key free. [Card assignments](/partner-api/v2/card-assignments).
       parameters:
@@ -5410,7 +5410,7 @@ components:
     AssignmentCategory:
       type: string
       enum: [pokemon, onepiece, sports, riftbound, watches, goods]
-      description: Where an assigned card comes from. `goods` is CatchBack's streetwear.
+      description: Where an assigned card comes from. `goods` is CatchBack's streetwear. `pokemon`, `onepiece`, `sports` and `riftbound` include raw (ungraded) cards, which the pull reports as `singles` (see ItemCategory); `singles` itself is not an assignment category.
     CreateOrderResponse:
       type: object
       required: [order]

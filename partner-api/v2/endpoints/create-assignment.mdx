@@ -21,7 +21,7 @@ We pick one in-stock card of `category` valued between `min_value` and `max_valu
   Your own id for the customer: 1-128 characters of `A-Z a-z 0-9 _ . : -`.
 </ParamField>
 <ParamField body="category" type="string" required>
-  Where the card comes from: `pokemon`, `onepiece`, `sports`, `riftbound`, `watches` or `goods` (our streetwear).
+  Where the card comes from: `pokemon`, `onepiece`, `sports`, `riftbound`, `watches` or `goods` (our streetwear). The four card categories include raw (ungraded) cards as well as graded ones; a raw card's `pull.category` is `singles`.
 </ParamField>
 <ParamField body="min_value" type="number" required>
   The least the card may be worth, in dollars, up to 2 decimals. More than 0.
@@ -45,7 +45,7 @@ curl -X POST https://catchbackcards.com/api/partner/v2/assignments \
 
 ## Response
 
-**201** with the order; **200** with `idempotent_replay: true` on a retry. The order is the same shape [Get an order](/partner-api/v2/endpoints/get-order) returns, with `pack_type` and `category` `"assignment"`, `odds: null`, and an `assignment` block echoing what you asked for. The card is in `pull`: its `category`, `name`, `value`, `image_url` and `sellback` offer (`rate` 1 = 100%, until `fresh_until`).
+**201** with the order; **200** with `idempotent_replay: true` on a retry. The order is the same shape [Get an order](/partner-api/v2/endpoints/get-order) returns, with `pack_type` and `category` `"assignment"`, `odds: null`, and an `assignment` block echoing what you asked for. The card is in `pull`: its `category`, `name`, `value`, `image_url` and `sellback` offer (`rate` 1 = 100%, until `fresh_until`). A raw (ungraded) card's `pull.category` is `singles`, whichever card category you asked for; handle both.
 
 <ResponseExample>
 ```json
