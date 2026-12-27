@@ -461,6 +461,10 @@
   },
   "redirects": [
     {
+      "source": "/partner-api/v2/architecture",
+      "destination": "/partner-api/v2/integration-models"
+    },
+    {
       "source": "/about-catchback/catchcoins",
       "destination": "/about-catchback/wallet-balance"
     },
