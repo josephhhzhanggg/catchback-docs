@@ -5,6 +5,12 @@ description: "What changed in Partner API v2, newest first."
 
 Changes to `v2` are additive: a response can gain fields, an enum can gain values, and a new endpoint can appear, so build your parser to ignore what it doesn't know. Dates are US Pacific time.
 
+<Update label="December 27, 2026" description="Unit proofs, one-token shipment replays, short box payments">
+  - **Fix: [Verify an order's pull](/partner-api/v2/endpoints/get-order-verification) for one unit of a multi-pack order, asked for by its own `id`,** now answers under the multi-pack order's `order_id` (the `Idempotency-Key` you sent), with `batch_id` and the `unit` number, as [Get an order](/partner-api/v2/endpoints/get-order) shows a unit. Units after the first carried an internal key as `order_id`.
+  - **Fix: a replay of [Create a one-token shipment](/partner-api/v2/endpoints/create-token-shipment)** returns the `quote` exactly as [Get a shipment](/partner-api/v2/endpoints/get-shipment) (`GET /shipments/{quote_id}`) shows it. Once paid, that includes its `burn`: on Solana, a freshly built `transaction` to sign. A replay of a paid Solana shipment returned `burn: null`.
+  - **Fix: a multi-token shipment paid more than 1% short signs nothing.** The box stays `awaiting_payment` with `payment_refund_due: true`, and CatchBack refunds what arrived, as a one-token shipment already did. Before, it went `ready`. No live shipment was affected. See [A payment that opens nothing](/partner-api/v2/shipping#a-payment-that-opens-nothing).
+</Update>
+
 <Update label="December 27, 2026" description="Refund reason codes, NO_PROGRAM on Choose a pricing profile, and endpoint pages from the spec">
   - **Changed: a refunded order's `failure_reason` is now one of a fixed list of codes.** A pack that couldn't open after payment (Customer Wallets) or after it was accepted (Partner Billing) is refunded with `PRICE_CHANGED`, `PACK_ON_SALE`, `PACK_UNAVAILABLE`, `PACK_NOT_OFFERED`, `CUSTOM_CARDS_UNAVAILABLE`, `CUSTOMER_BLOCKED` or `OPEN_FAILED`, instead of free text that could change. `paid_after_expiry` and `underpaid` are unchanged, and a reward pack that can't open still gets a sentence saying it can be opened later. Treat a code you don't know like `OPEN_FAILED`. See [Why a pack was refunded](/partner-api/v2/orders#why-a-pack-was-refunded).
   - **Changed: [Choose a pricing profile](/partner-api/v2/endpoints/set-pricing-profile) answers `403 NO_PROGRAM`, not `404`,** when your program was removed while the request ran: the same status every other endpoint gives `NO_PROGRAM`.

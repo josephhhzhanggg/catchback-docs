@@ -123,7 +123,7 @@ Once connected, ask your assistant to:
 | `sandbox_tick` | Sandbox only: run the background work now | [Sandbox: tick](/partner-api/v2/endpoints/sandbox-tick) |
 | `sandbox_ship` | Sandbox only: move a shipment through any status or tracking detail, as our shipping team and the carrier would | [Sandbox: ship](/partner-api/v2/endpoints/sandbox-ship) |
 
-The `sandbox_` tools return `404` outside the sandbox. The battle tools are listed only for a program with [battles](/partner-api/v2/battles) switched on. `set_pricing_profile` answers `403 MISSING_SCOPE` (as a tool result) for a key without `write:pricing_profile`.
+The `sandbox_` tools return `404` outside the sandbox. The battle tools are always listed to a key with the `nft:orders` scope. Called by a program without [battles](/partner-api/v2/battles) switched on, they answer `403 BATTLES_NOT_ENABLED` (as a tool result), or `400 NOT_PARTNER_SETTLED` on Customer Wallets. `set_pricing_profile` answers `403 MISSING_SCOPE` (as a tool result) for a key without `write:pricing_profile`.
 
 ## Arguments
 

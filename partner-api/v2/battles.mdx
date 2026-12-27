@@ -85,4 +85,4 @@ Your create `Idempotency-Key` names the battle too: send it as `{id}` to any bat
 | [Add bots](/partner-api/v2/endpoints/add-battle-bots) | House bots fill open seats |
 | [Cancel a battle](/partner-api/v2/endpoints/cancel-battle) | End a waiting battle nobody else has joined, and refund it |
 
-The battle `POST`s share the 30-a-minute limit with [Create an order](/partner-api/v2/endpoints/create-order) ([Limits](/partner-api/v2/limits-and-compliance)). With battles on, the [MCP server](/partner-api/v2/mcp) also offers a tool for each endpoint.
+The battle `POST`s share the 30-a-minute limit with [Create an order](/partner-api/v2/endpoints/create-order) ([Limits](/partner-api/v2/limits-and-compliance)). The [MCP server](/partner-api/v2/mcp) also offers a tool for each endpoint. The tools are listed to every key with the `nft:orders` scope, but with battles off they answer `403 BATTLES_NOT_ENABLED` (or `400 NOT_PARTNER_SETTLED` on Customer Wallets), as the endpoints do.
