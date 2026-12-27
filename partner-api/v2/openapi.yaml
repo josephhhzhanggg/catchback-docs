@@ -1063,6 +1063,8 @@ paths:
         The provably-fair proof for an order's pull, and a public `verify_url` your customer can open to re-run the check with no key. `proof` is exactly what `verify_url` returns.
 
         `{id}` is a single order's `id` or `Idempotency-Key`, or one unit's `id`. A multi-pack order's own `id` or `Idempotency-Key` returns `BatchVerification`: one proof per unit (a unit not yet opened has `verified: null, pending: true`), and `verified` is true only when every unit's is.
+
+        A unit asked for by its own `id` returns that unit's proof under the multi-pack order's `order_id` (the `Idempotency-Key` you sent), with `batch_id` and its `unit` number, as `GET /orders/{id}` shows a unit.
       parameters:
         - $ref: '#/components/parameters/OrderId'
       responses:
@@ -1885,6 +1887,8 @@ paths:
       summary: Create a one-token shipment
       description: |-
         Creates and opens a payment for shipping one token, with the token in the path. Answers with the shipment as `quote` (no `shipment_id`, no `tokens`: the token's own `quote_id` names the shipment). Where the contract takes postage in the burn, the default is one tap: `payment.method` is `signature` and the holder signs `payment.sign` within 30 minutes; otherwise, or with `payment_method: "checkout"`, `payment` is a Payment Intent (`method: "checkout"`). It shares its `Idempotency-Key` space with Create a shipment, scoped to your program; a replay must send the same token, `holder`, `address`, `rate` and `sizes`, or it is `422 IDEMPOTENCY_KEY_REUSED` (`cover_amount`, `max_cost` and `payment_method` aren't compared). A streetwear item sold by size needs its size in `sizes`, or the request is refused with `400 SIZE_REQUIRED`. A token that already has a paid shipment waiting for its burn is refused with `TOKEN_IN_SHIPMENT` and that shipment's `quote_id`.
+
+        A replay answers `200` with `idempotent_replay: true` and the `quote` exactly as Get a wallet shipment (`GET /shipments/{quote_id}`) shows it now: once paid, that includes its `burn` (on Solana, a freshly built `transaction` to sign).
       parameters:
         - $ref: '#/components/parameters/TokenId'
         - $ref: '#/components/parameters/ShipmentIdempotencyKey'
@@ -1927,7 +1931,7 @@ paths:
                     - { chain: 'evm:8453', address: 0x5a4d...0002 }
                     - { chain: 'solana:mainnet', address: 7kPq...Rt4w }
         '200':
-          description: A replay of an earlier request with the same `Idempotency-Key` (`idempotent_replay` is true).
+          description: 'A replay of an earlier request with the same `Idempotency-Key` (`idempotent_replay` is true). `quote` is the shipment as `GET /shipments/{quote_id}` shows it now: once paid, with its `burn` (on Solana, a freshly built `transaction`).'
           content:
             application/json:
               schema: { $ref: '#/components/schemas/CreateTokenShipmentResponse' }
@@ -3703,7 +3707,7 @@ paths:
 
         Pays an order's, a multi-pack order's, a shipment's or a multi-token shipment's sandbox Payment Intent, exactly as a settled payment would, then delivers any webhooks it produced. An intent is paid once: one no longer awaiting payment answers `409 ALREADY_PAID`.
 
-        The response's `status` is the order's or shipment's status after the payment (with the same value as `order_status` or `shipment_status`), and `webhooks` counts the deliveries this call made. An order's pack opens as its payment settles, so an order usually answers `rolled`, not `paid` (or `refund_due` if the pack couldn't open or `amount` was more than 1% short); then call Run the background work until it is `minted`. A shipment answers `ready`; a one-token shipment paid more than 1% short stays `awaiting_payment` with `payment_refund_due: true`.
+        The response's `status` is the order's or shipment's status after the payment (with the same value as `order_status` or `shipment_status`), and `webhooks` counts the deliveries this call made. An order's pack opens as its payment settles, so an order usually answers `rolled`, not `paid` (or `refund_due` if the pack couldn't open or `amount` was more than 1% short); then call Run the background work until it is `minted`. A shipment answers `ready`; a shipment (one-token or multi-token) paid more than 1% short stays `awaiting_payment` with `payment_refund_due: true`.
       parameters:
         - name: intentId
           in: path
@@ -3718,7 +3722,7 @@ paths:
             schema:
               type: object
               properties:
-                amount: { type: number, exclusiveMinimum: 0, description: 'Dollars paid, as a JSON number (a string is `BAD_AMOUNT`). Default: the full amount. Send less to test the [1% tolerance](/partner-api/v2/payments#rules): an order more than 1% short goes to `refund_due` (`failure_reason: underpaid`); a one-token shipment stays `awaiting_payment` with `payment_refund_due: true`.' }
+                amount: { type: number, exclusiveMinimum: 0, description: 'Dollars paid, as a JSON number (a string is `BAD_AMOUNT`). Default: the full amount. Send less to test the [1% tolerance](/partner-api/v2/payments#rules): an order more than 1% short goes to `refund_due` (`failure_reason: underpaid`); a shipment (one-token or multi-token) stays `awaiting_payment` with `payment_refund_due: true`.' }
             example: { amount: 25 }
       responses:
         '200':
@@ -6336,9 +6340,10 @@ components:
       type: object
       required: [order_id, id, pull_id, card_id, category, verified, verification_type, verify_url, proof]
       properties:
-        order_id: { type: string, description: 'Your `Idempotency-Key`. On a unit after the first of a multi-pack order, asked for by its own `id`, a key of ours for that unit instead; in a multi-pack order''s proof (`units`) it is always your key.' }
-        id: { type: string, format: uuid, description: 'The order''s id.' }
-        unit: { type: integer, description: 'In a multi-pack order''s proof.' }
+        order_id: { type: string, description: 'Your `Idempotency-Key`. For a unit of a multi-pack order, the multi-pack order''s key, both in its proof (`units`) and when the unit is asked for by its own `id`.' }
+        id: { type: string, format: uuid, description: 'The order''s id (for a unit, the unit''s own `id`).' }
+        batch_id: { type: string, format: uuid, description: 'A unit of a multi-pack order asked for by its own `id`: the multi-pack order''s `id`, as `GET /orders/{id}` shows it.' }
+        unit: { type: integer, description: 'A unit of a multi-pack order: its number, 1 to `quantity`. In a multi-pack order''s proof, and on a unit asked for by its own `id`.' }
         pull_id: { type: string }
         card_id: { type: string }
         category: { $ref: '#/components/schemas/ItemCategory' }
@@ -6809,7 +6814,7 @@ components:
         holder: { type: string, description: 'Every burn must come from this wallet.' }
         expires_at: { type: string, format: date-time, description: 'Once paid, the end of the 24-hour burn window, shared by every token. While unpaid it shows 24 hours from creation but doesn''t apply: the shipment stays payable, and paying it starts a fresh window.' }
         paid_at: { type: [string, 'null'], format: date-time }
-        payment_refund_due: { type: boolean, description: 'True when CatchBack owes a refund: a payment arrived but opened no burns (a token already had another paid shipment, or had been burned another way); every token in a paid box was burned another way, so nothing ships; or a paid box lost a token that was burned another way, whose share of the processing fee is refunded.' }
+        payment_refund_due: { type: boolean, description: 'True when CatchBack owes a refund: a payment arrived but opened no burns (it was more than 1% short, so the box stays `awaiting_payment` and nothing is signed; a token already had another paid shipment; or a token had been burned another way); every token in a paid box was burned another way, so nothing ships; or a paid box lost a token that was burned another way, whose share of the processing fee is refunded.' }
         tokens:
           type: array
           items: { $ref: '#/components/schemas/ShipmentToken' }

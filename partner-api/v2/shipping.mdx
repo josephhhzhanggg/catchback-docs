@@ -293,7 +293,9 @@ A token with a paid shipment waiting for its burn can't be sold back or shipped 
 
 ## A payment that opens nothing
 
-A shipment shows `payment_refund_due: true` when a payment arrived but opened no burn: a one-token shipment paid more than 1% short, a token that already had another paid shipment, or a token burned another way before the payment landed. Nothing ships on it, and CatchBack refunds it.
+A shipment shows `payment_refund_due: true` when a payment arrived but opened no burn: a shipment (one-token or multi-token) paid more than 1% short, a token that already had another paid shipment, or a token burned another way before the payment landed. Nothing ships on it, and CatchBack refunds it.
+
+A multi-token shipment paid more than 1% short signs no burn for any of its tokens: the box stays `awaiting_payment` with `paid_at` set and `payment_refund_due: true`, and CatchBack staff refund what arrived. It never goes `ready` on that payment, so don't pay it again; create a new shipment if the holder still wants to ship.
 
 On a multi-token shipment it is also `true` after payment when every token in the box was burned another way (nothing ships, and the payment is refunded), or when the box lost a token burned another way (the rest ship, and that token's share of the processing fee is refunded).
 
