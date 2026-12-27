@@ -94,13 +94,30 @@ One shipment carries **1 to 25 tokens** held by one wallet, in one box, for one 
 - The fields a carrier prints must be in Latin script, and every estimate returns the carrier's check of the address: see [Address checks and screening](#address-checks-and-screening).
 - We never return the delivery address or the shipping label.
 
+## Streetwear sizes
+
+A streetwear item sold by size (`category` `goods` with no `size` of its own) ships in the size your customer picks. Ask them, and send it on create (not on the estimate) as `sizes`: `{ "<item id>": "M" }`, keyed by the token's `item.id`, one of `XS`, `S`, `M`, `L`, `XL`, `XXL`. Anything not sold by size ignores `sizes`.
+
+- Without a size for such an item, create is refused with `400 SIZE_REQUIRED`. Its `items` lists each item that needs one, with its `sizes_in_stock`.
+- A size that is out of stock is `409 SIZE_UNAVAILABLE`, with the `card_id`, the `size` and the `sizes_in_stock`.
+- A malformed `sizes` is `400 BAD_SIZES`.
+- `sizes` is part of the request an `Idempotency-Key` stands for: a replay must send the same sizes.
+
+```json
+{ "token_ids": ["90311820476190023716442901288201455"], "holder": "0x8f3c...e21a", "address": { "...": "..." }, "rate": { "carrier": "USPS", "token": "usps_priority" }, "max_cost": 15.84, "sizes": { "5d0c2b7e-3f4a-4b1c-9e8d-7a6b5c4d3e2f": "M" } }
+```
+
+Partner Billing takes the same `sizes`, keyed by the vault card's `card_id`, on [Create a customer shipment](/partner-api/v2/endpoints/create-customer-shipment).
+
 ## Address checks and screening
 
 These checks run on every shipment estimate and create, on both [integration models](/partner-api/v2/integration-models).
 
 ### Latin script
 
-Carriers print labels in Latin letters only, so `name`, `address1`, `address2`, `city`, `state` and `zip` must be romanized. Accents are fine (`Zürich`, `José`); Hangul, Chinese, Japanese, Cyrillic, Arabic and other scripts are not. Such an address is refused before anything is quoted, with `400 ADDRESS_NOT_LATIN` and `fields` naming each field:
+Carriers print labels in Latin letters only, so `name`, `address1`, `address2`, `city`, `state` and `zip` must be romanized. Accents are fine (`Zürich`, `José`); Hangul, Chinese, Japanese, Cyrillic, Arabic and other scripts are not. Such an address is refused before anything is quoted, with `400 ADDRESS_NOT_LATIN` and `fields` naming each field.
+
+The one exception is a **Partner Billing estimate for Korea, Japan, Taiwan or Hong Kong**: it takes the street, city, state and zip in local script and returns the English address to ship to. See [Addresses in local script](/partner-api/v2/settlement#addresses-in-local-script). Customer Wallets shipments take Latin only.
 
 ```json
 {
@@ -131,7 +148,7 @@ Every estimate returns `address_validation`, the carrier's check of the address:
 
 What `suggested_address` is, on both models:
 
-- The carrier's standardised form of the address you sent (we ask Shippo), never a different place: the same street and building, spelled and formatted as the carrier prints it, often with a fuller postcode or an added district.
+- The carrier's standardised form of the address you sent (we ask our carrier service), never a different place: the same street and building, spelled and formatted as the carrier prints it, often with a fuller postcode or an added district.
 - `corrected` is the carrier's "partially valid" answer: the address was found after the carrier changed part of it.
 - When it is there, `address1`, `city` and `country` are always non-null strings. `address2`, `state` and `zip` can be `null`. Each field is the carrier's value when it gave one, else the one you sent in plain letters (accents removed, as the carrier is sent it: `Zürich` comes back `Zurich`), so `null` when you sent none.
 - It is set on `corrected`, and can also be set on `invalid` (a standardised form the carrier offers). It can be `null` on either, when the carrier gave no standardised street: then show `messages`. It is always `null` on `valid` and `unverified`.
@@ -227,12 +244,40 @@ These are the **Customer Wallets**'s statuses, sent as `nft_shipment.updated`. O
 | `processing` | With our shipping team, being packed |
 | `shipped` | On its way: `carrier`, `service`, `tracking_number`, `tracking_url`, `shipped_at` and `expected_delivery` are set |
 | `delivered` | Delivered; `delivered_at` is set |
-| `exception` | The carrier reported a problem: a failed delivery attempt, a customs or address hold. It can still move on to `delivered` or `returned` |
+| `exception` | The carrier stopped trying to deliver (a failed delivery, a customs or address hold); `tracking_detail` is `delivery_exception`. It can still move on to `delivered` or `returned`. A failed attempt while the carrier keeps trying stays `shipped`, with `tracking_detail: delivery_exception` |
 | `returned` | The carrier is sending it back to us, for example because it couldn't be delivered or the import duties weren't paid; contact us |
 | `cancelled` | Cancelled by our team (rare); contact us |
 | `needs_review` | We couldn't create the shipment; our team resolves it |
 
 `expected_delivery` is a date (`YYYY-MM-DD`), not a moment. Show your customer `tracking_url` (the carrier's own tracking page). `fulfilment.status` stays `processing` while a shipment is with our team for review (see [Recipient screening](#recipient-screening)).
+
+### The tracking fields
+
+Every shipment carries these: on `fulfilment` here, and at the top level of a [Partner Billing shipment](/partner-api/v2/settlement#ship-estimate-then-create), in every read, list and webhook.
+
+| Field | Meaning |
+|---|---|
+| `carrier` | The carrier the label was bought from, else the one its tracking number names (`USPS`, `UPS`, `FedEx`, `DHL`); `null` only before a label exists |
+| `tracking_number`, `tracking_url` | The carrier's number and its own tracking page |
+| `expected_delivery` | The carrier's current delivery date (`YYYY-MM-DD`), `null` until the carrier gives one |
+| `original_expected_delivery` | The first delivery date we were given for this parcel (`YYYY-MM-DD`). It doesn't move with later dates; a re-shipped parcel gets a new one |
+| `delayed` | `true` when `expected_delivery` is later than `original_expected_delivery`, or the carrier reports a delay. It stays `true` after delivery when the parcel arrived late |
+| `tracking_detail` | What the latest carrier scan says beyond `status`: `out_for_delivery`, `delayed` (the carrier reported a delay, with or without a new date) or `delivery_exception` (delivery is stopped until someone acts: a failed attempt, a notice left, an address problem, a lost parcel); `null` otherwise, and always `null` once delivered or returned |
+| `exception_reason` | With `delivery_exception`, the carrier's reason: `delivery_attempted`, `notice_left`, `address_issue`, `location_inaccessible`, `package_lost`, `package_undeliverable`, `package_unclaimed`, `package_disposed` or `return_to_sender`; otherwise `null` |
+| `items` | What is in the box: `card_id`, `name`, `grade` and `grading_company` for each item |
+
+A `delivery_exception` can come while `fulfilment.status` is still `shipped`: the carrier keeps trying, and each new failed attempt is a new webhook. When the status itself becomes `exception`, the carrier has stopped, and `tracking_detail` is `delivery_exception` with the reason when the carrier gave one.
+
+| Tell your customer | When the webhook shows |
+|---|---|
+| It has shipped | status `shipped`, with `carrier`, `tracking_number`, `tracking_url` and `expected_delivery` |
+| It is out for delivery | `tracking_detail` `out_for_delivery` |
+| It is delayed | `delayed` `true` (the new date is `expected_delivery`, the first one `original_expected_delivery`), or `tracking_detail` `delayed` when the carrier gave no new date |
+| There is a delivery problem | `tracking_detail` `delivery_exception`, with `exception_reason`; or status `exception` |
+| It was delivered | status `delivered`, with `delivered_at` |
+| It is coming back | status `returned` |
+
+A webhook comes once per change: a repeat of the same carrier scan sends nothing new.
 
 ## What can't ship
 

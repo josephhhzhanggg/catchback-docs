@@ -18,7 +18,7 @@ Sends one signed `ping` event (`data: { "webhook_id": "<id>" }`) to your URL rig
 <ResponseField name="delivered" type="boolean">True when your receiver answered `2xx`.</ResponseField>
 <ResponseField name="response_status" type="integer | null">Your status code, or null when there was none.</ResponseField>
 <ResponseField name="error" type="string | null">
-  On a failure, a short reason: `http_<status>`, `redirect_refused`, `timeout`, `dns_failed`, `connect_failed`, `blocked_address` or `invalid_url`.
+  On a failure, a short reason: `http_<status>`, `redirect_refused`, `timeout`, `dns_failed`, `connect_failed`, `blocked_address`, `invalid_url`, or `relay_failed` (a fault on our side: send the test again). The `ping` is sent once, with no retry.
 </ResponseField>
 
 ## Errors

@@ -51,7 +51,7 @@ curl "$CATCHBACK_BASE_URL/api/partner/v2/keys" \
   -H "Authorization: Bearer $CATCHBACK_KEY"
 ```
 
-You should see your key with `"scopes": ["nft:orders"]`, your `program` and its `payment_mode`: `wallet` for Customer Wallets (the steps below) or `partner` for the [Partner Billing](#partner-billing-in-the-sandbox). If it isn't the model you're building for, change it in Get started first: each model's endpoints refuse the other's programs. A `401` means the key is wrong; a `403` means it's missing the `nft:orders` scope, so contact us.
+You should see your key with `"scopes": ["nft:orders"]`, your `program` and its `payment_mode`: `wallet` for Customer Wallets (the steps below) or `partner` for the [Partner Billing](#partner-billing-in-the-sandbox). If it isn't the model you're building for, change it in Get started first: each model's endpoints refuse the other's programs. A `401` means the key is wrong; a `403` means it's missing the `nft:orders` scope, or your program isn't live or set up for v2 yet (the `code` says which: `NO_PROGRAM`, `PROGRAM_INACTIVE`, `NOT_AVAILABLE`), so contact us.
 
 ## 2. Pick a pack
 

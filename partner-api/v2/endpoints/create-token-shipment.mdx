@@ -20,7 +20,7 @@ The same as [Create a shipment](/partner-api/v2/endpoints/create-shipment), for 
   The token's decimal `token_id`.
 </ParamField>
 <ParamField header="Idempotency-Key" type="string" required>
-  8-128 characters of `A-Za-z0-9_-`, unique within your program. Shared key space with [Create a shipment](/partner-api/v2/endpoints/create-shipment). A replay must send the same `holder`, `address`, `rate` and `cover_amount`; `max_cost` and `payment_method` aren't compared.
+  8-128 characters of `A-Za-z0-9_-`, unique within your program. Shared key space with [Create a shipment](/partner-api/v2/endpoints/create-shipment). A replay must send the same `holder`, `address`, `rate` and `sizes`; `cover_amount`, `max_cost` and `payment_method` aren't compared.
 </ParamField>
 <ParamField body="holder" type="string" required>
   The wallet that holds the token now. Checked on chain.
@@ -41,6 +41,9 @@ The same as [Create a shipment](/partner-api/v2/endpoints/create-shipment), for 
 <ParamField body="cover_amount" type="number | null">
   Deprecated and ignored: every shipment is insured for its item's full value, up to $10,000 (none at $100 or less). Still accepted, and never checked or compared on a replay.
 </ParamField>
+<ParamField body="sizes" type="object | null">
+  For each streetwear item sold by size (`category` `goods` with no `size` of its own): `{ "<item id>": "M" }`, the size it ships in, one of `XS`, `S`, `M`, `L`, `XL`, `XXL`. Key it by the token's `item.id` ([Get a token](/partner-api/v2/endpoints/get-token)). **Required for such an item**: without it the request is refused with `400 SIZE_REQUIRED`, whose `items` lists each item that needs a size with its `sizes_in_stock`, so ask your customer and send it again. Ignored for anything not sold by size. Not taken by the estimate.
+</ParamField>
 
 ## Response
 
@@ -56,7 +59,7 @@ The same as [Create a shipment](/partner-api/v2/endpoints/create-shipment), for 
 
 ## Errors
 
-The same as [Create a shipment](/partner-api/v2/endpoints/create-shipment), except `BAD_TOKEN_IDS`, which doesn't apply. `TOKEN_IN_SHIPMENT` carries that shipment's `quote_id`. Also:
+The same as [Create a shipment](/partner-api/v2/endpoints/create-shipment) (`BAD_SIZES`, `SIZE_REQUIRED` and `SIZE_UNAVAILABLE` included), except `BAD_TOKEN_IDS` and `BAD_COVER`, which don't apply. `TOKEN_IN_SHIPMENT` carries that shipment's `quote_id`. Also:
 
 | Status | Code | When |
 |---|---|---|

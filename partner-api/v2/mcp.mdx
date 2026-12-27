@@ -68,6 +68,8 @@ Once connected, ask your assistant to:
 | `read_doc` | One docs page as markdown, by its path from `search_docs` (for example `partner-api/v2/orders`). Needs no scope | These pages |
 | `list_packs` | Packs you can sell, with prices | [List packs](/partner-api/v2/endpoints/list-packs) |
 | `get_pack_pool` | One pack's odds and items | [Get a pack's odds and pool](/partner-api/v2/endpoints/get-pack-pool) |
+| `list_custom_pack_cards` | The cards a customer can put in a custom pack, one category per call | [List custom pack cards](/partner-api/v2/endpoints/list-custom-pack-cards) |
+| `price_custom_pack` | Price a custom pack of 5-10 cards with their odds | [Price a custom pack](/partner-api/v2/endpoints/price-custom-pack) |
 | `estimate_order` | What a catalog order would cost, with or without your discount code | [Estimate an order](/partner-api/v2/endpoints/estimate-order) |
 | `list_discount_codes` | Your discount codes and your program's cap | [List discount codes](/partner-api/v2/endpoints/list-discount-codes) |
 | `create_discount_code` | A new discount code for your own one-pack orders, at your cost | [Create a discount code](/partner-api/v2/endpoints/create-discount-code) |
@@ -109,16 +111,24 @@ Once connected, ask your assistant to:
 | `set_customer_tier` | Partner Billing with rewards on: start a customer at a tier | [Set a customer's tier](/partner-api/v2/endpoints/set-customer-tier) |
 | `get_leaderboard` | Partner Billing: your customers ranked by the XP they earned in a month (rewards on), or CatchBack's monthly board shared with your customers | [Get your leaderboard](/partner-api/v2/endpoints/get-leaderboard) |
 | `get_settlement` | Partner Billing: what you owe, your limits, and a month or week of your statement with its reconciliation on weekly settlement | [Your statement](/partner-api/v2/settlement) |
+| `list_battles` | Partner Billing with battles on: your battles, newest first | [List battles](/partner-api/v2/endpoints/list-battles) |
+| `get_battle` | Partner Billing with battles on: one battle, its seats and outcome | [Get a battle](/partner-api/v2/endpoints/get-battle) |
+| `create_battle` | Partner Billing with battles on: start a battle with a customer in a seat, the seat on your statement | [Create a battle](/partner-api/v2/endpoints/create-battle) |
+| `join_battle` | Partner Billing with battles on: seat a customer in a waiting battle | [Join a battle](/partner-api/v2/endpoints/join-battle) |
+| `add_battle_bots` | Partner Billing with battles on: fill open seats with house bots | [Add bots](/partner-api/v2/endpoints/add-battle-bots) |
+| `cancel_battle` | Partner Billing with battles on: end a waiting battle nobody else joined, its seats refunded | [Cancel a battle](/partner-api/v2/endpoints/cancel-battle) |
+| `get_pricing_profiles` | The pricing profiles you can choose, and the active one | [List pricing profiles](/partner-api/v2/endpoints/list-pricing-profiles) |
+| `set_pricing_profile` | Choose the active pricing profile (the key needs `write:pricing_profile`) | [Choose a pricing profile](/partner-api/v2/endpoints/set-pricing-profile) |
 | `sandbox_pay` | Sandbox only: pay a payment | [Sandbox: pay](/partner-api/v2/endpoints/sandbox-pay) |
 | `sandbox_tick` | Sandbox only: run the background work now | [Sandbox: tick](/partner-api/v2/endpoints/sandbox-tick) |
 | `sandbox_ship` | Sandbox only: move a shipment through any status or tracking detail, as our shipping team and the carrier would | [Sandbox: ship](/partner-api/v2/endpoints/sandbox-ship) |
 
-The `sandbox_` tools return `404` outside the sandbox.
+The `sandbox_` tools return `404` outside the sandbox. The battle tools are listed only for a program with [battles](/partner-api/v2/battles) switched on. `set_pricing_profile` answers `403 MISSING_SCOPE` (as a tool result) for a key without `write:pricing_profile`.
 
 ## Arguments
 
-- **`order_id`:** `create_order`, `create_shipment`, `create_token_shipment`, `create_customer_shipment` and `sell_back_customer_card` take an `order_id`, which is sent as the `Idempotency-Key`. Have the assistant make a new one for each order, shipment or sell-back and reuse it when retrying that one: a retry with the same `order_id` returns the same order (or the same sale, even if the customer has pulled the card again since), while a new `order_id` creates a second one. `get_order` and `get_order_verification` also take `order_id`, your id or ours.
-- **Ids in the path:** `token_id` (token, quote and one-token shipment tools), `quote_id` (`get_quote`), `shipment_id` (`get_shipment`, `renew_shipment`, `sandbox_ship`), `wallet` (`list_wallet_tokens`), `webhook_id` (`delete_webhook`, `test_webhook`), `intent_id` (`sandbox_pay`), and on a Partner Billing program `customer` (the tools for one customer), `card_id` (`get_customer_card`, `sell_back_customer_card`), `shipment_id` (`get_customer_shipment`, `cancel_customer_shipment`: the shipment's `id` or the `order_id` it was created with) and `pack_id` (`open_customer_reward_pack`).
+- **`order_id`:** `create_order`, `create_shipment`, `create_token_shipment`, `create_customer_shipment`, `sell_back_customer_card` and the battle tools that write (`create_battle`, `join_battle`, `add_battle_bots`, `cancel_battle`) take an `order_id`, which is sent as the `Idempotency-Key`. Have the assistant make a new one for each order, shipment or sell-back and reuse it when retrying that one: a retry with the same `order_id` returns the same order (or the same sale, even if the customer has pulled the card again since), while a new `order_id` creates a second one. `get_order` and `get_order_verification` also take `order_id`, your id or ours.
+- **Ids in the path:** `token_id` (token, quote and one-token shipment tools), `quote_id` (`get_quote`), `shipment_id` (`get_shipment`, `renew_shipment`, `sandbox_ship`), `wallet` (`list_wallet_tokens`), `webhook_id` (`delete_webhook`, `test_webhook`), `discount_code_id` (`update_discount_code`), `battle_id` (`get_battle`, `join_battle`, `add_battle_bots`, `cancel_battle`), `intent_id` (`sandbox_pay`), and on a Partner Billing program `customer` (the tools for one customer), `card_id` (`get_customer_card`, `sell_back_customer_card`), `shipment_id` (`get_customer_shipment`, `cancel_customer_shipment`: the shipment's `id` or the `order_id` it was created with) and `pack_id` (`open_customer_reward_pack`).
 - **Everything else** is the endpoint's query parameter or body field of the same name.
 - **Errors** come back as a tool result with `isError: true`, the HTTP status and the error body, including its `code`, so the assistant can read it and react. A few codes come from the MCP server itself, with no HTTP status (`UNKNOWN_TOOL`, `MISSING_SCOPE`, `MISSING_ARGUMENT`, `UNKNOWN_ARGUMENT`, `BAD_ARGUMENT`, `BAD_PATH`, `DOC_NOT_FOUND`, `DOCS_UNAVAILABLE`): see [Errors](/partner-api/v2/errors#mcp-server-codes).
 

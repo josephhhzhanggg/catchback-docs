@@ -1,0 +1,88 @@
+---
+title: "Battles"
+description: "Partner Billing: your customers open the same packs against each other or against house bots, and the highest total value takes every card."
+---
+
+A battle is a pack battle for your customers. It has 2-4 seats, and every seat opens the same packs. When the packs are open, the seat whose cards are worth the most in total takes every card in the battle into that customer's vault.
+
+<Note>
+  Battles are for [Partner Billing](/partner-api/v2/settlement) programs, and are switched on per program by CatchBack. Ask your CatchBack contact. Until then every battle endpoint answers `403 BATTLES_NOT_ENABLED`; a Customer Wallets program gets `400 NOT_PARTNER_SETTLED`.
+</Note>
+
+## How it works
+
+1. **Create:** [Create a battle](/partner-api/v2/endpoints/create-battle) with your customer, the packs, the number of seats and, if you like, house bots. Your customer takes a seat and you are charged the seat price.
+2. **Fill the seats:** other customers take seats with [Join a battle](/partner-api/v2/endpoints/join-battle), or you fill them with [Add bots](/partner-api/v2/endpoints/add-battle-bots). Find open battles with [List battles](/partner-api/v2/endpoints/list-battles) (`status=waiting`).
+3. **Open:** the seat that fills the battle starts it (`live`). Every seat's packs open at Standard odds, and the battle settles within seconds.
+4. **Result:** [Get a battle](/partner-api/v2/endpoints/get-battle) and the `battle.updated` webhook show each seat's cards, total value and the winner. The winner's cards are in their vault.
+
+A battle that still has open seats 24 hours after it was created expires, and every seat is refunded. Before anyone else joins, you can end it yourself with [Cancel a battle](/partner-api/v2/endpoints/cancel-battle).
+
+## Seats and price
+
+- **Seat price:** the packs' prices on your catalog ([List packs](/partner-api/v2/endpoints/list-packs)) times their quantity, the same price an order of those packs pays. A battle holds up to 10 packs in total. Send the price you showed as `max_price`, and a higher one is refused with `409 PRICE_CHANGED`.
+- **Customer seats** are charged to your statement, one `battle_seat` entry each, under the same credit limit and daily limits as an order (`402 CREDIT_LIMIT`, `429 CUSTOMER_DAILY_LIMIT`, `429 DAILY_LIMIT`, with the seat price as `order_total`). You charge your customer your way.
+- **House bots** are CatchBack players. Their seats are paid by CatchBack, never your statement. A bot plays like any seat, and a bot that wins keeps the cards.
+- **Packs:** any pack the app can battle that your catalog sells at Standard odds, in `pokemon`, `onepiece`, `sports`, `riftbound` or `watches`. Sealed packs can't be battled (`400 PACK_NOT_BATTLEABLE`), and every pack needs stock for every seat (`409 OUT_OF_STOCK`).
+- **Rewards:** with [customer rewards](/partner-api/v2/rewards) on, a customer seat earns XP like an order of the same price. A refunded seat's XP comes back off.
+
+## Outcomes
+
+| `outcome` | What happened | Your statement |
+|---|---|---|
+| `won` | The highest total value took every card in the battle | Nothing more. The winner's cards are in their vault |
+| `tie` | Two or more seats tied at the top. Each tied seat keeps its own cards; the other seats' cards are bought back at the fresh sell-back rate and the money is split equally between the tied seats (`tie_share`) | A `battle_tie` credit for each tied customer seat, its `tie_share`. Pay your customer their share your way |
+| `voided` | A pack couldn't be opened in full | A `battle_seat_refund` for each customer seat |
+| `cancelled` | You cancelled it | A `battle_seat_refund` for each customer seat |
+| `expired` | It still had open seats 24 hours after it was created | A `battle_seat_refund` for each customer seat |
+
+A customer who loses gets no cards. A seat's `cards`, `total_value`, `is_winner` and `tie_share` show only on a `won` or `tie` battle.
+
+## Cards in the vault
+
+Cards won in a battle are in the winner's [vault](/partner-api/v2/endpoints/get-customer-vault) with the battle's `id` as `battle_id`. They have no order, so their `order_id` is `null`; their `unit_id` is the battle's `id`. [Get a customer's card](/partner-api/v2/endpoints/get-customer-card) returns them too.
+
+They sell back like any vault card with [Sell back a customer's card](/partner-api/v2/endpoints/sell-back-customer-card), and their `sellback` shows the offer that applies. To pin a sale to a battle's card, send the battle's `id` (or your create `Idempotency-Key`) as `unit_id`.
+
+A battle card can't be shipped yet: [Create a customer shipment](/partner-api/v2/endpoints/create-customer-shipment) answers `409 CARDS_NOT_IN_VAULT` for it.
+
+## On your statement
+
+Each battle entry on [Get your statement](/partner-api/v2/endpoints/get-settlement) names the customer, has `order_id: null`, and adds `battle_id` (the battle's `id`) and `seat` (0-based):
+
+| `kind` | `amount` | When |
+|---|---|---|
+| `battle_seat` | The seat price (positive) | A customer took a seat |
+| `battle_seat_refund` | Minus the seat price | The battle was voided, cancelled or expired |
+| `battle_tie` | Minus the seat's `tie_share` | The seat tied at the top |
+
+```json
+{ "id": "4c2e8a1f-6b3d-4e5a-9c7f-1d2e3f4a5b6c", "kind": "battle_seat", "amount": 50, "created_at": "2026-12-14T18:02:11.000Z", "customer": "user-1842", "order_id": null, "battle_id": "6f1c2d3e-4b5a-4c69-8d7e-0f1a2b3c4d5e", "seat": 0 }
+```
+
+A customer seat counts toward your revenue share like an order of the same price, and a refunded seat comes back off.
+
+## The `battle.updated` webhook
+
+Sent as a battle changes: when it is created, as each seat fills, when it starts and when it ends. `data` is `{ "battle": ... }`, exactly as [Get a battle](/partner-api/v2/endpoints/get-battle) returns it. The end usually arrives within seconds of the last seat.
+
+Each event carries the battle's state when it was sent, so a state that passes quickly can be skipped: a battle filled by its bots at create sends no `waiting` event. Treat every event as the battle's current state, dedupe on the event `id`, and read [Get a battle](/partner-api/v2/endpoints/get-battle) if you need to be sure. In the sandbox, [`POST /sandbox/tick`](/partner-api/v2/endpoints/sandbox-tick) sends anything waiting at once. Setup, signatures and retries: [Webhooks](/partner-api/v2/webhooks).
+
+## Retries
+
+[Create a battle](/partner-api/v2/endpoints/create-battle), [Join a battle](/partner-api/v2/endpoints/join-battle), [Add bots](/partner-api/v2/endpoints/add-battle-bots) and [Cancel a battle](/partner-api/v2/endpoints/cancel-battle) each need an `Idempotency-Key`. Send a new one per battle, seat or bot request and the same one on every retry: a retry returns the battle as it is now (`200`, `idempotent_replay: true`) and never charges or seats twice. Keys are shared across your creates, joins and bot requests, and a key reused for a different request is `422 IDEMPOTENCY_KEY_REUSED`. A refused request leaves its key free. A cancel is safe to repeat with any key. See [Idempotency](/partner-api/v2/idempotency).
+
+Your create `Idempotency-Key` names the battle too: send it as `{id}` to any battle endpoint.
+
+## Endpoints
+
+| Endpoint | Does |
+|---|---|
+| [List battles](/partner-api/v2/endpoints/list-battles) | Your battles, newest first, by `status` or `customer` |
+| [Create a battle](/partner-api/v2/endpoints/create-battle) | A new battle with your customer in a seat, and any bots |
+| [Get a battle](/partner-api/v2/endpoints/get-battle) | One battle, its seats and its result |
+| [Join a battle](/partner-api/v2/endpoints/join-battle) | A customer takes a seat in a waiting battle |
+| [Add bots](/partner-api/v2/endpoints/add-battle-bots) | House bots fill open seats |
+| [Cancel a battle](/partner-api/v2/endpoints/cancel-battle) | End a waiting battle nobody else has joined, and refund it |
+
+The battle `POST`s share the 30-a-minute limit with [Create an order](/partner-api/v2/endpoints/create-order) ([Limits](/partner-api/v2/limits-and-compliance)). With battles on, the [MCP server](/partner-api/v2/mcp) also offers a tool for each endpoint.

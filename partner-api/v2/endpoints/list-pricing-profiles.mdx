@@ -1,0 +1,72 @@
+---
+title: "List pricing profiles"
+api: "GET /api/partner/v2/pricing-profiles"
+description: "Both models: the pricing profiles CatchBack approved for your program, which one is active, and when it can next change."
+---
+
+Scope: `nft:orders`
+
+Both models. Each profile is a set of terms CatchBack approved for your program: what a pack's cards are worth against its price, and what a fresh sell-back pays and for how long. One is active; choose another with [Choose a pricing profile](/partner-api/v2/endpoints/set-pricing-profile). See [Pricing profiles](/partner-api/v2/pricing-profiles).
+
+No parameters.
+
+## Response
+
+<ResponseField name="active_profile" type="string | null">The active profile's `key`. `null` when your program is on CatchBack's standard terms.</ResponseField>
+<ResponseField name="profiles" type="object[]">
+  Every profile approved for your program, oldest first. Empty when there are none.
+  <Expandable title="profile">
+    <ResponseField name="key" type="string">The profile key: `prof_` and 12 lowercase letters or digits. It never changes, and is the same in production and the sandbox.</ResponseField>
+    <ResponseField name="name" type="string">A name for people, such as `Full sell-back`.</ResponseField>
+    <ResponseField name="card_value_pct" type="number">The cards' expected value as a percentage of the pack price.</ResponseField>
+    <ResponseField name="sell_back_pct" type="number">The fresh sell-back rate, as a percentage of a card's value at pull.</ResponseField>
+    <ResponseField name="sell_back_window_minutes" type="integer | null">How long the fresh rate lasts after a pull, in minutes. `null`: it has no expiry. After the window, sell-backs follow the [standard schedule](/partner-api/v2/prices#sell-back-prices).</ResponseField>
+    <ResponseField name="active" type="boolean">`true` on the active profile.</ResponseField>
+    <ResponseField name="available" type="boolean">Whether it can be chosen right now. `false` when it is no longer offered, or its odds aren't ready for every pack yet. The active profile can show `false` too; it stays active.</ResponseField>
+  </Expandable>
+</ResponseField>
+<ResponseField name="cooldown_seconds" type="integer">How long you wait between your own changes: `86400` (24 hours) in production, `0` in the sandbox.</ResponseField>
+<ResponseField name="next_change_at" type="string | null">When you can next change the profile. `null`: now.</ResponseField>
+
+The response is sent with `Cache-Control: private, no-store`.
+
+## Errors
+
+Only the errors [every endpoint can return first](/partner-api/v2/authentication#errors-every-endpoint-can-return-first).
+
+<RequestExample>
+```bash cURL
+curl https://sandbox.catchbackcards.com/api/partner/v2/pricing-profiles \
+  -H "Authorization: Bearer $CATCHBACK_KEY"
+```
+</RequestExample>
+
+<ResponseExample>
+```json 200
+{
+  "active_profile": "prof_k2m9x4q7w1za",
+  "profiles": [
+    {
+      "key": "prof_k2m9x4q7w1za",
+      "name": "Full card value",
+      "card_value_pct": 100,
+      "sell_back_pct": 93,
+      "sell_back_window_minutes": 1440,
+      "active": true,
+      "available": true
+    },
+    {
+      "key": "prof_7h3c0d8r5n2b",
+      "name": "Full sell-back",
+      "card_value_pct": 93,
+      "sell_back_pct": 100,
+      "sell_back_window_minutes": 1440,
+      "active": false,
+      "available": true
+    }
+  ],
+  "cooldown_seconds": 86400,
+  "next_change_at": null
+}
+```
+</ResponseExample>

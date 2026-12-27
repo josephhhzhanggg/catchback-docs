@@ -13,7 +13,7 @@ One box for 1-25 tokens: we re-quote the chosen rate for all the tokens together
 </Warning>
 
 <ParamField header="Idempotency-Key" type="string" required>
-  Your own shipment id: 8-128 characters of `A-Za-z0-9_-`, unique within your program. Shared key space with [Create a one-token shipment](/partner-api/v2/endpoints/create-token-shipment). A replay must send the same `token_ids` (in any order), `holder`, `address`, `rate` and `cover_amount`; `max_cost` isn't compared.
+  Your own shipment id: 8-128 characters of `A-Za-z0-9_-`, unique within your program. Shared key space with [Create a one-token shipment](/partner-api/v2/endpoints/create-token-shipment). A replay must send the same `token_ids` (in any order), `holder`, `address`, `rate`, `cover_amount` and `sizes`; `max_cost` isn't compared.
 </ParamField>
 <ParamField body="token_ids" type="string[]" required>
   1-25 distinct decimal token ids of your program, all held by `holder`. Send them as strings.
@@ -32,6 +32,9 @@ One box for 1-25 tokens: we re-quote the chosen rate for all the tokens together
 </ParamField>
 <ParamField body="cover_amount" type="number | null">
   Deprecated and ignored: every shipment is insured for its items' full value, up to $10,000 (none at $100 or less). Still accepted, and compared on a replay; a malformed value is `400 BAD_COVER`.
+</ParamField>
+<ParamField body="sizes" type="object | null">
+  For each streetwear item sold by size (`category` `goods` with no `size` of its own): `{ "<item id>": "M" }`, the size it ships in, one of `XS`, `S`, `M`, `L`, `XL`, `XXL`. Key it by the token's `item.id` ([Get a token](/partner-api/v2/endpoints/get-token)). **Required for such an item**: without it the request is refused with `400 SIZE_REQUIRED`, whose `items` lists each item that needs a size with its `sizes_in_stock`, so ask your customer and send it again. Ignored for anything not sold by size. Not taken by the estimate.
 </ParamField>
 
 ## Response
@@ -73,6 +76,8 @@ A refusal about particular tokens lists them in `token_ids`.
 | `400` | `ADDRESS_NOT_LATIN` | An address field isn't in Latin script; `fields` names each one |
 | `400` | `BAD_COVER` | `cover_amount` isn't a positive dollar amount with at most two decimals |
 | `400` | `BAD_MAX_COST` | `max_cost` missing or not positive |
+| `400` | `BAD_SIZES` | `sizes` isn't an object of item id to a size (`XS`, `S`, `M`, `L`, `XL`, `XXL`) |
+| `400` | `SIZE_REQUIRED` | A streetwear item sold by size has no size in `sizes`; `items` lists each with its `sizes_in_stock` |
 | `400` | `NOT_SHIPPABLE` | An item can't ship |
 | `400` | `PARTNER_GOODS` | An item is held by its brand partner and can't ship through CatchBack; it can still be sold back |
 | `400` | `COUNTRY_NOT_SUPPORTED` | We don't ship to that country, and never to Cuba, Iran, North Korea, Russia or Syria |
@@ -83,6 +88,7 @@ A refusal about particular tokens lists them in `token_ids`.
 | `409` | `TOKEN_NOT_LIVE` | A token isn't minted yet, or was already burned |
 | `409` | `TOKEN_BURNED` | The chain shows a token burned before our record caught up |
 | `409` | `TOKEN_IN_SHIPMENT` | A token already has a paid shipment waiting for its burn. Burn or renew that shipment instead |
+| `409` | `SIZE_UNAVAILABLE` | A chosen size is out of stock; the body has the `card_id`, the `size` and the `sizes_in_stock` |
 | `409` | `RATE_UNAVAILABLE` | The carrier no longer offers that rate; estimate again |
 | `409` | `PRICE_CHANGED` | The shipping cost is now above `max_cost`; the body has the current `amount` (the postage, the insurance premium and the processing fee) and its `processing_fee` |
 | `422` | `ADDRESS_INVALID` | The carrier can't find the address; the body's `address_validation` has its `messages` and any `suggested_address`. Correct it and estimate again. Nothing is created or charged ([Address checks](/partner-api/v2/shipping#address-checks-and-screening)) |

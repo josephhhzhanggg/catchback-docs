@@ -3,16 +3,17 @@ title: "Idempotency"
 description: "Retry orders, shipments, sell-backs and key rotations safely with an Idempotency-Key."
 ---
 
-`POST /orders`, `POST /shipments`, `POST /tokens/{tokenId}/shipment`, `POST /customers/{customer}/shipments` and `POST /keys/rotate` require an **`Idempotency-Key`** header: 8-128 characters of `A-Z a-z 0-9 _ -`. Use your own order id, one per order. `POST /customers/{customer}/cards/{card_id}/sellback` takes one too, optionally (recommended): see [Sell-backs](#sell-backs).
+`POST /orders`, `POST /assignments`, `POST /shipments`, `POST /tokens/{tokenId}/shipment`, `POST /customers/{customer}/shipments`, the [battle](/partner-api/v2/battles) `POST`s and `POST /keys/rotate` require an **`Idempotency-Key`** header: 8-128 characters of `A-Z a-z 0-9 _ -`. Use your own order id, one per order. `POST /customers/{customer}/cards/{card_id}/sellback` takes one too, optionally (recommended): see [Sell-backs](#sell-backs).
 
 Orders, shipments and key rotations are separate key spaces; the two Customer Wallets shipment endpoints share one. Each space has its own scope:
 
 | Key space | Scope | So |
 |---|---|---|
-| Orders (both models) | Your program | One key is one order, across all your keys and customers |
+| Orders (both models, [card assignments](/partner-api/v2/card-assignments) included) | Your program | One key is one order, across all your keys and customers. An assignment retried with the same key returns the same card |
 | Customer Wallets shipments (`POST /shipments`, `POST /tokens/{tokenId}/shipment`) | Your program | One key is one shipment |
 | Partner Billing shipments (`POST /customers/{customer}/shipments`) | Your program | One key is one shipment, whichever customer it names: the same key for another customer is `422` |
 | Partner Billing sell-backs (`POST /customers/{customer}/cards/{card_id}/sellback`) | The customer | One key is one sale of one card |
+| Partner Billing [battles](/partner-api/v2/battles) (`POST /battles`, `POST /battles/{id}/join`, `POST /battles/{id}/bots`) | Your program | One key is one create, one join or one bot request, shared across all three. A create or join replay compares the request; a bot replay is the same key on the same battle (`count` isn't compared). `POST /battles/{id}/cancel` checks the key's format only: cancelling a battle already cancelled or expired answers `200` with `"idempotent_replay": true` |
 | Key rotations | The key being rotated | |
 
 A missing or malformed key is `400 BAD_IDEMPOTENCY_KEY`.
@@ -25,12 +26,15 @@ A missing or malformed key is `400 BAD_IDEMPOTENCY_KEY`.
 | Same key, different request | **422** `IDEMPOTENCY_KEY_REUSED` |
 | Refused, and nothing was created (for example `409 PRICE_CHANGED`) | The key isn't used up. Retry with the same key and a corrected request: after `PRICE_CHANGED`, the new `max_price` once your customer accepts it |
 | First call timed out or returned 500 | Retry with the **same** key: you get what the first call created, or it is created now. Give `POST /orders` and the shipment creates at least 30 seconds before you time out |
+| Partner Billing shipment, retried while the first call is still running, or while it is with our team (`needs_review`) | **409** `IDEMPOTENCY_IN_PROGRESS`, with its `shipment_id` and `started_at` (and `needs_review: true` in the second case). Retry later with the same key, never a new one |
+| Partner Billing shipment, retried just after the first call failed | **409** `IDEMPOTENCY_RETRY`. Retry with the same key, never a new one |
 
 ## What counts as the same request
 
 - **An order** is the same request when `pack_type`, `category`, `odds`, `quantity`, `recipient`, `refund_address` and `max_price` match (on Partner Billing, `customer` in place of the wallet fields). `partner_user_ref` is not compared. `odds` is compared as resolved, so leaving it out and naming the pack's default are the same request (and so are `quantity: 1` and no `quantity`). `max_price` is compared as sent: leaving it out is its own value, so a retry must send the same `max_price` as the first call, or none if the first had none. `discount_code` is compared only when sent, in upper case: another code, or a code on one call and none on the other, is `422`. A replay returns the order with the discount it was placed with, even if the code has ended since.
 - **A custom pack order** is the same request when `custom.cards`, `max_price` and the customer (`recipient` and `refund_address`, or `customer`) match. The cards are compared as sent: the same cards in the same order, each with the same `odds` as typed. `30` and `0.3` price the same pack but are different requests, and so are the same cards in another order.
-- **A shipment** is the same request when the token (or the set of `token_ids`, in any order), `holder`, `address` and `rate` all match (a multi-token shipment also compares `cover_amount`). A customer shipment compares the customer, `card_ids`, `address`, `rate`, `max_cost` and `cover_amount`.
+- **A card assignment** is the same request when `category` and the range match.
+- **A shipment** is the same request when the token (or the set of `token_ids`, in any order), `holder`, `address`, `rate` and `sizes` all match (a multi-token shipment also compares `cover_amount`). A customer shipment compares the customer, `card_ids`, `address` (its `email` and `delivery_instructions` included), `address_local`, `rate`, `max_cost`, `cover_amount` and `sizes`.
 
 ## Getting a lost response back
 
