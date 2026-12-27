@@ -1,10 +1,10 @@
 ---
 title: "Assign a card"
-api: "POST /api/partner/v2/assignments"
+openapi: "POST /api/partner/v2/assignments"
 description: "Partner Billing: give a customer one card of a category, worth between min_value and max_value, charged to your statement."
 ---
 
-Scope: `nft:orders` · Rate limit: 30 a minute, shared with [Create an order](/partner-api/v2/endpoints/create-order), [Sell back a customer's card](/partner-api/v2/endpoints/sell-back-customer-card) and [Create a customer shipment](/partner-api/v2/endpoints/create-customer-shipment)
+Scope: `nft:orders` · Rate limit: 30 a minute, shared with [Create an order](/partner-api/v2/endpoints/create-order), [Sell back a customer's card](/partner-api/v2/endpoints/sell-back-customer-card), [Create a customer shipment](/partner-api/v2/endpoints/create-customer-shipment) and the other calls listed in [Request rate](/partner-api/v2/limits-and-compliance#request-rate)
 
 For [Partner Billing](/partner-api/v2/settlement) programs with card assignments turned on. See [Card assignments](/partner-api/v2/card-assignments) for how it works and what it costs.
 
@@ -13,25 +13,6 @@ We pick one in-stock card of `category` valued between `min_value` and `max_valu
 <Warning>
   Always send an `Idempotency-Key`, and reuse it when retrying. A retry returns the same card. See [Idempotency](/partner-api/v2/idempotency).
 </Warning>
-
-<ParamField header="Idempotency-Key" type="string" required>
-  Your own id for this assignment, 8-128 characters of `A-Z a-z 0-9 _ -`. It becomes the order's `order_id`.
-</ParamField>
-<ParamField body="customer" type="string" required>
-  Your own id for the customer: 1-128 characters of `A-Z a-z 0-9 _ . : -`.
-</ParamField>
-<ParamField body="category" type="string" required>
-  Where the card comes from: `pokemon`, `onepiece`, `sports`, `riftbound`, `watches` or `goods` (our streetwear). The four card categories include raw (ungraded) cards as well as graded ones; a raw card's `pull.category` is `singles`.
-</ParamField>
-<ParamField body="min_value" type="number" required>
-  The least the card may be worth, in dollars, up to 2 decimals. More than 0.
-</ParamField>
-<ParamField body="max_value" type="number" required>
-  The most the card may be worth, in dollars, up to 2 decimals. At least `min_value`, at most 1,000,000.
-</ParamField>
-<ParamField body="wait" type="boolean" default="true">
-  `false` answers at once with the order `accepted`, and `order.updated` follows when the card is in the vault.
-</ParamField>
 
 <RequestExample>
 ```bash
@@ -42,10 +23,6 @@ curl -X POST https://catchbackcards.com/api/partner/v2/assignments \
   -d '{ "customer": "player-123", "category": "pokemon", "min_value": 50, "max_value": 100 }'
 ```
 </RequestExample>
-
-## Response
-
-**201** with the order; **200** with `idempotent_replay: true` on a retry. The order is the same shape [Get an order](/partner-api/v2/endpoints/get-order) returns, with `pack_type` and `category` `"assignment"`, `odds: null`, and an `assignment` block echoing what you asked for. The card is in `pull`: its `category`, `name`, `value`, `image_url` and `sellback` offer (`rate` 1 = 100%, until `fresh_until`). A raw (ungraded) card's `pull.category` is `singles`, whichever card category you asked for; handle both.
 
 <ResponseExample>
 ```json
@@ -92,7 +69,8 @@ curl -X POST https://catchbackcards.com/api/partner/v2/assignments \
 |---|---|---|
 | `400` | `BAD_IDEMPOTENCY_KEY` | No `Idempotency-Key`, or not 8-128 characters of `A-Z a-z 0-9 _ -` |
 | `400` | `BAD_JSON` | The body isn't JSON |
-| `400` | `BAD_CUSTOMER` | `customer` is missing or malformed |
+| `400` | `BAD_WAIT` | `wait` isn't `true` or `false` |
+| `400` | `BAD_CUSTOMER` | `customer` is missing, or not 1-128 characters of `A-Z a-z 0-9 _ . : -`, or only dots, or starts with `pool:` or `wallet:` |
 | `400` | `BAD_ASSIGNMENT` | `category` is missing or not one of the list; `min_value` or `max_value` is missing, not a positive number, has more than 2 decimals, is over 1,000,000, or `min_value` is above `max_value` |
 | `402` | `CREDIT_LIMIT` | The card would take your statement past its credit limit |
 | `403` | `ASSIGNMENTS_NOT_ENABLED` | Your program isn't on Partner Billing, or card assignments aren't turned on for it |

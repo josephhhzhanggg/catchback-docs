@@ -1,6 +1,6 @@
 ---
 title: "Rotate your key"
-api: "POST /api/partner/v2/keys/rotate"
+openapi: "POST /api/partner/v2/keys/rotate"
 description: "Issue a replacement key for the same program, with the same scopes. The old key keeps working for 24 hours."
 ---
 
@@ -13,22 +13,6 @@ Issues a new key for the same program, with the same scopes. No body; an `Idempo
 - **A key is rotated once.** Rotating it again with a different `Idempotency-Key` is `409 ALREADY_ROTATED`, with the `successor`; rotate the new key next time.
 - **Your webhook moves with the rotation.** The new key takes over the old key's webhook (same URL, same secret), and the old key's stops, so deliveries never pause and you change nothing.
 - If you rotated because a key may have leaked, call [Revoke the previous key](/partner-api/v2/endpoints/revoke-previous-key) with the new key once every server uses it.
-
-<ParamField header="Idempotency-Key" type="string" required>
-  8-128 characters of `A-Za-z0-9_-`.
-</ParamField>
-
-## Response
-
-**201** (200 with `"idempotent_replay": true` on a replay).
-
-<ResponseField name="key" type="object">
-  The new key: `id`, `name`, `secret` (shown only here; it keeps your old key's prefix, `cb_live_` or `cb_test_`) and `created_at`.
-</ResponseField>
-<ResponseField name="previous_key" type="object">
-  The key you called with: `id` and `expires_at`, 24 hours from now.
-</ResponseField>
-<ResponseField name="idempotent_replay" type="boolean">Present and `true` on a replay.</ResponseField>
 
 ## Errors
 

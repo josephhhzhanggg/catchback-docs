@@ -1,18 +1,18 @@
 ---
 title: "Sell back a customer's card"
-api: "POST /api/partner/v2/customers/{customer}/cards/{card_id}/sellback"
+openapi: "POST /api/partner/v2/customers/{customer}/cards/{card_id}/sellback"
 description: "Partner Billing: sell one vault card back at its current offer, credited to your statement."
 ---
 
-Scope: `nft:orders` · Rate limit: 30 a minute, shared with [Create an order](/partner-api/v2/endpoints/create-order) and [Create a customer shipment](/partner-api/v2/endpoints/create-customer-shipment)
+Scope: `nft:orders` · Rate limit: 30 a minute, shared with [Create an order](/partner-api/v2/endpoints/create-order), [Create a customer shipment](/partner-api/v2/endpoints/create-customer-shipment), [Cancel a customer shipment](/partner-api/v2/endpoints/cancel-customer-shipment), [Assign a card](/partner-api/v2/endpoints/create-assignment), [Open a customer's reward pack](/partner-api/v2/endpoints/open-customer-reward-pack), [Set a customer's tier](/partner-api/v2/endpoints/set-customer-tier) and the battle `POST`s
 
 For [Partner Billing](/partner-api/v2/settlement) programs only; a Customer Wallets program gets `400 NOT_PARTNER_SETTLED` and sells back with a [quote and a burn](/partner-api/v2/sell-back).
 
 Sells the card at its current offer (the `sellback.amount` [Get a customer's vault](/partner-api/v2/endpoints/get-customer-vault) shows) and credits the payout to your statement. Nothing is paid out to the customer: you credit them your way.
 
-To pay exactly what your customer saw, read the card right before they confirm and send its `sellback.amount` as `expected_payout`: the sale then pays that amount or nothing, as a wallet quote does. See [Sell-back prices](/partner-api/v2/prices#sell-back-prices) for when an offer moves and which number to book.
+To pay exactly what your customer saw, read the card right before they confirm and send its `sellback.amount` as `expected_payout`: the sale then pays that amount or nothing, as a wallet quote does. See [Sell-back prices](/partner-api/v2/prices#sell-back-prices) for when an offer moves and which number to book. `min_payout` is the looser option: it refuses only a lower offer. Send neither and the card sells at whatever the offer is at that moment.
 
-A card sells once: a retry returns the first sale with `status: "already_sold"` and never sells or credits again. Retries sent at the same moment get the same answer: one sells, the rest return `already_sold`.
+A card sells once: a retry returns the first sale with `status: "already_sold"` and never sells or credits again. Retries sent at the same moment get the same answer: one sells, the rest return `already_sold`. A retry answers with the first sale as it was, whatever `expected_payout` or `min_payout` it sends, so book the `payout_amount` in the response (`201` when sold, `200` on `already_sold`) and key your ledger on `transaction_id`.
 
 A sold card goes back into the pack pool, so the same customer can pull it again. Send an `Idempotency-Key` (recommended) so a retry is always about the sale you meant:
 
@@ -21,52 +21,12 @@ A sold card goes back into the pack pool, so the same customer can pull it again
 
 Without either, a retry that arrives after a re-pull of the same card would sell the new pull.
 
-<ParamField header="Idempotency-Key" type="string">
-  Recommended. Your own id for this sell-back, 8-128 characters of `A-Z a-z 0-9 _ -`: a new one per sell-back, the same one on every retry of it. A retry with it returns the sale it made (`already_sold`), never a sale of a newer pull.
-</ParamField>
-<ParamField path="customer" type="string" required>
-  Your own id for the customer.
-</ParamField>
-<ParamField path="card_id" type="string" required>
-  A `card.id` from the customer's vault. A UUID matches in any case.
-</ParamField>
-<ParamField body="category" type="string">
-  The card's `category` from the vault. Only needed if the customer holds two cards with the same id in different catalogs; without it the one from the newest order is sold.
-</ParamField>
-<ParamField body="expected_payout" type="number">
-  The exact payout to accept, in dollars: the `sellback.amount` you showed your customer. If the current offer is different, lower or higher, the sale is refused with `409 PRICE_CHANGED` and nothing is sold. Can't be sent with `min_payout`.
-</ParamField>
-<ParamField body="min_payout" type="number">
-  The least to accept, in dollars. A lower current offer is refused with `409 PRICE_CHANGED` and nothing is sold; a higher one sells at the higher amount. Prefer `expected_payout`. Can't be sent with `expected_payout`.
-</ParamField>
-
-Send neither and the card sells at whatever the offer is at that moment.
-
-## Response
-
-**201** when sold; **200** with `status: "already_sold"` on a retry.
-
-A retry answers with the first sale as it was, whatever `expected_payout` or `min_payout` it sends, so book the `payout_amount` in the response and key your ledger on `transaction_id`.
-
-<ResponseField name="sellback" type="object">
-  <Expandable title="sellback">
-    <ResponseField name="status" type="string">`sold`, or `already_sold` (the first sale, unchanged).</ResponseField>
-    <ResponseField name="card_id" type="string" />
-    <ResponseField name="unit_id" type="string | null">The order unit (or battle) whose pull was sold: the vault card's `unit_id`. `null` only if no order of your program pulled it.</ResponseField>
-    <ResponseField name="transaction_id" type="string">The sale. The [statement](/partner-api/v2/endpoints/get-settlement) entry's `sellback_id`.</ResponseField>
-    <ResponseField name="payout_amount" type="number">Credited to your statement, in dollars. With `expected_payout` it is always the amount you sent. On `already_sold`, the first sale's amount.</ResponseField>
-    <ResponseField name="payout_rate" type="number | null">The rate paid (1 = 100%). Can be `null` on `already_sold`.</ResponseField>
-    <ResponseField name="on_statement" type="boolean">Whether the credit is on your statement yet. Rarely `false`, and then it is added within minutes and the `sellback.updated` [webhook](/partner-api/v2/webhooks#events) follows.</ResponseField>
-    <ResponseField name="statement_entry_id" type="string | null">The statement line for this sale: the entry's `id` in [Get your statement](/partner-api/v2/endpoints/get-settlement) and `statement_entry_id` in the `sellback.updated` webhook. `null` while `on_statement` is `false`.</ResponseField>
-  </Expandable>
-</ResponseField>
-
 ## Errors
 
 | Status | Code | When |
 |---|---|---|
 | `400` | `NOT_PARTNER_SETTLED` | Your program pays through customer wallets |
-| `400` | `BAD_CUSTOMER` | `customer` isn't 1-128 characters of `A-Z a-z 0-9 _ . : -`, or is only dots, or starts with `pool:` |
+| `400` | `BAD_CUSTOMER` | `customer` isn't 1-128 characters of `A-Z a-z 0-9 _ . : -`, or is only dots, or starts with `pool:` or `wallet:` |
 | `400` | `BAD_CARD` | `card_id` isn't 1-128 characters of `A-Z a-z 0-9 _ . : -` (a well-formed id not in the vault is `CARD_NOT_IN_VAULT`) |
 | `400` | `BAD_JSON` | The body isn't JSON |
 | `400` | `BAD_CATEGORY` | `category` isn't one of the catalogs |

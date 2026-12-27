@@ -1,18 +1,12 @@
 ---
 title: "Get your webhook"
-api: "GET /api/partner/v2/webhooks"
+openapi: "GET /api/partner/v2/webhooks"
 description: "This key's webhook, as a list of at most one. The secret is never returned."
 ---
 
 Scope: `nft:orders`
 
 Returns `{ "webhooks": [ { ...webhook } ] }`, or an empty list when none is set. The secret is never returned again.
-
-## Response
-
-<ResponseField name="webhooks" type="object[]">
-  At most one: `id`, `url`, `enabled`, `created_at` and `updated_at`.
-</ResponseField>
 
 ## Errors
 

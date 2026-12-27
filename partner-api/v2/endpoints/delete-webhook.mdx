@@ -1,20 +1,12 @@
 ---
 title: "Delete a webhook"
-api: "DELETE /api/partner/v2/webhooks/{id}"
+openapi: "DELETE /api/partner/v2/webhooks/{id}"
 description: "Remove your webhook and its secret, and stop every event not yet delivered."
 ---
 
 Scope: `nft:orders`
 
 Removes the webhook and its secret and stops every event not yet delivered. Register again to get a new secret.
-
-<ParamField path="id" type="string" required>
-  The webhook's `id`.
-</ParamField>
-
-## Response
-
-<ResponseField name="deleted" type="boolean">`true`.</ResponseField>
 
 ## Errors
 

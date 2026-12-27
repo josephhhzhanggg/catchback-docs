@@ -1,6 +1,6 @@
 ---
 title: "Token metadata"
-api: "GET /api/partner-nfts/metadata/{chainId}/{tokenId}"
+openapi: "GET /api/partner-nfts/metadata/{chainId}/{tokenId}"
 authMethod: "none"
 description: "A token's standard NFT metadata, which wallets and marketplaces read with no key. No prices."
 ---
@@ -18,23 +18,6 @@ Every token carries a standard metadata URL that wallets and marketplaces read w
 - It is cached for a few minutes.
 - A token whose mint hasn't been sent yet answers `404`.
 - A trailing `.json` on the last path segment is accepted.
-
-<ParamField path="chainId" type="string" required>
-  EVM: the numeric chain id of your mint chain, e.g. `196`.
-</ParamField>
-<ParamField path="tokenId" type="string" required>
-  EVM: the decimal `token_id`.
-</ParamField>
-
-## Response
-
-<ResponseField name="name" type="string">The item's name, with its grade where it has one, e.g. `Charizard ex 199/165 (PSA 10)`.</ResponseField>
-<ResponseField name="description" type="string" />
-<ResponseField name="image" type="string | null">The item's image.</ResponseField>
-<ResponseField name="external_url" type="string" />
-<ResponseField name="attributes" type="object[]">
-  `{ "trait_type", "value" }` pairs: `Category`, `Set`, `Year`, `Number`, `Grade`, `Cert`, `Language`, `Brand`, `Size` and `Condition` where the item has them, and `Status` (`Vaulted`, or `Redeemed` once burned).
-</ResponseField>
 
 ## Errors
 

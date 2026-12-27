@@ -1,6 +1,6 @@
 ---
 title: "Get an order"
-api: "GET /api/partner/v2/orders/{id}"
+openapi: "GET /api/partner/v2/orders/{id}"
 description: "One order, or a multi-pack order with its units, by our id or your Idempotency-Key."
 ---
 
@@ -9,47 +9,6 @@ Scope: `nft:orders`
 Returns `{ "order": { ... } }`. After a lost response, this is how you find out how an order ended.
 
 While the order is still moving, the response carries a `Retry-After` header: the seconds to wait before asking again (`5`, `10` or `30`, by the order's age; `30` while `awaiting_payment`; none once it is final). Follow it, or better, use the [webhook](/partner-api/v2/webhooks). See [Follow `Retry-After`](/partner-api/v2/webhooks#follow-retry-after).
-
-<ParamField path="id" type="string" required>
-  The order's `id`, or the `Idempotency-Key` you sent, in any shape (a key that looks like a UUID works too; if it ever equals one of our order ids, our id wins). A multi-pack order's `id` or key returns the whole order with its `units`; one unit's `id` returns that unit.
-</ParamField>
-
-## Response
-
-<ResponseField name="order" type="object">
-  <Expandable title="order">
-    <ResponseField name="order_id" type="string">Your `Idempotency-Key`.</ResponseField>
-    <ResponseField name="id" type="string">Our id.</ResponseField>
-    <ResponseField name="status" type="string">See order statuses on the [Customer Wallets](/partner-api/v2/orders#order-statuses-customer-wallets) and the [Partner Billing](/partner-api/v2/orders#order-statuses-partner-billing). A multi-pack order adds `processing` and `completed`.</ResponseField>
-    <ResponseField name="pack_type" type="string" />
-    <ResponseField name="category" type="string" />
-    <ResponseField name="odds" type="string | null">The odds the pack is opened at: `standard`, `hot`, `chill`, `fifty_fifty` or `classic` (on a classic-only pack, or on any pack before December 4, 2026). Null on a [custom pack](/partner-api/v2/custom-packs), which has a `custom` block instead.</ResponseField>
-    <ResponseField name="price" type="number">What CatchBack is paid, in dollars: the customer's payment on Customer Wallets (after any discount code), your statement entry (the full price) on Partner Billing. On a multi-pack order, the total; `unit_price` is one pack.</ResponseField>
-    <ResponseField name="list_price" type="number">The pack's catalog price.</ResponseField>
-    <ResponseField name="discount" type="number">What your [discount code](/partner-api/v2/discount-codes) took off; `0` without one.</ResponseField>
-    <ResponseField name="customer_price" type="number">`list_price - discount`: what your customer pays.</ResponseField>
-    <ResponseField name="discount_code" type="string | null">Your code, or `null`.</ResponseField>
-    <ResponseField name="recipient" type="string | null">Null on a [Partner Billing](/partner-api/v2/settlement) program.</ResponseField>
-    <ResponseField name="mint_chain" type="string | null">Null on a Partner Billing program.</ResponseField>
-    <ResponseField name="paid_at" type="string | null" />
-    <ResponseField name="custody" type="string">`wallet` (the item mints as an NFT to `recipient`) or `vault` (Partner Billing: the card stays in the `customer`'s CatchBack vault, and the order ends `in_vault` instead of `minted`). On a multi-pack order, on each unit.</ResponseField>
-    <ResponseField name="customer" type="string">Only when `custody` is `vault`: the customer, by your own id.</ResponseField>
-    <ResponseField name="reward_pack_id" type="string">Only on an order that opened a customer's reward pack ([Open a customer's reward pack](/partner-api/v2/endpoints/open-customer-reward-pack)): the pack's `pack_id`. Its `order_id` is `reward_` and 32 hex characters.</ResponseField>
-    <ResponseField name="pull" type="object | null">
-      Set once the pack opens: `card_id`, `category` (the pack's category, `singles` for a raw single, or `sealed` for a sealed consolation item, which is never minted or vaulted as a card), `name`, `value` (the item's value when it was pulled; it anchors the [sell-back offer](/partner-api/v2/sell-back)) and `pulled_at`. On a Partner Billing program, while the customer holds the card, also `image_url` and `sellback` (`amount`, `rate`, `fresh`, `fresh_until`, `locked_until`), as [their vault](/partner-api/v2/endpoints/get-customer-vault) lists them; both are left out once the card was sold back, shipped or pulled again on a newer order. Also on Partner Billing, a card pull of an order `in_vault` has `held`: `true` while it is the card the customer holds, `false` once it was sold back, shipped or pulled again. The order stays `in_vault` either way, so `held` says what the customer still holds.
-    </ResponseField>
-    <ResponseField name="token" type="object | null">
-      Always null when `custody` is `vault`. Set once the mint is reserved: `chain`, `contract` (on a Solana program, `collection` and `asset` instead), `token_id`, `status` and `tx`. `status` is `pending` (reserved, not sent), `submitted`, `confirmed`, `failed` (being retried), or `burned` once the token has been sold back or shipped.
-    </ResponseField>
-    <ResponseField name="failure_reason" type="string | null">Why an order is `mint_failed`, `expired`, `refund_due` or `refunded`; otherwise null. A refunded pack carries a fixed code such as `PACK_UNAVAILABLE` or `OPEN_FAILED`: see [Why a pack was refunded](/partner-api/v2/orders#why-a-pack-was-refunded).</ResponseField>
-    <ResponseField name="created_at" type="string" />
-    <ResponseField name="quantity" type="integer">Multi-pack orders only.</ResponseField>
-    <ResponseField name="unit_price" type="number">Multi-pack orders only.</ResponseField>
-    <ResponseField name="units" type="object[]">Multi-pack orders only: each unit in the single-order shape plus `batch_id` and `unit` (1 to `quantity`), with its own `pull` and `token`.</ResponseField>
-    <ResponseField name="batch_id" type="string">On a unit only: the multi-pack order's `id`.</ResponseField>
-    <ResponseField name="unit" type="integer">On a unit only: its number, 1 to `quantity`.</ResponseField>
-  </Expandable>
-</ResponseField>
 
 This response never includes the `payment` object: replay [Create an order](/partner-api/v2/endpoints/create-order) with the same `Idempotency-Key` to get it back.
 
@@ -77,6 +36,10 @@ curl https://sandbox.catchbackcards.com/api/partner/v2/orders/ord-7f3a9c21 \
     "category": "pokemon",
     "odds": "standard",
     "price": 25,
+    "list_price": 25,
+    "discount": 0,
+    "customer_price": 25,
+    "discount_code": null,
     "recipient": "0x8f3c...e21a",
     "mint_chain": "evm:8453",
     "paid_at": "2026-11-16T18:04:40.002Z",

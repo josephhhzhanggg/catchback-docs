@@ -1,0 +1,47 @@
+# Checks every pull request (and main) before Mintlify publishes it.
+#
+#   check-openapi.mjs  keep-out terms in the spec and the Partner API pages; no live calls from the docs site
+#   check-errors.mjs   errors.mdx, the spec's ErrorCode enum and CatchBack's error catalog and refund reasons agree,
+#                      and pages name only real codes. CatchBack is private: set the CATCHBACK_READ_TOKEN secret (a
+#                      read-only token for josephhhzhanggg/CatchBack). Without it, the CatchBack half is skipped with
+#                      a warning; the rest still runs.
+#   Redocly lint       the spec is valid OpenAPI 3.1 (warnings don't fail)
+#   mint               Mintlify can load the spec and build every page from it, and no internal link is broken
+name: Docs checks
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: Keep-out terms and live calls
+        run: node scripts/check-openapi.mjs
+
+      - name: Error codes
+        env:
+          CATCHBACK_TOKEN: ${{ secrets.CATCHBACK_READ_TOKEN }}
+        run: node scripts/check-errors.mjs
+
+      - name: Redocly lint
+        run: npx --yes @redocly/cli@2.99.0 lint partner-api/v2/openapi.yaml
+
+      # validate supersedes openapi-check: it also builds every page, including those rendered from the spec.
+      - name: Mintlify validate
+        run: npx --yes mint@4.3.206 validate
+
+      - name: Mintlify broken links
+        run: npx --yes mint@4.3.206 broken-links

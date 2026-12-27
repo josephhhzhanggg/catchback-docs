@@ -1,25 +1,12 @@
 ---
 title: "Test a webhook"
-api: "POST /api/partner/v2/webhooks/{id}/test"
+openapi: "POST /api/partner/v2/webhooks/{id}/test"
 description: "Send one signed ping event to your URL now, with no retry, and see how your receiver answered."
 ---
 
 Scope: `nft:orders`
 
 Sends one signed `ping` event (`data: { "webhook_id": "<id>" }`) to your URL right now, with no retry, and answers how your receiver responded. Use it to check your signature verification before go-live.
-
-<ParamField path="id" type="string" required>
-  The webhook's `id`.
-</ParamField>
-
-## Response
-
-<ResponseField name="event_id" type="string">The `ping` event's `id`.</ResponseField>
-<ResponseField name="delivered" type="boolean">True when your receiver answered `2xx`.</ResponseField>
-<ResponseField name="response_status" type="integer | null">Your status code, or null when there was none.</ResponseField>
-<ResponseField name="error" type="string | null">
-  On a failure, a short reason: `http_<status>`, `redirect_refused`, `timeout`, `dns_failed`, `connect_failed`, `blocked_address`, `invalid_url`, or `relay_failed` (a fault on our side: send the test again). The `ping` is sent once, with no retry.
-</ResponseField>
 
 ## Errors
 

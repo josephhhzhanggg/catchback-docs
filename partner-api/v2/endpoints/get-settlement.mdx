@@ -1,6 +1,6 @@
 ---
 title: "Get your statement"
-api: "GET /api/partner/v2/settlement"
+openapi: "GET /api/partner/v2/settlement"
 description: "Partner Billing: what you owe against your credit limit, your daily limits, and one month or week of statement entries."
 ---
 
@@ -11,68 +11,6 @@ For [Partner Billing](/partner-api/v2/settlement) programs only; a Customer Wall
 What you owe now against your credit limit, your daily limits, and one period of your statement (a UTC month or an ISO week): what was owed at its start and end, a total per kind, and its entries, newest first, each naming the customer by your own id. A positive `amount` adds to what you owe; a negative one takes from it. Your revenue share is netted on the statement.
 Your credit limit, daily limits and settlement cadence (monthly or weekly) are set by CatchBack.
 On weekly settlement a closed week or month also has its `reconciliation`: what you owed at the close, and any payout CatchBack owes you for it. See [Monthly or weekly settlement](/partner-api/v2/settlement#monthly-or-weekly-settlement).
-
-<ParamField query="period" type="string">
-  A UTC month, `YYYY-MM`, or an ISO week, `YYYY-Www` (Monday 00:00 UTC to the next Monday 00:00 UTC, for example `2026-W49`). Either kind works on either cadence. Default: the current period of your `cadence`, the current month on monthly settlement or the current week on weekly settlement.
-</ParamField>
-<ParamField query="limit" type="integer" default="50">
-  Entries per page, 1-100.
-</ParamField>
-<ParamField query="cursor" type="string">
-  The `next_cursor` of the previous page. Opaque: pass it back unchanged.
-</ParamField>
-
-## Response
-
-<ResponseField name="owed" type="number">What you owe now, in dollars: the sum of the statement's entries. `available` and the credit limit go by it.</ResponseField>
-<ResponseField name="share_pending" type="number">The revenue share you have earned that is not on the statement yet. It is credited when the period closes.</ResponseField>
-<ResponseField name="owed_after_share" type="number">`owed` less `share_pending`: what you would owe if the period closed now.</ResponseField>
-<ResponseField name="credit_limit" type="number">The most you may owe. An order or shipment past it is refused with `402 CREDIT_LIMIT`.</ResponseField>
-<ResponseField name="available" type="number">`credit_limit` less `owed`, never below 0.</ResponseField>
-<ResponseField name="customer_daily_limit" type="number">The most one customer may spend on orders a UTC day.</ResponseField>
-<ResponseField name="daily_limit" type="number | null">The most your program may spend on orders a UTC day; null for none.</ResponseField>
-<ResponseField name="cadence" type="string">How your program settles: `monthly` (the default) or `weekly`. Set by CatchBack.</ResponseField>
-<ResponseField name="period" type="object">
-  <Expandable title="period">
-    <ResponseField name="month" type="string">`YYYY-MM`, on a month. A week has `week` instead.</ResponseField>
-    <ResponseField name="week" type="string">`YYYY-Www`, on a week. A month has `month` instead.</ResponseField>
-    <ResponseField name="from" type="string">The period's start (UTC), inclusive.</ResponseField>
-    <ResponseField name="to" type="string">The next period's start, exclusive.</ResponseField>
-    <ResponseField name="opening_balance" type="number">What you owed at `from`.</ResponseField>
-    <ResponseField name="closing_balance" type="number">What you owed at `to`, or now for the current period.</ResponseField>
-    <ResponseField name="totals" type="object">Per kind with entries in the period: `amount` (their sum) and `entries` (how many).</ResponseField>
-    <ResponseField name="reconciliation" type="object | null">
-      Weekly settlement: the period's close, written minutes after it ends. `null` while the period is open, for a period that ended before your program settled weekly, and always on monthly settlement.
-      <Expandable title="reconciliation">
-        <ResponseField name="closed_at" type="string">When the period ended.</ResponseField>
-        <ResponseField name="balance" type="number">What you owed at `closed_at`: positive when you owe us, negative when the balance is in your favour. It counts the revenue share you had earned by then, even where its entry is credited later.</ResponseField>
-        <ResponseField name="payout_due" type="object | null">What CatchBack owes you for this close: `amount`, and `due_by`, the last day it is due (a UTC date, `YYYY-MM-DD`). Set when the balance was more than USD 100,000 in your favour at a week's close, or in your favour at all at a month's end; `null` otherwise. CatchBack's payment shows as a `payment` entry.</ResponseField>
-      </Expandable>
-    </ResponseField>
-  </Expandable>
-</ResponseField>
-<ResponseField name="entries" type="object[]">
-  The period's entries, newest first.
-  <Expandable title="entry">
-    <ResponseField name="id" type="string" />
-    <ResponseField name="kind" type="string">`order`, `reward_order` (a customer's [reward pack](/partner-api/v2/rewards) you opened), `order_refund`, `shipping`, `shipping_refund`, `sellback`, `battle_seat` (a [battle](/partner-api/v2/battles) seat, at the seat price), `battle_seat_refund` (a seat handed back: the battle was cancelled, expired or voided), `battle_tie` (a tied seat's share of the other seats' cards, credited), `revenue_share`, `payment` or `adjustment`.</ResponseField>
-    <ResponseField name="amount" type="number">Positive adds to what you owe; negative takes from it.</ResponseField>
-    <ResponseField name="created_at" type="string" />
-    <ResponseField name="customer" type="string | null">The customer, by your own id; null on an entry that isn't a customer's.</ResponseField>
-    <ResponseField name="order_id" type="string | null">On `order`, `reward_order` and `order_refund`: our order `id` (the order's `id`, not its `order_id`, which is your Idempotency-Key). A multi-pack order has one entry per pack, each with that unit's `id`; the unit's `batch_id` is the order's `id`.</ResponseField>
-    <ResponseField name="pack_type" type="string">On `order`, `reward_order` and `order_refund`: the pack (on `reward_order`, the reward pack opened).</ResponseField>
-    <ResponseField name="idempotency_key" type="string">On `order`, `reward_order` and `order_refund`: your own order id, the Idempotency-Key you sent (the order's `order_id`).</ResponseField>
-    <ResponseField name="card_id" type="string">On `sellback`: the card sold.</ResponseField>
-    <ResponseField name="sellback_id" type="string">On `sellback`: the sale's `transaction_id`.</ResponseField>
-    <ResponseField name="shipment_id" type="string">On `shipping` and `shipping_refund`: the customer shipment's `id`.</ResponseField>
-    <ResponseField name="reason" type="string | null">On `order_refund` and `shipping_refund`: why (`partner_cancelled` for a shipment you [cancelled](/partner-api/v2/endpoints/cancel-customer-shipment)).</ResponseField>
-    <ResponseField name="battle_id" type="string | null">On `battle_seat`, `battle_seat_refund` and `battle_tie`: the battle's `id`. `order_id` is null on these.</ResponseField>
-    <ResponseField name="seat" type="integer | null">On the battle entries: the seat, 0-based.</ResponseField>
-    <ResponseField name="period" type="string | null">On `revenue_share`: the month (`YYYY-MM`) or week (`YYYY-Www`) it is for.</ResponseField>
-    <ResponseField name="note" type="string | null">On `payment` and `adjustment`: what it is for. A `payment` is positive when CatchBack paid you and negative when you paid us. An `adjustment` is a correction we make, such as a claim payout, the postage to return or re-ship an undeliverable parcel, or a goodwill credit.</ResponseField>
-  </Expandable>
-</ResponseField>
-<ResponseField name="next_cursor" type="string | null">Null on the last page.</ResponseField>
 
 ## Errors
 
@@ -125,6 +63,8 @@ curl "https://sandbox.catchbackcards.com/api/partner/v2/settlement?period=2026-1
 ```json 200 (weekly)
 {
   "owed": 210,
+  "share_pending": 0,
+  "owed_after_share": 210,
   "credit_limit": 10000,
   "available": 9790,
   "customer_daily_limit": 500,

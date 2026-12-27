@@ -1,6 +1,6 @@
 ---
 title: "Get your leaderboard"
-api: "GET /api/partner/v2/leaderboard"
+openapi: "GET /api/partner/v2/leaderboard"
 description: "Partner Billing: your own customers ranked by the XP they earned in one UTC month, or CatchBack's monthly board shared with your customers."
 ---
 
@@ -16,42 +16,6 @@ For [Partner Billing](/partner-api/v2/settlement) programs; a Customer Wallets p
 Your customers, best first, by the XP their orders earned in one calendar month (UTC), boosted XP included. Only your own customers appear; CatchBack's players and other partners' customers never do. Tier lifts and reward packs add no XP. Equal XP: whoever reached it first ranks higher, so every rank is distinct. A customer who is self-excluded or banned isn't ranked.
 
 A month reads `open` until 10 minutes after it ends, then `closed`. The 10 minutes let a pack opened at 23:59:59 count. A closed month never changes, so pay prizes from it once it reads `closed`. Prizes aren't paid through the API.
-
-<ParamField query="period" type="string">
-  A month, `YYYY-MM` (UTC), from `2026-12` to the current month. Default: the current month.
-</ParamField>
-<ParamField query="limit" type="integer" default="25">
-  How many of the top to return, 1-100.
-</ParamField>
-<ParamField query="customer" type="string">
-  One of your customers, by your own id, to also return that customer's own place, whether or not they are in the top. 1-128 characters of `A-Z a-z 0-9 _ . : -`, not dots alone, and not starting with `pool:`, as on [Create an order](/partner-api/v2/endpoints/create-order).
-</ParamField>
-
-## Response
-
-<ResponseField name="leaderboard" type="object">
-  <Expandable title="leaderboard">
-    <ResponseField name="board" type="string">`own` here; `shared` for the [shared board](#shared-board).</ResponseField>
-    <ResponseField name="period" type="string">The month, `YYYY-MM`.</ResponseField>
-    <ResponseField name="starts_at" type="string">The month's start (UTC), inclusive.</ResponseField>
-    <ResponseField name="ends_at" type="string">The next month's start, exclusive.</ResponseField>
-    <ResponseField name="status" type="string">`open` until 10 minutes after `ends_at`, then `closed`. A closed month never changes.</ResponseField>
-    <ResponseField name="total_customers" type="integer">How many of your customers earned XP that month and are ranked.</ResponseField>
-    <ResponseField name="xp_boost" type="object | null">Your program's XP boost, as in [Get a customer's rewards](/partner-api/v2/endpoints/get-customer-rewards): `multiplier`, `starts_at`, `ends_at` and `active`. Null when there is none or it has ended.</ResponseField>
-    <ResponseField name="entries" type="object[]">
-      The top `limit` customers, best first.
-      <Expandable title="entry">
-        <ResponseField name="rank" type="integer">1 for the top.</ResponseField>
-        <ResponseField name="customer" type="string">Your own id for the customer.</ResponseField>
-        <ResponseField name="xp" type="number">XP earned that month, boosted XP included.</ResponseField>
-        <ResponseField name="tier" type="object | null">The customer's lifetime tier: `id`, `name` and `xp` (the tier's floor). Null below Bronze.</ResponseField>
-      </Expandable>
-    </ResponseField>
-    <ResponseField name="customer" type="object">
-      Only when you sent `customer`: that customer's place, as an entry. A customer who isn't ranked that month (no XP, or barred from opening packs) gets `{ "rank": null, "customer": "<your id>", "xp": 0, "tier": null }`.
-    </ResponseField>
-  </Expandable>
-</ResponseField>
 
 The top of an open month can be up to 15 seconds behind. A customer's own place (`customer`) is read live.
 
@@ -95,7 +59,7 @@ When your program shares CatchBack's monthly leaderboard, the same request retur
 | `400` | `NOT_PARTNER_SETTLED` | Your program pays through customer wallets |
 | `400` | `BAD_PERIOD` | `period` isn't `YYYY-MM`, or is before `2026-12` or after the current month |
 | `400` | `BAD_LIMIT` | `limit` isn't 1-100 |
-| `400` | `BAD_CUSTOMER` | `customer` isn't 1-128 characters of `A-Z a-z 0-9 _ . : -`, or is only dots, or starts with `pool:` |
+| `400` | `BAD_CUSTOMER` | `customer` isn't 1-128 characters of `A-Z a-z 0-9 _ . : -`, or is only dots, or starts with `pool:` or `wallet:` |
 | `403` | `REWARDS_NOT_ENABLED` | Own board only: rewards aren't turned on for your program. Ask your CatchBack contact |
 
 <RequestExample>

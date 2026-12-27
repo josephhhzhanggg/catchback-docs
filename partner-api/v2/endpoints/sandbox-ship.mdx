@@ -1,7 +1,7 @@
 ---
 title: "Move a shipment along"
 sidebarTitle: "Simulate shipping"
-api: "POST /api/partner/v2/sandbox/shipments/{id}"
+openapi: "POST /api/partner/v2/sandbox/shipments/{id}"
 description: "Sandbox only: play our shipping team and the carrier through every shipment status and tracking detail, so you can build and test your tracking screens. Shipments also move along on their own."
 ---
 
@@ -39,23 +39,6 @@ Which of these send `shipment.updated`, and how each looks to you, is in [Shipme
 <Note>
 You don't have to call this. The sandbox also moves every created shipment along on its own: about **1 hour** after it is created it is marked `shipped`, and about **3 hours** after it shipped `delivered`, sending the webhook each time, just as a real shipment would. Call this endpoint to get there sooner, or to reach any other status or tracking detail, which only happen when you ask for them.
 </Note>
-
-<ParamField path="id" type="string" required>
-  A `shipment_id` or a `quote_id`. On a Partner Billing program, a customer shipment's `id` or the `Idempotency-Key` you created it with.
-</ParamField>
-<ParamField body="status" type="string" required>
-  `shipped`, `delivered`, `returned`, `exception`, `out_for_delivery`, `delayed`, `delivery_exception`, `needs_review` or `cancelled` (the last two on Partner Billing only).
-</ParamField>
-<ParamField body="exception_reason" type="string">
-  With `exception` or `delivery_exception` only: `delivery_attempted`, `notice_left`, `address_issue`, `location_inaccessible`, `package_lost`, `package_undeliverable`, `package_unclaimed`, `package_disposed` or `return_to_sender`. It comes back as the shipment's `exception_reason`.
-</ParamField>
-
-## Response
-
-<ResponseField name="ok" type="boolean">`true`.</ResponseField>
-<ResponseField name="status" type="string">The step taken.</ResponseField>
-<ResponseField name="replay" type="boolean">Present and `true` when the shipment was already there; nothing changed.</ResponseField>
-<ResponseField name="webhooks" type="object">The webhook deliveries this call made.</ResponseField>
 
 ## Errors
 

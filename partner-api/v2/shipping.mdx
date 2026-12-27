@@ -211,7 +211,7 @@ Every burn must come from the wallet named in the shipment (`holder`): sent by i
 If not every token was burned within the 24 hours, the shipment shows `status: "expired"`, with no `burn` on the tokens still unburned. [`POST /shipments/{id}/renew`](/partner-api/v2/endpoints/renew-shipment) gives the unburned tokens a new 24-hour window under the same `quote_id`s; the shipping already paid still counts.
 
 - A window that is still open is returned unchanged with `renewed: false`.
-- **If a multi-token shipment's window lapses and it isn't renewed,** it closes **24 hours after `expires_at`**: the tokens already burned ship, and the rest are `dropped`. A dropped token was never burned, so it stays in the holder's wallet, live; ship it later in a new shipment. The shipment's `status` becomes `partially_redeemed`.
+- **If a multi-token shipment's window lapses and it isn't renewed,** it closes **24 hours after `expires_at`**: the tokens already burned ship, and the rest are `dropped`. A token dropped this way was never burned, so it stays in the holder's wallet, live; ship it later in a new shipment. The shipment's `status` becomes `partially_redeemed`. A paid box whose last unburned token is burned another way (such as a sell-back) ships at once as `partially_redeemed` too, without that token.
 - A one-token shipment renews the same way (`{id}` is its `quote_id`); it never closes by itself.
 - **A burn window lapsing sends no webhook.** Watch `expires_at` and renew.
 
@@ -235,11 +235,11 @@ These are the **Customer Wallets**'s statuses, sent as `nft_shipment.updated`. O
 | `ready` | Burn it with `burn` |
 | `expired` | Its burn window lapsed: renew the shipment |
 | `redeemed` | Burned; it ships in the box |
-| `dropped` | Not burned before the shipment closed; still in the holder's wallet |
+| `dropped` | Left out of the box: not burned before the shipment closed (still live in the holder's wallet), or burned another way first, such as a sell-back |
 
 | `fulfilment.status` | Meaning |
 |---|---|
-| `null` (no `fulfilment`) | Not every burn seen yet |
+| `null` (no `fulfilment`) | Still waiting for burns: not every token is burned yet and the shipment hasn't closed |
 | `pending` | Burns seen; the shipping order is being created (retried automatically) |
 | `processing` | With our shipping team, being packed |
 | `shipped` | On its way: `carrier`, `service`, `tracking_number`, `tracking_url`, `shipped_at` and `expected_delivery` are set |
@@ -294,5 +294,7 @@ A token with a paid shipment waiting for its burn can't be sold back or shipped 
 ## A payment that opens nothing
 
 A shipment shows `payment_refund_due: true` when a payment arrived but opened no burn: a one-token shipment paid more than 1% short, a token that already had another paid shipment, or a token burned another way before the payment landed. Nothing ships on it, and CatchBack refunds it.
+
+On a multi-token shipment it is also `true` after payment when every token in the box was burned another way (nothing ships, and the payment is refunded), or when the box lost a token burned another way (the rest ship, and that token's share of the processing fee is refunded).
 
 A refusal about particular tokens lists them in `token_ids`.

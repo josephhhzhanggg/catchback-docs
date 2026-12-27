@@ -1,6 +1,6 @@
 ---
 title: "Burn without gas"
-api: "POST /api/partner/v2/tokens/{tokenId}/burn"
+openapi: "POST /api/partner/v2/tokens/{tokenId}/burn"
 description: "EVM only. The holder signs the quote instead of sending a transaction; we send the burn and pay its gas."
 ---
 
@@ -18,26 +18,6 @@ How the holder signs: [Sell-back](/partner-api/v2/sell-back#evm-without-gas).
 - One send per quote: a repeat call returns the first `tx_hash` and sends nothing, also after the burn is final. While the first send is still in flight it answers `RELAY_IN_PROGRESS`.
 - One burn per token: while a burn with another of the token's quotes is in flight, or once it has landed, the call answers `TOKEN_BURNED`. When a burn is recorded, the token's other unpaid quotes (outside a multi-token shipment) expire.
 - While the token has a paid shipment waiting for its burn, only that shipment's burn goes; any other quote answers `TOKEN_IN_SHIPMENT`.
-
-<ParamField path="tokenId" type="string" required>
-  The token's decimal `token_id`.
-</ParamField>
-<ParamField body="quote_id" type="string" required>
-  The quote to burn with: a sell-back `quote_id`, or the token's `quote_id` in a paid shipment. (It's `quoteId` inside the signed quote tuple; same value.) A repeat call for a quote this endpoint already burned returns that burn's `tx_hash` and sends nothing, once the holder's signature checks out again (`BAD_HOLDER_SIGNATURE` otherwise). A quote burned some other way, such as the holder sending `burnWithQuote` itself, answers `409 QUOTE_USED`.
-</ParamField>
-<ParamField body="permit_signature" type="string">
-  For a one-tap shipment only, instead of `holder_signature`: the holder's EIP-712 signature over the shipment's `payment.sign`, `0x` hex.
-</ParamField>
-<ParamField body="holder_signature" type="string">
-  The holder's EIP-712 signature over the quote exactly as returned, `0x` hex. `0x` alone for a contract wallet that approved it on chain.
-</ParamField>
-
-## Response
-
-**202.** The burn is sent, not yet final. Follow the quote ([Get a quote](/partner-api/v2/endpoints/get-quote), the `sellback.updated` webhook) or the shipment as usual.
-
-<ResponseField name="quote_id" type="string" />
-<ResponseField name="tx_hash" type="string">The burn transaction on the mint chain.</ResponseField>
 
 ## Errors
 

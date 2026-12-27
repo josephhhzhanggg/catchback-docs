@@ -119,7 +119,7 @@ The errors every endpoint can return before it does anything else (`401`, `403`,
 | `NOT_PARTNER_SETTLED` | `400` | customer tools, settlement, orders, leaderboard, shipment changes, reward pack grants, battles | Your program is on Customer Wallets: use the token endpoints, and send `recipient` (not `customer`) on an order |
 | `CRYPTO_WALLET_MODEL_ONLY` | `400` | wallet tokens, token GET, quote, quote list and GET, burn, every shipment and token-shipment endpoint | Partner Billing: your program has no wallets or tokens; use the `/customers/{customer}` endpoints |
 | `WALLET_FIELDS_NOT_ACCEPTED` | `400` | orders, customer shipments and estimates | Partner Billing: a wallet field (`recipient`, `refund_address`, `partner_user_ref`, `holder`, `payout_chain` or `payout_address`) was sent; `fields` lists them. Send `customer` only |
-| `BAD_CUSTOMER` | `400` | orders, customer tools, battles (create, join, the list's `customer`) | `customer` missing, only dots, starting with `pool:`, or not 1-128 characters of `A-Z a-z 0-9 _ . : -` |
+| `BAD_CUSTOMER` | `400` | orders, customer tools, battles (create, join, the list's `customer`) | `customer` missing, only dots, starting with `pool:` or `wallet:`, or not 1-128 characters of `A-Z a-z 0-9 _ . : -` |
 | `CUSTOMER_NOT_FOUND` | `404` | customer tools | No customer with that id has bought from your program |
 | `CUSTOMER_BLOCKED` | `403` | orders, customer shipments, reward pack open, battle create, join | We can't sell to, ship for, seat, or open reward packs for this customer. Don't retry. On a reward pack, the pack stays unopened |
 | `CUSTOMER_UNAVAILABLE` | `403` | customer shipments | This customer's account is unavailable |

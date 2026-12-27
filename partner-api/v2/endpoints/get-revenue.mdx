@@ -1,6 +1,6 @@
 ---
 title: "Get your revenue statement"
-api: "GET /api/partner/v2/revenue"
+openapi: "GET /api/partner/v2/revenue"
 description: "Your revenue share, month by month (and week by week on weekly settlement): one period, or the last 12."
 ---
 
@@ -10,56 +10,6 @@ Your revenue share, month by month: one month with `period`, or the last 12 mont
 A [Partner Billing](/partner-api/v2/settlement#monthly-or-weekly-settlement) program on weekly settlement also gets its ISO weeks in `weeks`.
 
 **The standard share is 3% of every pack opening.** Premier partners earn more. `share_pct` is the rate that applies to you.
-
-<ParamField query="period" type="string">
-  A month, `YYYY-MM`. Without it, the last 12 months.
-  On weekly settlement it may also be an ISO week, `YYYY-Www` (for example `2026-W49`): `weeks` then holds that week and `months` the month its Monday falls in. A week on a program that settles monthly is `400 BAD_PERIOD`.
-</ParamField>
-
-## Response
-
-<ResponseField name="program" type="string">Your program.</ResponseField>
-<ResponseField name="currency" type="string">`USD`.</ResponseField>
-<ResponseField name="cadence" type="string">`monthly`, or `weekly` for a Partner Billing program on weekly settlement.</ResponseField>
-<ResponseField name="months" type="object[]">
-  <Expandable title="month">
-    <ResponseField name="period" type="string">`YYYY-MM`.</ResponseField>
-    <ResponseField name="orders" type="integer">Packs paid that month. Reward packs you open for customers are in `reward_orders` instead.</ResponseField>
-    <ResponseField name="gmv" type="number">Their list price: a pack sold with your [discount code](/partner-api/v2/discount-codes) counts at its full price.</ResponseField>
-    <ResponseField name="share_pct" type="number">Your share rate.</ResponseField>
-    <ResponseField name="share_amount" type="number">What it earned on `gmv`.</ResponseField>
-    <ResponseField name="refunds" type="object">Refunds that month: `count`, their price (`gmv`), and the share they take back (`share_amount`).</ResponseField>
-    <ResponseField name="discounts" type="object">Customer Wallets: packs sold with your discount codes that month, net of refunded ones (`count`), and the total discount (`amount`), which you pay out of your share. Always 0 on Partner Billing, where your statement already charged the full price.</ResponseField>
-    <ResponseField name="reward_orders" type="object">Partner Billing with [customer rewards](/partner-api/v2/rewards): reward packs opened that month (`count`), their price (`gmv`), and those refunded (`refunds`: `count`, `gmv`). They are on your statement as `reward_order` and earn no share, so they are not in `orders` or `gmv`. Always 0 otherwise.</ResponseField>
-    <ResponseField name="net_gmv" type="number">After refunds. On Partner Billing `net_gmv` × `share_pct` is `net_share`, within a few cents (each order's share is rounded to the cent).</ResponseField>
-    <ResponseField name="net_share" type="number">The month's share after refunds and discounts.</ResponseField>
-    <ResponseField name="carried_in" type="number">What you still owed from earlier months (0, or negative): discounts that were more than an earlier month's share.</ResponseField>
-    <ResponseField name="payable" type="number">`net_share + carried_in`. Positive: what we pay you for the month. Negative: what you owe; nothing is paid, and it becomes the next month's `carried_in`.</ResponseField>
-    <ResponseField name="payout" type="object">
-      `status`: `open` (the month is still running), `due` (closed, `payable` positive and not paid yet), `paid` (with `amount`, `reference` and `paid_at`), `owed` (closed, and your discounts outweighed your share: you owe `-payable`, carried into the next month) or `none` (nothing either way).
-      On Partner Billing a closed month is `paid` once its whole share is credited to your statement, whether by month or, on weekly settlement, by its weeks.
-    </ResponseField>
-  </Expandable>
-</ResponseField>
-<ResponseField name="weeks" type="object[]">
-  Weekly settlement only; absent otherwise. ISO weeks, Monday 00:00 UTC to the next Monday 00:00 UTC, newest first: the last 12 without `period`, the weeks that start in the month with `period=YYYY-MM`, or the one week with `period=YYYY-Www`. A sale counts in the week it was paid; a refund in the week it was refunded.
-  <Expandable title="week">
-    <ResponseField name="period" type="string">`YYYY-Www`.</ResponseField>
-    <ResponseField name="from" type="string">The week's start, Monday 00:00 UTC, inclusive.</ResponseField>
-    <ResponseField name="to" type="string">The next Monday 00:00 UTC, exclusive.</ResponseField>
-    <ResponseField name="orders" type="integer">Packs paid that week, as on a month.</ResponseField>
-    <ResponseField name="gmv" type="number">Their list price.</ResponseField>
-    <ResponseField name="share_pct" type="number">Your share rate.</ResponseField>
-    <ResponseField name="share_amount" type="number">What it earned on `gmv`.</ResponseField>
-    <ResponseField name="refunds" type="object">Refunds that week: `count`, `gmv` and `share_amount`.</ResponseField>
-    <ResponseField name="reward_orders" type="object">Reward packs opened that week, as on a month.</ResponseField>
-    <ResponseField name="net_gmv" type="number">After refunds.</ResponseField>
-    <ResponseField name="net_share" type="number">The week's share after refunds. A week has no `discounts`, `carried_in` or `payable`.</ResponseField>
-    <ResponseField name="payout" type="object">
-      `status`: `open` (the week is still running), `paid` (its share is credited to your statement: `amount`, `reference` naming the `revenue_share` entry as `statement:<entry id>`, and `paid_at`, the entry's date), `due` (closed with a positive share not yet credited, in the minutes after the week ends), `owed` (the same for a negative share) or `none` (nothing either way).
-    </ResponseField>
-  </Expandable>
-</ResponseField>
 
 ## Errors
 

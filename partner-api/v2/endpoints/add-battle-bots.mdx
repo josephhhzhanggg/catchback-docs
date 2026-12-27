@@ -1,10 +1,10 @@
 ---
 title: "Add bots"
-api: "POST /api/partner/v2/battles/{id}/bots"
+openapi: "POST /api/partner/v2/battles/{id}/bots"
 description: "Partner Billing with battles on: fill a waiting battle's open seats with CatchBack house bots."
 ---
 
-Scope: `nft:orders` · Rate limit: 30 a minute, shared with [Create an order](/partner-api/v2/endpoints/create-order), [Sell back a customer's card](/partner-api/v2/endpoints/sell-back-customer-card), [Create a customer shipment](/partner-api/v2/endpoints/create-customer-shipment) and the other battle `POST`s
+Scope: `nft:orders` · Rate limit: 30 a minute, shared with [Create an order](/partner-api/v2/endpoints/create-order), [Sell back a customer's card](/partner-api/v2/endpoints/sell-back-customer-card), [Create a customer shipment](/partner-api/v2/endpoints/create-customer-shipment), the other battle `POST`s and the other calls listed in [Request rate](/partner-api/v2/limits-and-compliance#request-rate)
 
 For [Partner Billing](/partner-api/v2/settlement) programs with battles switched on by CatchBack. A Customer Wallets program gets `400 NOT_PARTNER_SETTLED`; a program without battles gets `403 BATTLES_NOT_ENABLED`. How battles work: [Battles](/partner-api/v2/battles).
 
@@ -16,26 +16,7 @@ Use it to start a battle at once, or to fill a battle nobody else has joined bef
   An `Idempotency-Key` is required. Send a new one per bot request and the same one on every retry of it. See [Idempotency](/partner-api/v2/idempotency).
 </Warning>
 
-<ParamField header="Idempotency-Key" type="string" required>
-  Your own id for this bot request, 8-128 characters of `A-Z a-z 0-9 _ -`. A retry with the same key on the same battle returns the battle (`200`, `idempotent_replay: true`) and seats no more bots; `count` isn't compared. The same key on another battle, or a key already used to create or join a battle, is `422 IDEMPOTENCY_KEY_REUSED`. A refused request seats no bots and leaves the key free.
-</ParamField>
-<ParamField path="id" type="string" required>
-  The battle's `id`, or the `Idempotency-Key` it was created with.
-</ParamField>
-<ParamField body="count" type="integer">
-  Bots to seat, 1-3, at most the open seats. Omit (or send no body) to fill every open seat.
-</ParamField>
-
 Bots take the open seats in seat order, lowest first. All of them are seated or none is.
-
-## Response
-
-**201** with the battle; **200** with `idempotent_replay: true` on a retry.
-
-<ResponseField name="battle" type="object">
-  The battle, as [Get a battle](/partner-api/v2/endpoints/get-battle) returns it: `live` once the bots filled it, else still `waiting`.
-</ResponseField>
-<ResponseField name="idempotent_replay" type="boolean">Present and `true` on a retry. The battle is shown as it is now.</ResponseField>
 
 ## Errors
 

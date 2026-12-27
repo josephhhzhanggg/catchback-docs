@@ -1,35 +1,12 @@
 ---
 title: "Estimate a one-token shipment"
-api: "POST /api/partner/v2/tokens/{tokenId}/shipment/estimate"
+openapi: "POST /api/partner/v2/tokens/{tokenId}/shipment/estimate"
 description: "Carrier rates to ship one token's item to its holder. Charges nothing and stores nothing."
 ---
 
-Scope: `nft:orders` · Rate limit: 30 a minute, shared with [Estimate a shipment](/partner-api/v2/endpoints/estimate-shipment)
+Scope: `nft:orders` · Rate limit: 30 a minute, shared with the other estimates ([Estimate a shipment](/partner-api/v2/endpoints/estimate-shipment), [Estimate a customer shipment](/partner-api/v2/endpoints/estimate-customer-shipment), [Price a custom pack](/partner-api/v2/endpoints/price-custom-pack) and [Estimate an order](/partner-api/v2/endpoints/estimate-order))
 
 The same as [Estimate a shipment](/partner-api/v2/endpoints/estimate-shipment), for one token, with the token in the path. Build on the multi-token endpoint; this one is a convenience.
-
-<ParamField path="tokenId" type="string" required>
-  The token's decimal `token_id`.
-</ParamField>
-<ParamField body="holder" type="string" required>
-  The wallet that holds the token now. Checked on chain.
-</ParamField>
-<ParamField body="address" type="object" required>
-  As for [Estimate a shipment](/partner-api/v2/endpoints/estimate-shipment).
-</ParamField>
-<ParamField body="cover_amount" type="number | null">
-  Deprecated and ignored: every shipment is insured for its item's full value, up to $10,000 (none at $100 or less). Still accepted, and never checked.
-</ParamField>
-
-## Response
-
-<ResponseField name="rates" type="object[]">
-  `carrier`, `service`, `token`, `amount` (the carrier rate), `estimated_days`, `cover_available` and `insurance_premium` (both only when the item is worth over $100: it is insured for its full value, up to $10,000; `cover_available` is then always `true`), `signature_cost` (only when the item needs a signature on delivery: a trading card worth over $500, or jewelry or a watch worth over $250), `processing_fee` (the card processing fee, $5.99) and `total` (what the holder pays: the rate, any signature, the insurance premium and the processing fee).
-  Pass `total` as `max_cost` to [Create a one-token shipment](/partner-api/v2/endpoints/create-token-shipment).
-</ResponseField>
-<ResponseField name="address_validation" type="object">
-  The carrier's check of the address: `status` (`valid`, `corrected`, `invalid` or `unverified`), `messages`, and a `suggested_address` to offer as "did you mean" (set on `corrected`, sometimes on `invalid`, else `null`). Create refuses `invalid` with `422 ADDRESS_INVALID`. See [Address checks and screening](/partner-api/v2/shipping#address-checks-and-screening).
-</ResponseField>
 
 ## Errors
 

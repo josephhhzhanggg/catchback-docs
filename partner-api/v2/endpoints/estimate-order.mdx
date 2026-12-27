@@ -1,6 +1,6 @@
 ---
 title: "Estimate an order"
-api: "POST /api/partner/v2/orders/estimate"
+openapi: "POST /api/partner/v2/orders/estimate"
 description: "What a catalog order would cost, with or without your discount code. Creates and uses nothing."
 ---
 
@@ -9,38 +9,6 @@ Scope: `nft:orders` · Rate limit: 30 a minute, shared with Price a custom pack 
 What an order for a catalog pack would cost, with or without one of your [discount codes](/partner-api/v2/discount-codes), through the same checks [Create an order](/partner-api/v2/endpoints/create-order) runs. It creates nothing and uses nothing: a code's last use can still go to another order before yours, and the per-customer limit is checked only on the order.
 
 Show `customer_price`, then create the order with the same `discount_code` and `max_price` set to `customer_price`.
-
-<ParamField body="pack_type" type="string" required>
-  A `pack_type` from [List packs](/partner-api/v2/endpoints/list-packs). Custom packs are priced with [Price a custom pack](/partner-api/v2/endpoints/price-custom-pack).
-</ParamField>
-<ParamField body="category" type="string" default="pokemon">
-  As for [List packs](/partner-api/v2/endpoints/list-packs).
-</ParamField>
-<ParamField body="odds" type="string">
-  `standard`, `hot`, `chill`, `fifty_fifty` or `classic`: one the pack sells. Default: the pack's `default_odds` (`standard` wherever it sells, else the pack's one choice).
-</ParamField>
-<ParamField body="quantity" type="integer" default="1">
-  1-10 packs. A discount code needs 1.
-</ParamField>
-<ParamField body="discount_code" type="string">
-  One of your discount codes. Matched case-insensitively.
-</ParamField>
-
-## Response
-
-<ResponseField name="estimate" type="object">
-  <Expandable title="estimate">
-    <ResponseField name="pack_type" type="string" />
-    <ResponseField name="category" type="string" />
-    <ResponseField name="odds" type="string">As resolved: the default when you sent none.</ResponseField>
-    <ResponseField name="quantity" type="integer" />
-    <ResponseField name="list_price" type="number">The pack's catalog price, in dollars.</ResponseField>
-    <ResponseField name="discount" type="number">What the code takes off one pack; `0` without one.</ResponseField>
-    <ResponseField name="customer_price" type="number">`list_price - discount`: what your customer pays for one pack. Send it as `max_price`.</ResponseField>
-    <ResponseField name="total" type="number">`customer_price` × `quantity`.</ResponseField>
-    <ResponseField name="discount_code" type="object | null">The code (`code`, `ends_at`), or `null`.</ResponseField>
-  </Expandable>
-</ResponseField>
 
 On Partner Billing your statement is charged the full `list_price` whatever `customer_price` is: see [What you pay](/partner-api/v2/discount-codes#what-you-pay).
 

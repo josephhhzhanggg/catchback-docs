@@ -1,10 +1,10 @@
 ---
 title: "Create a customer shipment"
-api: "POST /api/partner/v2/customers/{customer}/shipments"
+openapi: "POST /api/partner/v2/customers/{customer}/shipments"
 description: "Partner Billing: ship 1-10 of a customer's vault cards in one box, with the postage on your statement."
 ---
 
-Scope: `nft:orders` · Rate limit: 30 a minute, shared with [Create an order](/partner-api/v2/endpoints/create-order) and [Sell back a customer's card](/partner-api/v2/endpoints/sell-back-customer-card)
+Scope: `nft:orders` · Rate limit: 30 a minute, shared with [Create an order](/partner-api/v2/endpoints/create-order), [Sell back a customer's card](/partner-api/v2/endpoints/sell-back-customer-card), [Cancel a customer shipment](/partner-api/v2/endpoints/cancel-customer-shipment), [Assign a card](/partner-api/v2/endpoints/create-assignment), [Open a customer's reward pack](/partner-api/v2/endpoints/open-customer-reward-pack), [Set a customer's tier](/partner-api/v2/endpoints/set-customer-tier) and the battle `POST`s
 
 For [Partner Billing](/partner-api/v2/settlement) programs only; a Customer Wallets program gets `400 NOT_PARTNER_SETTLED`.
 
@@ -18,34 +18,6 @@ The response is the shipment (`processing`) with its `id`, as the whole body. It
   Always send an `Idempotency-Key`, and reuse it when retrying. A retry with the same key never charges twice. See [Idempotency](/partner-api/v2/idempotency).
 </Warning>
 
-<ParamField header="Idempotency-Key" type="string" required>
-  Your own shipment id: 8-128 characters of `A-Za-z0-9_-`. Keys are per program: one key is one shipment, whichever customer it names. The same key with a different request (another customer, `card_ids`, `address` with its `email` and `delivery_instructions`, `address_local`, `rate`, `max_cost`, `cover_amount`, `sizes`) is `422`.
-</ParamField>
-<ParamField path="customer" type="string" required>
-  Your own id for the customer.
-</ParamField>
-<ParamField body="card_ids" type="string[]" required>
-  1-10 distinct `card.id`s from the customer's vault, as for the estimate.
-</ParamField>
-<ParamField body="address" type="object" required>
-  As for [Estimate a customer shipment](/partner-api/v2/endpoints/estimate-customer-shipment), including the optional `email` and `delivery_instructions`, but in Latin script only: for an address your customer typed in local script, send the `address_english` the estimate returned.
-</ParamField>
-<ParamField body="address_local" type="object | null">
-  The address as your customer typed it in local script (the original you sent to the estimate): `address1`, `address2`, `city`, `state` and `zip`, each up to 200 characters. Kept with the shipment for delivery and support, never printed on the label. A malformed one is `400 BAD_ADDRESS`. See [Addresses in local script](/partner-api/v2/settlement#addresses-in-local-script).
-</ParamField>
-<ParamField body="rate" type="object" required>
-  `{ "carrier": "...", "token": "..." }` from the estimate's `rates`.
-</ParamField>
-<ParamField body="max_cost" type="number" required>
-  The most the shipment may cost, in dollars: the chosen rate's `total` from the estimate (the postage, the insurance premium and the card processing fee). If the re-quote is higher, nothing is created and you get `PRICE_CHANGED` with the current `amount` and its parts.
-</ParamField>
-<ParamField body="sizes" type="object">
-  For a streetwear item sold by size: `{ "<card_id>": "M" }`, the size to ship each one in (`XS`, `S`, `M`, `L`, `XL` or `XXL`; anything else is `400 BAD_SIZES`). Without one it is refused with `400 SIZE_REQUIRED`, listing each item's `sizes_in_stock`. Ignored for anything not sold by size.
-</ParamField>
-<ParamField body="cover_amount" type="number | null">
-  Deprecated and ignored: every shipment is insured for its cards' full value, up to $10,000 (none at $100 or less). Still accepted, and compared on a replay; a malformed value is `400 BAD_COVER`.
-</ParamField>
-
 ## Response
 
 **201** (200 with `"idempotent_replay": true` on a replay, with the shipment as it stands now).
@@ -53,39 +25,6 @@ The response is the shipment (`processing`) with its `id`, as the whole body. It
 <Note>
   The shipment is the whole body, not wrapped: read `id` at the top level. This differs from [Create an order](/partner-api/v2/endpoints/create-order) (`{ "order": ... }`), [Sell back a customer's card](/partner-api/v2/endpoints/sell-back-customer-card) (`{ "sellback": ... }`) and the Customer Wallets [Create a shipment](/partner-api/v2/endpoints/create-shipment) (`{ "shipment": ... }`). A shipment from [List a customer's shipments](/partner-api/v2/endpoints/list-customer-shipments) has the same fields.
 </Note>
-
-<ResponseField name="id" type="string">The shipment. In the sandbox, pass it to [Move a shipment along](/partner-api/v2/endpoints/sandbox-ship).</ResponseField>
-<ResponseField name="status" type="string">`processing` once created; then `shipped` and `delivered`, or `exception` or `returned`. Also `pending` (being created), `cancelled` and `needs_review` (we couldn't confirm it; our team resolves it). `pending` and `needs_review` send no webhook: read them with [Get a customer shipment](/partner-api/v2/endpoints/get-customer-shipment). Every status is in [Shipment statuses](/partner-api/v2/settlement#shipment-statuses).</ResponseField>
-<ResponseField name="card_ids" type="string[]" />
-<ResponseField name="items" type="object[]">What is in the box, in `card_ids` order: `card_id`, `name`, `grade` and `grading_company` for each item.</ResponseField>
-<ResponseField name="carrier" type="string | null" />
-<ResponseField name="service" type="string | null" />
-<ResponseField name="service_token" type="string | null">The rate's `token`.</ResponseField>
-<ResponseField name="cost" type="number | null">What went on your statement: the postage, any signature, the insurance premium and the card processing fee ($5.99 for each card).</ResponseField>
-<ResponseField name="cover_amount" type="number | null">What the shipment is insured for: the cards' full value, up to $10,000. Null when they are worth $100 or less (not insured).</ResponseField>
-<ResponseField name="insurance_cost" type="number | null">The insurance premium (0 when not insured).</ResponseField>
-<ResponseField name="signature_cost" type="number | null">The signature charge in `cost` (0 when none).</ResponseField>
-<ResponseField name="export_filing_required" type="boolean">`true` for an export over $2,500 outside the US and Canada: we file the US export declaration before it ships.</ResponseField>
-<ResponseField name="signature_required" type="boolean">`true` when the parcel needs a signature on delivery: over $500 of trading cards, or over $250 of jewelry or watches, or an export over $2,500. See [Signature on delivery](/partner-api/v2/shipping#signature-on-delivery).</ResponseField>
-<ResponseField name="destination_country" type="string" />
-<ResponseField name="tracking_number" type="string | null">Set once shipped.</ResponseField>
-<ResponseField name="tracking_url" type="string | null">The carrier's own tracking page.</ResponseField>
-<ResponseField name="created_at" type="string">ISO 8601 in UTC, written with a `+00:00` offset rather than `Z`. The same goes for `status_updated_at`, `shipped_at` and `delivered_at`: parse them as dates rather than comparing them as text.</ResponseField>
-<ResponseField name="ship_by" type="string | null">While `processing`: the last day it ships by, `YYYY-MM-DD`, 3 business days after the day it was placed. Null otherwise.</ResponseField>
-<ResponseField name="status_updated_at" type="string | null">When the shipment last changed; on the `201`, when it was created and charged. The same time the `processing` [`shipment.updated`](/partner-api/v2/webhooks#events) carries.</ResponseField>
-<ResponseField name="shipped_at" type="string | null" />
-<ResponseField name="expected_delivery" type="string | null">The carrier's current delivery date, `YYYY-MM-DD`.</ResponseField>
-<ResponseField name="original_expected_delivery" type="string | null">The first delivery date we were given for this parcel, `YYYY-MM-DD`. Later dates don't move it; a re-shipped parcel gets its own.</ResponseField>
-<ResponseField name="delayed" type="boolean">`true` when the delivery date moved later, or the carrier reports a delay.</ResponseField>
-<ResponseField name="tracking_detail" type="string | null">`out_for_delivery`, `delayed` or `delivery_exception` while the parcel moves; null otherwise. See [The tracking fields](/partner-api/v2/settlement#the-tracking-fields).</ResponseField>
-<ResponseField name="exception_reason" type="string | null">With `delivery_exception`, the carrier's reason code; otherwise null.</ResponseField>
-<ResponseField name="delivered_at" type="string | null" />
-<ResponseField name="email" type="string | null">The recipient's `email` as you sent it; `null` when none. Not in `shipment.updated` or List shipment changes.</ResponseField>
-<ResponseField name="delivery_instructions" type="string | null">The `delivery_instructions` as stored; `null` when none. Not in `shipment.updated` or List shipment changes.</ResponseField>
-<ResponseField name="needs_review" type="boolean">Present and `true` when `status` is `needs_review`.</ResponseField>
-<ResponseField name="address_removed" type="boolean">Present and `true` once the address has been deleted.</ResponseField>
-<ResponseField name="idempotent_replay" type="boolean">Present and `true` on a replay.</ResponseField>
-<ResponseField name="address_validation" type="object">On a `201` that created the shipment: the carrier's check of the address, as the estimate returns it. Left out of a replay (`200`), and of the rare `201` that answers a create whose outcome we first couldn't confirm but then found went through, so read it as optional.</ResponseField>
 
 We never return the delivery address.
 
@@ -99,6 +38,8 @@ Nothing is created or charged on any refusal below, except `SHIPMENT_OUTCOME_UNK
 | `400` | | Any `400` of [Estimate a customer shipment](/partner-api/v2/endpoints/estimate-customer-shipment#errors) |
 | `400` | `BAD_RATE` | `rate` is missing or isn't an object with string `carrier` and `token` (a well-formed rate the carrier doesn't offer is `RATE_UNAVAILABLE`) |
 | `400` | `BAD_MAX_COST` | `max_cost` is missing, not positive or over 10,000 |
+| `400` | `BAD_COVER` | `cover_amount` was sent and isn't a positive dollar amount with at most two decimals |
+| `400` | `BAD_ADDRESS` | Also for a malformed `address_local` (`fields` names each bad field) |
 | `400` | `PARTNER_GOODS` | An item is held by its brand partner: it ships from the partner, not through this API (it can still be sold back). Nothing is charged |
 | `400` | `BAD_SIZES` | `sizes` isn't an object of card id to a size (`XS`, `S`, `M`, `L`, `XL`, `XXL`) |
 | `400` | `SIZE_REQUIRED` | A streetwear item sold by size has no size in `sizes`; `items` lists each with its `sizes_in_stock` |

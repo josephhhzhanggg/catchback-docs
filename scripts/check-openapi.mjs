@@ -1,6 +1,6 @@
 // Fails if partner-api/v2/openapi.yaml or a Partner API page (partner-api/**/*.mdx) mentions anything we
 // keep out of the public reference, or if the docs site could send a live request from the API Reference tab
-// or an endpoint page.
+// or an endpoint page, or if an endpoint page doesn't render from the spec.
 //
 //   node scripts/check-openapi.mjs [spec] [docs.json] [pages dir]
 //
@@ -72,6 +72,31 @@ for (const page of pages) {
   if (playground && !NO_LIVE_CALLS.has(playground)) failures.push(`${label}: frontmatter playground is ${playground}`);
   keepOut(label, text);
 }
+
+// Endpoint pages render their parameters and responses from the spec, so it is the one place they are written:
+// each page names a spec operation with `openapi:`, and carries no hand-written field lists that could drift from it.
+const operations = new Set();
+let inPaths = false;
+let path;
+for (const line of spec.split('\n')) {
+  if (/^\S/.test(line)) inPaths = line.startsWith('paths:');
+  else if (inPaths && /^ {2}\/\S*:\s*$/.test(line)) path = line.trim().slice(0, -1);
+  else if (inPaths && path && /^ {4}(get|put|post|patch|delete):/.test(line)) operations.add(`${line.trim().split(':')[0].toUpperCase()} ${path}`);
+}
+const endpointsDir = join(pagesDir, 'v2/endpoints');
+for (const page of pages.filter((p) => p.startsWith(endpointsDir))) {
+  const label = relative(root, page);
+  const text = readFileSync(page, 'utf8');
+  const frontmatter = /^---\n([\s\S]*?)\n---/.exec(text)?.[1] ?? '';
+  const operation = /^openapi:\s*["']?([^"'\n]+?)["']?\s*$/m.exec(frontmatter)?.[1];
+  if (/^api:/m.test(frontmatter)) failures.push(`${label}: uses \`api:\` frontmatter; use \`openapi: "METHOD /path"\` so the page renders from the spec`);
+  else if (!operation) failures.push(`${label}: no \`openapi:\` frontmatter`);
+  else if (!operations.has(operation)) failures.push(`${label}: \`openapi: ${operation}\` is not an operation in the spec`);
+  for (const tag of ['ParamField', 'ResponseField', 'Expandable']) {
+    if (text.includes(`<${tag}`)) failures.push(`${label}: hand-written <${tag}>; describe the field in the spec instead`);
+  }
+}
+if (operations.size === 0) failures.push('spec: found no operations under paths');
 
 const display = JSON.parse(readFileSync(configPath, 'utf8')).api?.playground?.display;
 if (!NO_LIVE_CALLS.has(display)) failures.push(`docs.json: api.playground.display is ${display ?? 'unset, which means interactive'}`);

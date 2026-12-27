@@ -1,36 +1,12 @@
 ---
 title: "List orders"
-api: "GET /api/partner/v2/orders"
+openapi: "GET /api/partner/v2/orders"
 description: "Your program's orders, newest first, paged."
 ---
 
 Scope: `nft:orders`
 
 Newest first, each order in the [Get an order](/partner-api/v2/endpoints/get-order) shape. The units of a multi-pack order are listed one by one, in unit order, each with the order's `order_id`, its `batch_id` and its `unit` number, as `GET /orders/{id}` shows a unit.
-
-<ParamField query="wallet" type="string">
-  A `recipient` address on your mint chain. Default: all.
-</ParamField>
-<ParamField query="partner_user_ref" type="string">
-  A `partner_user_ref` you sent with an order. It matches the orders you sent with that ref, whichever wallet they went to. On a [Partner Billing](/partner-api/v2/settlement) program, a `customer` id: it matches that customer's orders. Default: all.
-</ParamField>
-<ParamField query="customer" type="string">
-  The same filter under Partner Billing's name: a `customer` id. If you send both, `partner_user_ref` is used.
-</ParamField>
-<ParamField query="status" type="string">
-  `awaiting_payment`, `accepted` (Partner Billing), `paid`, `rolled`, `minted`, `in_vault` (Partner Billing), `mint_failed`, `expired`, `refund_due` or `refunded`. Default: all.
-</ParamField>
-<ParamField query="limit" type="integer" default="25">
-  1-100.
-</ParamField>
-<ParamField query="cursor" type="string">
-  The `next_cursor` of the previous page. Opaque: pass it back unchanged.
-</ParamField>
-
-## Response
-
-<ResponseField name="orders" type="object[]">Each in the [Get an order](/partner-api/v2/endpoints/get-order) shape.</ResponseField>
-<ResponseField name="next_cursor" type="string | null">Null on the last page.</ResponseField>
 
 ## Errors
 

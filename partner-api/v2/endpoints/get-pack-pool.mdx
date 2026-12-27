@@ -1,6 +1,6 @@
 ---
 title: "Get a pack's odds and pool"
-api: "GET /api/partner/v2/catalog/packs/pool"
+openapi: "GET /api/partner/v2/catalog/packs/pool"
 description: "What one pack can pull at one odds choice: the value bands and their chances, whether those odds are selling, and every item."
 ---
 
@@ -11,43 +11,6 @@ What one pack can pull at one [odds choice](/partner-api/v2/odds): the value ban
 The pool is live stock. Each item in it is one physical item, so an item that is pulled leaves the pool, though other copies of the same card can stay in it. Both catalog reads (List packs and Get a pack's odds and pool) are cached so repeat reads are fast: a read can return what your previous read saw while we refresh it behind you, and is never more than 15 minutes old (the first read after a long quiet spell can take several seconds). Stock and price are checked again when you create the order, so a pack that sold out since your read is refused there: `409 ODDS_UNAVAILABLE` (with `odds` and its `reason`).
 
 Each `200` carries an `ETag` header. Send it back as `If-None-Match` on your next read of the same pool, and an unchanged pool answers `304 Not Modified` with no body, so you can poll often without downloading the whole pool each time.
-
-<ParamField query="pack_type" type="string" required>
-  A `pack_type` from [List packs](/partner-api/v2/endpoints/list-packs).
-</ParamField>
-<ParamField query="category" type="string" default="pokemon">
-  As for [List packs](/partner-api/v2/endpoints/list-packs).
-</ParamField>
-<ParamField header="If-None-Match" type="string">
-  Optional: the `ETag` from your last read of this pool. If nothing has changed since, the answer is `304` with no body.
-</ParamField>
-<ParamField query="odds" type="string">
-  `standard`, `hot`, `chill`, `fifty_fifty` or `classic`: one the pack sells. Default: the pack's `default_odds` (`standard` wherever it sells, else the pack's one choice).
-</ParamField>
-
-## Response
-
-<ResponseField name="pack_type" type="string" />
-<ResponseField name="name" type="string" />
-<ResponseField name="category" type="string" />
-<ResponseField name="price" type="number">What the customer pays, in dollars.</ResponseField>
-<ResponseField name="odds" type="string">The odds choice this response describes.</ResponseField>
-<ResponseField name="label" type="string">Its display label, e.g. `Hot`.</ResponseField>
-<ResponseField name="tagline" type="string">A short description, e.g. `Fewer hits, bigger chase`.</ResponseField>
-<ResponseField name="available" type="boolean">Whether these odds are selling right now.</ResponseField>
-<ResponseField name="reason" type="string">Only when `available` is false: `Out of stock`, `Odds maintenance in progress` or `Not available right now`.</ResponseField>
-<ResponseField name="fresh_buyback_rate" type="number">The sell-back rate in the fresh window, as a fraction (`1` = 100%). See [Sell-back](/partner-api/v2/sell-back#what-a-sell-back-pays).</ResponseField>
-<ResponseField name="consolation_probability" type="number | null">The chance of the pack's consolation prize, where it has one, else null.</ResponseField>
-<ResponseField name="bands" type="object[]">
-  `band` (its key, e.g. `7.5-15`), `min_value`, `max_value`, `odds` (the chance, 0 to 1, of a pull landing in that band at these odds), `cards` (how many items sit in it) and `rarity_tier`, the [rarity tier](/partner-api/v2/localization#rarity-tier) a pull landing in that band carries (the same as this odds choice's `bands` on [List packs](/partner-api/v2/endpoints/list-packs)). A band at 0 can't pull at these odds.
-</ResponseField>
-<ResponseField name="odds_choices" type="object[]">
-  Every odds choice the pack sells: `odds`, `label` and `available`. A choice whose odds aren't published right now is still listed, with `available: false`.
-</ResponseField>
-<ResponseField name="total_cards" type="integer" />
-<ResponseField name="cards" type="object[]">
-  Every item a pull can produce at these odds, highest value first, each with the `band` it sits in. Each item carries its catalog fields (name, set, year, grade, cert, [images](#card-images), `market_value`, `market_value_last_updated`, and `price`, its listed price in our shop, which sell-backs don't use). Pool items carry no `rarity_tier`: the same card can be `rare` in one pack and `uncommon` in a pricier one, so use its `band`'s tier.
-</ResponseField>
 
 ## Card images
 

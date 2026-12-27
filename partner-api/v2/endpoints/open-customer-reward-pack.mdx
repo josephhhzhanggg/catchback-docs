@@ -1,10 +1,10 @@
 ---
 title: "Open a customer's reward pack"
-api: "POST /api/partner/v2/customers/{customer}/reward-packs/{pack_id}/open"
+openapi: "POST /api/partner/v2/customers/{customer}/reward-packs/{pack_id}/open"
 description: "Partner Billing with rewards on: open one of a customer's reward packs as an order, charged to your statement, with the card landing in their vault."
 ---
 
-Scope: `nft:orders` · Rate limit: 30 a minute, shared with [Create an order](/partner-api/v2/endpoints/create-order), [Sell back a customer's card](/partner-api/v2/endpoints/sell-back-customer-card) and [Create a customer shipment](/partner-api/v2/endpoints/create-customer-shipment)
+Scope: `nft:orders` · Rate limit: 30 a minute, shared with [Create an order](/partner-api/v2/endpoints/create-order), [Sell back a customer's card](/partner-api/v2/endpoints/sell-back-customer-card), [Create a customer shipment](/partner-api/v2/endpoints/create-customer-shipment) and the other calls listed in [Request rate](/partner-api/v2/limits-and-compliance#request-rate)
 
 For [Partner Billing](/partner-api/v2/settlement) programs with [customer rewards](/partner-api/v2/rewards) turned on; a Customer Wallets program gets `400 NOT_PARTNER_SETTLED`, and a program with rewards off gets `403 REWARDS_NOT_ENABLED`.
 
@@ -16,31 +16,12 @@ A pack opens once: a retry for the same pack returns the same order (`200`, `ide
 
 If the order is accepted but the pack then can't open, the order ends `refunded` and its price comes back off your statement as an `order_refund`. The pack is unopened again; opening it later makes a new order.
 
-<ParamField path="customer" type="string" required>
-  Your own id for the customer.
-</ParamField>
-<ParamField path="pack_id" type="string" required>
-  A `pack_id` from [List a customer's reward packs](/partner-api/v2/endpoints/list-customer-reward-packs).
-</ParamField>
-
-## Response
-
-**201** when opened, with no `idempotent_replay` field; **200** with `idempotent_replay: true` on a retry.
-
-<ResponseField name="order" type="object">
-  The order, as [Get an order](/partner-api/v2/endpoints/get-order) returns it, with `custody: "vault"`, `customer`, `odds: "standard"` and `reward_pack_id`.
-</ResponseField>
-<ResponseField name="card" type="object | null">
-  The card in the customer's vault, in the shape [Get a customer's vault](/partner-api/v2/endpoints/get-customer-vault) lists it (`card`, `order_id`, `pulled_at`, `value_at_pull`, `sellback`). Null while the order is still opening: poll [Get an order](/partner-api/v2/endpoints/get-order) with `order.id` until it is `in_vault`. Also null on a retry once the card has been sold back or shipped; the order's `pull` still says what was pulled.
-</ResponseField>
-<ResponseField name="idempotent_replay" type="boolean">`true` on a retry for a pack already opened through this endpoint. Absent otherwise.</ResponseField>
-
 ## Errors
 
 | Status | Code | When |
 |---|---|---|
 | `400` | `NOT_PARTNER_SETTLED` | Your program pays through customer wallets |
-| `400` | `BAD_CUSTOMER` | `customer` isn't 1-128 characters of `A-Z a-z 0-9 _ . : -`, or is only dots, or starts with `pool:` |
+| `400` | `BAD_CUSTOMER` | `customer` isn't 1-128 characters of `A-Z a-z 0-9 _ . : -`, or is only dots, or starts with `pool:` or `wallet:` |
 | `402` | `CREDIT_LIMIT` | The pack's price would take what you owe past your credit limit. Carries `owed`, `credit_limit` and `order_total`. Nothing is charged |
 | `403` | `REWARDS_NOT_ENABLED` | Rewards aren't turned on for your program |
 | `403` | `CUSTOMER_BLOCKED` | The customer can't open packs (self-excluded or banned). The pack stays unopened. Don't retry |
@@ -70,6 +51,10 @@ curl -X POST https://sandbox.catchbackcards.com/api/partner/v2/customers/user-18
     "category": "pokemon",
     "odds": "standard",
     "price": 100,
+    "list_price": 100,
+    "discount": 0,
+    "customer_price": 100,
+    "discount_code": null,
     "recipient": null,
     "mint_chain": null,
     "paid_at": "2026-12-03T18:04:59.812Z",
@@ -99,6 +84,7 @@ curl -X POST https://sandbox.catchbackcards.com/api/partner/v2/customers/user-18
       "image_url": "https://images.catchbackcards.com/render.png"
     },
     "order_id": "reward_9b2e4c1a7f3d4e5b8a6c0d1e2f3a4b5c",
+    "unit_id": "9b2e4c1a-7f3d-4e5b-8a6c-0d1e2f3a4b5c",
     "pulled_at": "2026-12-03T18:05:00.317Z",
     "value_at_pull": 104,
     "sellback": { "amount": 104, "rate": 1, "fresh": true, "fresh_until": "2026-12-03T18:10:00.317Z", "locked_until": "2026-12-10T18:05:00.317Z" }

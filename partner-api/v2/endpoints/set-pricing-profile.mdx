@@ -1,6 +1,6 @@
 ---
 title: "Choose a pricing profile"
-api: "POST /api/partner/v2/pricing-profiles/active"
+openapi: "POST /api/partner/v2/pricing-profiles/active"
 description: "Both models: make one of your pricing profiles the active one for orders placed from now on."
 ---
 
@@ -16,21 +16,6 @@ The key needs the scope `write:pricing_profile` as well as `nft:orders`, or the 
 - **Refresh what you show.** The catalog, the odds and `fresh_buyback_rate` follow the new profile. Read them again after a change.
 
 Every change, by you or by CatchBack, sends the `pricing_profile.changed` [webhook](/partner-api/v2/webhooks#events).
-
-<ParamField body="profile" type="string" required>
-  A profile `key` from [List pricing profiles](/partner-api/v2/endpoints/list-pricing-profiles): `prof_` and 12 lowercase letters or digits.
-</ParamField>
-
-## Response
-
-**200**, whether it changed or not.
-
-<ResponseField name="changed" type="boolean">`true` when this call changed the active profile; `false` when it was already active.</ResponseField>
-<ResponseField name="profile" type="object">
-  The profile now active, as [List pricing profiles](/partner-api/v2/endpoints/list-pricing-profiles) lists it: `key`, `name`, `card_value_pct`, `sell_back_pct`, `sell_back_window_minutes`, `active` and `available` (both `true`).
-</ResponseField>
-<ResponseField name="previous_profile" type="string | null">The profile that was active before: its `key`, or `null` when your program was on CatchBack's standard terms. On `changed: false`, the key you sent.</ResponseField>
-<ResponseField name="changed_at" type="string | null">When the change was made. `null` on `changed: false`.</ResponseField>
 
 ## Errors
 

@@ -1,6 +1,6 @@
 ---
 title: "Register a webhook"
-api: "POST /api/partner/v2/webhooks"
+openapi: "POST /api/partner/v2/webhooks"
 description: "Register your key's webhook URL, or change it. The signing secret is shown once."
 ---
 
@@ -11,19 +11,6 @@ Registers this key's webhook (**201**, with the signing secret, shown once), or 
 - **Every event, no list to pick.** The body takes only `url`: the webhook receives every event type of your model, `sellback.updated` included. See [Events](/partner-api/v2/webhooks#events).
 - **One webhook per key.** To get a new secret, [delete](/partner-api/v2/endpoints/delete-webhook) the webhook and register again.
 - A key that has been rotated can't register or re-enable a webhook (`409 KEY_ROTATED`). A rotation moves the webhook to the new key by itself.
-
-<ParamField body="url" type="string" required>
-  A public `https://` URL on port 443, with a hostname (not an IP address) and no login in it, up to 2048 characters. The sandbox has the same rule: to receive on your own machine, use a tunnel such as ngrok.
-</ParamField>
-
-## Response
-
-<ResponseField name="webhook" type="object">
-  `id`, `url`, `enabled`, `created_at` and `updated_at`. Use `id` with [Test a webhook](/partner-api/v2/endpoints/test-webhook) and [Delete a webhook](/partner-api/v2/endpoints/delete-webhook).
-</ResponseField>
-<ResponseField name="secret" type="string | null">
-  The signing secret, `whsec_...`, on the first registration only. **Store it**: it is never returned again. `null` when you changed the URL of an existing webhook.
-</ResponseField>
 
 ## Errors
 
