@@ -32,7 +32,7 @@ The errors every endpoint can return before it does anything else (`401`, `403`,
 | `code` | Status | Endpoint | When |
 |---|---|---|---|
 | `RATE_LIMITED` | `429` | all | Too many requests; wait `retry_after_seconds` |
-| `NO_PROGRAM` | `403` | all | The key isn't linked to a partner program. Rarely `404` from Choose a pricing profile, when the program was removed while the request ran |
+| `NO_PROGRAM` | `403` | all | The key isn't linked to a partner program |
 | `PROGRAM_INACTIVE` | `403` | all | Your program is not live |
 | `NOT_AVAILABLE` | `403` | all | Partner API v2 isn't switched on for your program yet |
 | `AUTH_UNAVAILABLE` | `503` | all | We couldn't check your key right now (never means the key is bad); retry after `Retry-After` |
@@ -42,6 +42,7 @@ The errors every endpoint can return before it does anything else (`401`, `403`,
 | `IDEMPOTENCY_KEY_REUSED` | `422` | orders, assignments, shipments, customer sell-back, battle create, join, bots | The key was already used for a different order, assignment, shipment or battle request, or sold back a different card ([Idempotency](/partner-api/v2/idempotency)). Battle keys are per program, shared across creates, joins and bot requests. Shipment keys are per program: one-token and multi-token shipments share them, and on Partner Billing the same key for another customer is a different request. A Customer Wallets shipment replay compares the tokens, holder, address, rate and `sizes` (and `cover_amount` on multi-token shipments), never `max_cost` or `payment_method`; a customer shipment replay compares `card_ids`, the address (with `email` and `delivery_instructions`), `address_local`, rate, `max_cost`, `cover_amount` and `sizes` |
 | `BAD_RECIPIENT` | `400` | orders | `recipient` is not a wallet address on your mint chain: a mixed-case EVM address with a bad EIP-55 checksum, or the zero address, your NFT contract, Permit2 or USDC |
 | `BAD_PACK` | `400` | orders, pool, battle create | `pack_type` missing, or sent with `custom` |
+| `BAD_PACK` | `404` | public pack feeds (`/api/partner-public/{program}/...`, no key) | `pack_type` isn't a pack your catalog lists |
 | `BAD_CATEGORY` | `400` | catalog, orders, pool, customer card, customer sell-back, battle create | Unknown `category`. On Create a battle, also a catalog battles don't take (`goods`) or a pack from another catalog; the body has `pack_type` |
 | `BAD_ODDS` | `400` | orders, pool, battle create | `odds` not `standard`, `hot`, `chill`, `fifty_fifty` or `classic`, or not one the pack sells to your program (`classic` is sold only on the classic-only packs (the CatchBox watch packs), where it is the only choice); in the second case the body's `odds` lists the choices it sells |
 | `BAD_QUANTITY` | `400` | orders, battle create | `quantity` isn't a whole number from 1 to 10, or isn't 1 with `custom` |
@@ -118,7 +119,7 @@ The errors every endpoint can return before it does anything else (`401`, `403`,
 | `NOT_PARTNER_SETTLED` | `400` | customer tools, settlement, orders, leaderboard, shipment changes, reward pack grants, battles | Your program is on Customer Wallets: use the token endpoints, and send `recipient` (not `customer`) on an order |
 | `CRYPTO_WALLET_MODEL_ONLY` | `400` | wallet tokens, token GET, quote, quote list and GET, burn, every shipment and token-shipment endpoint | Partner Billing: your program has no wallets or tokens; use the `/customers/{customer}` endpoints |
 | `WALLET_FIELDS_NOT_ACCEPTED` | `400` | orders, customer shipments and estimates | Partner Billing: a wallet field (`recipient`, `refund_address`, `partner_user_ref`, `holder`, `payout_chain` or `payout_address`) was sent; `fields` lists them. Send `customer` only |
-| `BAD_CUSTOMER` | `400` | orders, customer tools, battles (create, join, the list's `customer`) | `customer` missing, only dots, starting with `pool:`, or not 1-128 characters of `A-Z a-z 0-9 _ . : -` |
+| `BAD_CUSTOMER` | `400` | orders, customer tools, battles (create, join, the list's `customer`) | `customer` missing, only dots, starting with `pool:` or `wallet:`, or not 1-128 characters of `A-Z a-z 0-9 _ . : -` |
 | `CUSTOMER_NOT_FOUND` | `404` | customer tools | No customer with that id has bought from your program |
 | `CUSTOMER_BLOCKED` | `403` | orders, customer shipments, reward pack open, battle create, join | We can't sell to, ship for, seat, or open reward packs for this customer. Don't retry. On a reward pack, the pack stays unopened |
 | `CUSTOMER_UNAVAILABLE` | `403` | customer shipments | This customer's account is unavailable |

@@ -1,6 +1,6 @@
 ---
 title: "Get a customer's card"
-api: "GET /api/partner/v2/customers/{customer}/cards/{card_id}"
+openapi: "GET /api/partner/v2/customers/{customer}/cards/{card_id}"
 description: "Partner Billing: one card a customer holds, with its live market value and what it sells back for now."
 ---
 
@@ -14,42 +14,12 @@ It is never a catalog lookup: a card your program didn't pull into this customer
 
 Values are read on every call and can change at any time: graded cards with a daily sweep, other items whenever they are repriced. Re-read when you show a value, don't cache one for display longer than a few minutes, and read again right before a sell-back; see [Keeping values fresh](/partner-api/v2/settlement#keeping-values-fresh).
 
-<ParamField path="customer" type="string" required>
-  Your own id for the customer. 1-128 characters of `A-Z a-z 0-9 _ . : -`, not dots alone, and not starting with `pool:`.
-</ParamField>
-<ParamField path="card_id" type="string" required>
-  A `card.id` from the customer's vault. A UUID matches in any case.
-</ParamField>
-<ParamField query="category" type="string">
-  The card's `category` from the vault (`pokemon`, `onepiece`, `sports`, `riftbound`, `watches`, `goods`, `singles`). Only needed if the customer holds two cards with the same id in different catalogs; without it you get the one from the newest order.
-</ParamField>
-
-## Response
-
-A vault card, the same object as one entry of the vault's `cards`.
-
-<ResponseField name="card" type="object">
-  The card as our catalog has it now, with the same fields as an item in [Get a pack's odds and pool](/partner-api/v2/endpoints/get-pack-pool): always `id`, `category`, `name` (the name the card was pulled as) and `market_value`; then whichever of these it has: `set`, `year`, `number`, `variant`, `rarity`, `language`, `grading_company`, `grading_rank`, `cert_number`, `slab_label`, `card_condition`, `brand`, `reference_number`, `size`, `condition`, `description`, sports fields such as `player_name` and `team`, `goods_category` for luxury goods, `price`, and the images `front_image`, `back_image`, `render_image`, `image_url`, `display_url` and `thumb_url` (see [Card images](/partner-api/v2/endpoints/get-pack-pool#card-images)). `brand`, `reference_number`, `size` and `condition` are on watch and goods items only (present, `null` when unknown) and left out on cards: see [Watch and goods fields](/partner-api/v2/endpoints/get-pack-pool#watch-and-goods-fields) for a sample of each.
-  <Expandable title="value fields">
-    <ResponseField name="market_value" type="number">The item's current market value, in dollars. Can change at any time.</ResponseField>
-    <ResponseField name="market_value_last_updated" type="string | null">When `market_value` was last set. Can be `null` for an item priced by hand.</ResponseField>
-  </Expandable>
-</ResponseField>
-<ResponseField name="order_id" type="string | null">The `order_id` (your `Idempotency-Key`) of the order that pulled it. `null` for a card that came from a [battle](/partner-api/v2/battles).</ResponseField>
-<ResponseField name="battle_id" type="string">Only on a card that came from a battle (won, or kept on a tie): the battle's `id`.</ResponseField>
-<ResponseField name="unit_id" type="string">The `id` of the order, or of the multi-pack unit, that pulled this card (the battle's `id` for a battle card). Send it as `unit_id` when you [sell it back](/partner-api/v2/endpoints/sell-back-customer-card), so a late retry can never sell a newer pull of the same card.</ResponseField>
-<ResponseField name="pulled_at" type="string" />
-<ResponseField name="value_at_pull" type="number">The card's value when it was pulled, in dollars. Never changes; `card.market_value` is today's.</ResponseField>
-<ResponseField name="sellback" type="object">
-  What a sell-back pays right now: `amount`, `rate`, `fresh`, `fresh_until` and `locked_until`, as on [Get a customer's vault](/partner-api/v2/endpoints/get-customer-vault). Send `amount` as `expected_payout` when you [sell it back](/partner-api/v2/endpoints/sell-back-customer-card): an offer that has moved since, up or down, is refused with `409 PRICE_CHANGED` and nothing is sold.
-</ResponseField>
-
 ## Errors
 
 | Status | Code | When |
 |---|---|---|
 | `400` | `NOT_PARTNER_SETTLED` | Your program pays through customer wallets; read [a token](/partner-api/v2/endpoints/get-token) instead |
-| `400` | `BAD_CUSTOMER` | `customer` isn't 1-128 characters of `A-Z a-z 0-9 _ . : -`, or is only dots, or starts with `pool:` |
+| `400` | `BAD_CUSTOMER` | `customer` isn't 1-128 characters of `A-Z a-z 0-9 _ . : -`, or is only dots, or starts with `pool:` or `wallet:` |
 | `400` | `BAD_CARD` | `card_id` isn't 1-128 characters of `A-Z a-z 0-9 _ . : -` |
 | `400` | `BAD_CATEGORY` | `category` isn't one of the catalogs |
 | `404` | `CUSTOMER_NOT_FOUND` | No customer with that id has bought from your program |

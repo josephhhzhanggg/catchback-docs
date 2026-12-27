@@ -1,6 +1,6 @@
 ---
 title: "List custom pack cards"
-api: "GET /api/partner/v2/catalog/custom/cards"
+openapi: "GET /api/partner/v2/catalog/custom/cards"
 description: "The cards a customer can put in a custom pack, one category per call, highest value first."
 ---
 
@@ -8,46 +8,11 @@ Scope: `nft:orders`
 
 The cards a customer can put in a [custom pack](/partner-api/v2/custom-packs): the cards our own custom pack builder offers, one category per call, by value (highest first unless you send `sort=value_asc`), paged with `cursor`. A card listed here can still be pulled or sold before your order, so [Price a custom pack](/partner-api/v2/endpoints/price-custom-pack) and [Create an order](/partner-api/v2/endpoints/create-order) check every card again.
 
-<ParamField query="category" type="string" default="pokemon">
-  `pokemon`, `onepiece`, `sports`, `riftbound`, `watches` or `goods` (our streetwear). Jewelry and raw singles can't go in a custom pack.
-</ParamField>
-<ParamField query="q" type="string">
-  Part of the card name, up to 100 characters.
-</ParamField>
-<ParamField query="min_value" type="number">
-  Lowest value, in dollars.
-</ParamField>
-<ParamField query="max_value" type="number">
-  Highest value, in dollars.
-</ParamField>
-<ParamField query="sort" type="string" default="value_desc">
-  `value_desc` (highest value first) or `value_asc` (lowest first); ties by id. Sort here rather than on the cards you loaded: with `value_asc` the first page already holds the cheapest. A cursor works only with the sort it came from.
-</ParamField>
-<ParamField query="limit" type="integer" default="50">
-  1-100 cards per page.
-</ParamField>
-<ParamField query="cursor" type="string">
-  The `next_cursor` of the previous page, unchanged.
-</ParamField>
-
-## Response
-
-<ResponseField name="category" type="string" />
-<ResponseField name="sort" type="string">
-  `value_desc` or `value_asc`: the order of `cards`.
-</ResponseField>
-<ResponseField name="cards" type="object[]">
-  Each card: `card_source`, `id`, `name`, `set`, `grading_company`, `grade`, `cert_number`, `image_url`, `front_image`, `back_image` and `render_image` (the original uploads), `display_url` and `thumb_url` (resized links, see [Card images](/partner-api/v2/endpoints/get-pack-pool#card-images)) and `value` (dollars, what the price is figured from). A `goods` item also has `brand` and `goods_category` (`streetwear`), and no set, grade or cert; one sold by size ships in the size the customer picks ([`sizes`](/partner-api/v2/shipping#streetwear-sizes) on the shipment).
-</ResponseField>
-<ResponseField name="next_cursor" type="string | null">
-  Pass it back as `cursor` for the next page. A page can be shorter than `limit` and still have one; read until it is `null`.
-</ResponseField>
-
 ## Errors
 
 | Status | Code | When |
 |---|---|---|
-| `400` | `BAD_CATEGORY` | `category` isn't one of the six above |
+| `400` | `BAD_CATEGORY` | `category` isn't `pokemon`, `onepiece`, `sports`, `riftbound`, `watches` or `goods` |
 | `400` | `BAD_QUERY` | `q` is over 100 characters, `min_value` or `max_value` isn't an amount in dollars, `sort` isn't `value_desc` or `value_asc`, or `limit` isn't 1-100 |
 | `400` | `BAD_CURSOR` | `cursor` isn't one this endpoint returned for this `sort` |
 | `404` | `PACK_NOT_OFFERED` | Custom packs are [switched off for your program](/partner-api/v2/orders#packs-switched-off-for-your-program) |

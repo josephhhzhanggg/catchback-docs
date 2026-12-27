@@ -1,37 +1,12 @@
 ---
 title: "List discount codes"
-api: "GET /api/partner/v2/discount-codes"
+openapi: "GET /api/partner/v2/discount-codes"
 description: "Your discount codes, with their uses, and the most a code may take off one pack."
 ---
 
 Scope: `nft:orders`
 
 Your program's [discount codes](/partner-api/v2/discount-codes), newest first, with their uses and what they have taken off, and your program's cap.
-
-## Response
-
-<ResponseField name="max_discount_pct" type="number">The most any code may take off one pack, as a percent of its list price. Ask your contact to change it.</ResponseField>
-<ResponseField name="codes" type="object[]">
-  <Expandable title="code">
-    <ResponseField name="id" type="string">Our id, for [Update a discount code](/partner-api/v2/endpoints/update-discount-code).</ResponseField>
-    <ResponseField name="code" type="string" />
-    <ResponseField name="status" type="string">`active`, `scheduled` (not started yet), `used_up` (no uses or budget left) or `ended`.</ResponseField>
-    <ResponseField name="percent_off" type="number | null" />
-    <ResponseField name="amount_off" type="number | null" />
-    <ResponseField name="max_discount" type="number | null" />
-    <ResponseField name="pack_types" type="string[] | null">Null: every pack.</ResponseField>
-    <ResponseField name="categories" type="string[] | null">Null: every category.</ResponseField>
-    <ResponseField name="starts_at" type="string" />
-    <ResponseField name="ends_at" type="string | null" />
-    <ResponseField name="max_uses" type="integer | null" />
-    <ResponseField name="per_customer_uses" type="integer | null" />
-    <ResponseField name="budget" type="number | null" />
-    <ResponseField name="uses" type="integer">Orders holding a use. An order that expired unpaid, failed or was refunded gave its use back.</ResponseField>
-    <ResponseField name="discounted" type="number">What those orders took off, in dollars.</ResponseField>
-    <ResponseField name="created_via" type="string">`api`, `portal` or `admin`.</ResponseField>
-    <ResponseField name="created_at" type="string" />
-  </Expandable>
-</ResponseField>
 
 <RequestExample>
 ```bash cURL

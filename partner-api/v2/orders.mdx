@@ -23,7 +23,7 @@ awaiting_payment ──payment settles──▶ paid ──pack opened──▶ 
 | `rolled` | The pack opened: `pull` is set; the NFT is being minted | no |
 | `minted` | The NFT is in `recipient`'s wallet: `token.status` is `confirmed` | **yes** |
 | `mint_failed` | The mint hasn't landed yet. It is retried and never re-opens the pack; if it can't complete, our team resolves it. `failure_reason` says why: `mint_send_failed`, `mint_tx_dropped` or `mint_tx_reverted` (retried on its own), `mint_not_configured` or `mint_asset_conflict` (our team resolves it) | no |
-| `refund_due` | The customer is being refunded in USDC on Base to `refund_address`. `failure_reason` says why: the pack couldn't open after payment (for example it sold out in between), `paid_after_expiry`, or `underpaid` (more than 1% short) | no |
+| `refund_due` | The customer is being refunded in USDC on Base to `refund_address`. `failure_reason` says why: `paid_after_expiry`, `underpaid` (more than 1% short), or a [code for a pack that couldn't open](#why-a-pack-was-refunded) after payment (for example `PACK_UNAVAILABLE` when it sold out in between) | no |
 | `refunded` | The refund was sent | **yes** |
 
 ## Order statuses: Partner Billing
@@ -39,11 +39,33 @@ accepted ──pack opened──▶ in_vault
 |---|---|---|
 | `accepted` | Charged to your statement; its packs are still opening. Create an order answers this only past its 5-second wait, or with `wait: false` | no |
 | `in_vault` | The pack opened: `pull` is set and the item is in the customer's vault ([`GET /customers/{customer}/vault`](/partner-api/v2/settlement)) | **yes** |
-| `refunded` | The pack couldn't open (for example it sold out in between). The order is taken back off your statement as an `order_refund` entry; `failure_reason` says why | **yes** |
+| `refunded` | The pack couldn't open (for example it sold out in between). The order is taken back off your statement as an `order_refund` entry; `failure_reason` is a [code that says why](#why-a-pack-was-refunded) | **yes** |
 
-A pack that fails to open on our side is refunded at once, never retried later: the order ends `refunded`, taken back off your statement, with `failure_reason` saying why. Nothing was pulled, so you can place the order again. The [Create an order](/partner-api/v2/endpoints/create-order) response says `refunded`, or, if it answered `accepted`, one `order.updated` does. Don't branch on the `failure_reason` text: treat any `refunded` order the same way.
+A pack that fails to open on our side is refunded at once, never retried later: the order ends `refunded` with `failure_reason: "OPEN_FAILED"`, taken back off your statement. Nothing was pulled, so you can place the order again. The [Create an order](/partner-api/v2/endpoints/create-order) response says `refunded`, or, if it answered `accepted`, one `order.updated` does.
 
 These orders (on a multi-pack order, each of its units) also carry `custody: "vault"` and `customer`, and never a `token`, `recipient` or payment. An order that opened a customer's [reward pack](/partner-api/v2/rewards) also carries `reward_pack_id`, and its `order_id` is `reward_…`. An order refused at the door (`CREDIT_LIMIT`, `CUSTOMER_DAILY_LIMIT`, `DAILY_LIMIT`, `CUSTOMER_BLOCKED`) creates nothing and charges nothing.
+
+## Why a pack was refunded
+
+A pack that couldn't open after payment (Customer Wallets) or after it was accepted (Partner Billing) is refunded, and its `failure_reason` is one of these codes:
+
+| `failure_reason` | Why |
+|---|---|
+| `PRICE_CHANGED` | The pack's price (or a custom pack's cards) went up before it opened. See [Prices that change](/partner-api/v2/prices) |
+| `PACK_ON_SALE` | The pack went on sale before it opened |
+| `PACK_UNAVAILABLE` | The pack couldn't be sold when it came to open, for example it sold out in between |
+| `PACK_NOT_OFFERED` | The pack is no longer offered to your program |
+| `CUSTOM_CARDS_UNAVAILABLE` | A [custom pack](/partner-api/v2/custom-packs)'s card was pulled, sold or gone before it opened |
+| `CUSTOMER_BLOCKED` | The customer may not open packs |
+| `OPEN_FAILED` | It failed to open on our side |
+
+`PRICE_CHANGED`, `PACK_NOT_OFFERED`, `CUSTOM_CARDS_UNAVAILABLE` and `CUSTOMER_BLOCKED` are [error codes](/partner-api/v2/errors) that [`POST /orders`](/partner-api/v2/endpoints/create-order) can also refuse with up front: the pack is checked again when it comes to open, and that refusal is passed through as the reason. `PACK_ON_SALE`, `PACK_UNAVAILABLE` and `OPEN_FAILED` appear only as a `failure_reason`.
+
+A Customer Wallets order can also be refunded before its pack is opened: `failure_reason` is `paid_after_expiry` (paid after it `expired`) or `underpaid` (more than 1% short; see [Payments](/partner-api/v2/payments#rules)).
+
+A [reward pack](/partner-api/v2/rewards) that can't open is the exception: its order's `failure_reason` is a sentence saying the pack is unopened again and can be opened later, not a code.
+
+Treat a code you don't recognise like `OPEN_FAILED`: nothing was pulled, the order is refunded, and you can place it again. New codes may be added.
 
 ## The pull and the token
 

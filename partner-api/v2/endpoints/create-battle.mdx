@@ -1,10 +1,10 @@
 ---
 title: "Create a battle"
-api: "POST /api/partner/v2/battles"
+openapi: "POST /api/partner/v2/battles"
 description: "Partner Billing with battles on: start a pack battle with your customer in one seat, charged to your statement."
 ---
 
-Scope: `nft:orders` · Rate limit: 30 a minute, shared with [Create an order](/partner-api/v2/endpoints/create-order), [Sell back a customer's card](/partner-api/v2/endpoints/sell-back-customer-card), [Create a customer shipment](/partner-api/v2/endpoints/create-customer-shipment) and the other battle `POST`s
+Scope: `nft:orders` · Rate limit: 30 a minute, shared with [Create an order](/partner-api/v2/endpoints/create-order), [Sell back a customer's card](/partner-api/v2/endpoints/sell-back-customer-card), [Create a customer shipment](/partner-api/v2/endpoints/create-customer-shipment), the other battle `POST`s and the other calls listed in [Request rate](/partner-api/v2/limits-and-compliance#request-rate)
 
 For [Partner Billing](/partner-api/v2/settlement) programs with battles switched on by CatchBack. A Customer Wallets program gets `400 NOT_PARTNER_SETTLED`; a program without battles gets `403 BATTLES_NOT_ENABLED` (ask your CatchBack contact). How battles work: [Battles](/partner-api/v2/battles).
 
@@ -14,45 +14,9 @@ Creates a battle of 2-4 seats with your customer in `seat` and charges the seat 
   An `Idempotency-Key` is required. Send a new one per battle and the same one on every retry of it. See [Idempotency](/partner-api/v2/idempotency).
 </Warning>
 
-<ParamField header="Idempotency-Key" type="string" required>
-  Your own id for this battle, 8-128 characters of `A-Z a-z 0-9 _ -`. It becomes the battle's `idempotency_key`, and you can read the battle by it. A retry with the same key and the same request returns the battle (`200`, `idempotent_replay: true`) and charges nothing again; the same key with a different `customer`, `packs`, `seats`, `bots`, `seat` or `max_price` is `422 IDEMPOTENCY_KEY_REUSED`. Keys are shared across your battle creates, joins and bot requests, so a key used on one of those can't be used on another. A refused create creates nothing and leaves the key free.
-</ParamField>
-<ParamField body="customer" type="string" required>
-  Your own id for the customer, 1-128 characters of `A-Z a-z 0-9 _ . : -`, not dots alone, and not starting with `pool:`. A customer you have never sold to is set up on the spot.
-</ParamField>
-<ParamField body="packs" type="object[]" required>
-  The packs every seat opens: 1-10 entries, at most 10 packs in total across their quantities.
-  <Expandable title="pack">
-    <ParamField body="pack_type" type="string" required>A pack from [List packs](/partner-api/v2/endpoints/list-packs).</ParamField>
-    <ParamField body="category" type="string" default="pokemon">`pokemon`, `onepiece`, `sports`, `riftbound` or `watches`. Battles don't take `goods` packs.</ParamField>
-    <ParamField body="quantity" type="integer" default="1">1-10.</ParamField>
-  </Expandable>
-</ParamField>
-<ParamField body="seats" type="integer" required>
-  Seats in the battle, 2-4.
-</ParamField>
-<ParamField body="bots" type="integer" default="0">
-  House bots to seat now, 0 to `seats - 1`. With `seats - 1` bots the battle is full and starts at once.
-</ParamField>
-<ParamField body="seat" type="integer" default="0">
-  Your customer's seat, 0 to `seats - 1`.
-</ParamField>
-<ParamField body="max_price" type="number">
-  Recommended. The seat price you showed your customer, in dollars. A higher seat price is refused with `409 PRICE_CHANGED` and nothing is created.
-</ParamField>
-
 Battles roll Standard odds, always. A pack must be one the app can battle, sold through your program at Standard odds, and stocked for every seat. Sealed packs (the Starter and the sealed mystery packs) can't be battled.
 
-## Response
-
-**201** with the battle; **200** with `idempotent_replay: true` on a retry.
-
 The battle is `waiting`, or `live` when its seats are all filled, with `outcome: null`. If the bots couldn't be seated just then, the battle is still created and stays `waiting`: a retry with the same key seats them. Follow the battle with [Get a battle](/partner-api/v2/endpoints/get-battle) or the `battle.updated` [webhook](/partner-api/v2/webhooks#events).
-
-<ResponseField name="battle" type="object">
-  The battle, as [Get a battle](/partner-api/v2/endpoints/get-battle) returns it: `id`, `idempotency_key`, `status`, `outcome`, `seat_price`, `packs`, `seats`, `filled_seats`, `created_at` and `completed_at`.
-</ResponseField>
-<ResponseField name="idempotent_replay" type="boolean">Present and `true` on a retry. The battle is shown as it is now, which may be further on than when it was created.</ResponseField>
 
 ## Errors
 
@@ -62,7 +26,7 @@ The battle is `waiting`, or `live` when its seats are all filled, with `outcome:
 | `403` | `BATTLES_NOT_ENABLED` | Battles aren't switched on for your program |
 | `400` | `BAD_IDEMPOTENCY_KEY` | `Idempotency-Key` missing, or not 8-128 characters of `A-Z a-z 0-9 _ -` |
 | `400` | `BAD_JSON` | The body isn't a JSON object |
-| `400` | `BAD_CUSTOMER` | `customer` missing, or not 1-128 characters of `A-Z a-z 0-9 _ . : -`, or only dots, or starting with `pool:` |
+| `400` | `BAD_CUSTOMER` | `customer` missing, or not 1-128 characters of `A-Z a-z 0-9 _ . : -`, or only dots, or starting with `pool:` or `wallet:` |
 | `400` | `BAD_PACKS` | `packs` isn't a list of 1-10 packs, or they hold more than 10 in total |
 | `400` | `BAD_PACK` | A pack has no `pack_type` |
 | `400` | `BAD_CATEGORY` | A `category` isn't `pokemon`, `onepiece`, `sports`, `riftbound` or `watches`, or isn't the pack's catalog (the body has `pack_type`) |

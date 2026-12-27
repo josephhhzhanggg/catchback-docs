@@ -1,34 +1,16 @@
 ---
 title: "Cancel a battle"
-api: "POST /api/partner/v2/battles/{id}/cancel"
+openapi: "POST /api/partner/v2/battles/{id}/cancel"
 description: "Partner Billing with battles on: end a waiting battle no other customer has joined, and refund its seats."
 ---
 
-Scope: `nft:orders` · Rate limit: 30 a minute, shared with [Create an order](/partner-api/v2/endpoints/create-order), [Sell back a customer's card](/partner-api/v2/endpoints/sell-back-customer-card), [Create a customer shipment](/partner-api/v2/endpoints/create-customer-shipment) and the other battle `POST`s
+Scope: `nft:orders` · Rate limit: 30 a minute, shared with [Create an order](/partner-api/v2/endpoints/create-order), [Sell back a customer's card](/partner-api/v2/endpoints/sell-back-customer-card), [Create a customer shipment](/partner-api/v2/endpoints/create-customer-shipment), the other battle `POST`s and the other calls listed in [Request rate](/partner-api/v2/limits-and-compliance#request-rate)
 
 For [Partner Billing](/partner-api/v2/settlement) programs with battles switched on by CatchBack. A Customer Wallets program gets `400 NOT_PARTNER_SETTLED`; a program without battles gets `403 BATTLES_NOT_ENABLED`. How battles work: [Battles](/partner-api/v2/battles).
 
 Ends a `waiting` battle whose only occupants are the customer who created it and house bots. Every seat is refunded: your customer's seat comes back to your statement as a `battle_seat_refund` entry (a negative amount), and the bots' seats go back to CatchBack. The battle ends `completed` with `outcome: "cancelled"`, and the `battle.updated` [webhook](/partner-api/v2/webhooks#events) is sent.
 
 Once another customer has joined, a battle can't be cancelled: fill it with [Add bots](/partner-api/v2/endpoints/add-battle-bots), or let it expire 24 hours after it was created, which refunds every seat the same way.
-
-<ParamField header="Idempotency-Key" type="string" required>
-  Required, 8-128 characters of `A-Z a-z 0-9 _ -`. A cancel is safe to repeat whatever key it sends: a battle that is already cancelled, or has expired, answers `200` with `idempotent_replay: true` and refunds nothing again.
-</ParamField>
-<ParamField path="id" type="string" required>
-  The battle's `id`, or the `Idempotency-Key` it was created with.
-</ParamField>
-
-No body.
-
-## Response
-
-**200** with the battle, `completed` with `outcome: "cancelled"` (or `"expired"` if it had expired first).
-
-<ResponseField name="battle" type="object">
-  The battle, as [Get a battle](/partner-api/v2/endpoints/get-battle) returns it.
-</ResponseField>
-<ResponseField name="idempotent_replay" type="boolean">Present and `true` when the battle was already cancelled or expired before this call.</ResponseField>
 
 ## Errors
 

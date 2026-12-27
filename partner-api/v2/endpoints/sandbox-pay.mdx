@@ -1,28 +1,12 @@
 ---
 title: "Simulate a payment"
-api: "POST /api/partner/v2/sandbox/payments/{intentId}"
+openapi: "POST /api/partner/v2/sandbox/payments/{intentId}"
 description: "Sandbox only: pay an order's or a shipment's sandbox Payment Intent, exactly as a settled payment would."
 ---
 
 Scope: `nft:orders` · **Sandbox only:** `404` outside the [sandbox](/partner-api/v2/quickstart)
 
 Pays an order's, a multi-pack order's, a shipment's or a multi-token shipment's sandbox intent, exactly as a settled payment would. An intent is paid once: paying one that is no longer awaiting payment is `409 ALREADY_PAID`. It also delivers any webhooks the payment produced.
-
-<ParamField path="intentId" type="string" required>
-  The `payment.intent_id` from the create response. Sandbox intent ids start `sbx_pi_`.
-</ParamField>
-<ParamField body="amount" type="number">
-  Dollars paid, as a JSON number (not a string). Default: the full amount. Send less to test the [1% tolerance](/partner-api/v2/payments#rules): an order more than 1% short goes to `refund_due` (`failure_reason: "underpaid"`); a shipment stays `awaiting_payment` with `payment_refund_due: true`.
-</ParamField>
-
-## Response
-
-<ResponseField name="paid" type="boolean">`true`.</ResponseField>
-<ResponseField name="kind" type="string">`order` or `shipment`.</ResponseField>
-<ResponseField name="status" type="string">The order's status (the multi-pack order's status for one), or the shipment's, after the payment. A pack opens as its payment settles, so an order usually answers `rolled`, not `paid` (`refund_due` if it couldn't open or `amount` was more than 1% short); [tick](/partner-api/v2/endpoints/sandbox-tick) until it is `minted`. A shipment answers `ready`, or stays `awaiting_payment` if `amount` was short.</ResponseField>
-<ResponseField name="order_status" type="string">On an order: the same as `status`.</ResponseField>
-<ResponseField name="shipment_status" type="string">On a shipment: the same as `status`.</ResponseField>
-<ResponseField name="webhooks" type="object">The webhook deliveries this call made: `delivered` and `retrying`.</ResponseField>
 
 ## Errors
 

@@ -1,6 +1,6 @@
 ---
 title: "Get a customer's vault"
-api: "GET /api/partner/v2/customers/{customer}/vault"
+openapi: "GET /api/partner/v2/customers/{customer}/vault"
 description: "Partner Billing: the cards a customer holds now, each with its live market value, grade and images and what it sells back for at this moment."
 ---
 
@@ -10,52 +10,16 @@ For [Partner Billing](/partner-api/v2/settlement) programs only; a Customer Wall
 
 The cards your orders pulled into this customer's vault that they still hold, newest order first (a multi-pack order's cards in pack order, as [List orders](/partner-api/v2/endpoints/list-orders) shows them), each with the card as it is right now (its current market value, grade, cert and images) and what a sell-back pays right now. A sold or shipped card leaves the vault. A customer you have never sold to has an empty vault, not a `404` (the customer shipment endpoints do answer `404 CUSTOMER_NOT_FOUND` for one).
 
-<ParamField path="customer" type="string" required>
-  Your own id for the customer, as you sent it as `customer` on [Create an order](/partner-api/v2/endpoints/create-order). 1-128 characters of `A-Z a-z 0-9 _ . : -`, not dots alone, and not starting with `pool:`.
-</ParamField>
-<ParamField query="limit" type="integer" default="100">
-  Cards per page, 1-100.
-</ParamField>
-<ParamField query="cursor" type="string">
-  The `next_cursor` of the previous page. Opaque: pass it back unchanged. Omit for the first page.
-</ParamField>
-
 Values are read on every call and can change at any time: graded cards with a daily sweep, other items whenever they are repriced. Read the vault when your customer opens it, don't cache a value for display longer than a few minutes, and to refresh one card use [Get a customer's card](/partner-api/v2/endpoints/get-customer-card). Before a sell-back, read again and send `sellback.amount` as `expected_payout`, so the sale pays exactly that amount or nothing. See [Keeping values fresh](/partner-api/v2/settlement#keeping-values-fresh).
 
 Keep reading while `next_cursor` isn't `null`: only `next_cursor: null` means you have the whole vault. A page can hold fewer cards than `limit`, even none, with a `next_cursor`, when the customer has sold back or shipped many cards in a row: follow it anyway. A card sold or shipped between two reads drops out of the later page; a card pulled after your first read appears on the first page of your next full read, not on a later page of this one.
-
-## Response
-
-<ResponseField name="customer" type="string">The id you asked for.</ResponseField>
-<ResponseField name="cards" type="object[]">
-  Newest order first. Up to `limit`; can be fewer, even none, while `next_cursor` is set.
-  <Expandable title="card">
-    <ResponseField name="card" type="object">
-      The card as our catalog has it now, read on every call, with the same fields as an item in [Get a pack's odds and pool](/partner-api/v2/endpoints/get-pack-pool). Always `id` (pass it as `card_id` to [read it](/partner-api/v2/endpoints/get-customer-card), [sell it back](/partner-api/v2/endpoints/sell-back-customer-card) or [ship it](/partner-api/v2/endpoints/create-customer-shipment)), `category`, `name` (the name the card was pulled as) and `market_value`; then whichever of these it has: `set`, `year`, `number`, `variant`, `rarity`, `language`, `grading_company`, `grading_rank`, `cert_number`, `slab_label`, `card_condition`, `brand`, `reference_number`, `size`, `condition`, `description`, sports fields such as `player_name` and `team`, `goods_category` for luxury goods (`streetwear`, `jewelry`, …), `price`, and the images `front_image`, `back_image`, `render_image`, `image_url`, `display_url` and `thumb_url` (see [Card images](/partner-api/v2/endpoints/get-pack-pool#card-images)). `brand`, `reference_number`, `size` and `condition` are on watch and goods items only (present, `null` when unknown) and left out on cards: see [Watch and goods fields](/partner-api/v2/endpoints/get-pack-pool#watch-and-goods-fields) for a sample of each.
-      <Expandable title="value fields">
-        <ResponseField name="market_value" type="number">The item's current market value, in dollars. Can change at any time.</ResponseField>
-        <ResponseField name="market_value_last_updated" type="string | null">When `market_value` was last set. Can be `null` for an item priced by hand.</ResponseField>
-      </Expandable>
-    </ResponseField>
-    <ResponseField name="order_id" type="string | null">The `order_id` (your `Idempotency-Key`) of the order that pulled it. `null` for a card that came from a [battle](/partner-api/v2/battles).</ResponseField>
-    <ResponseField name="battle_id" type="string">Only on a card that came from a battle (won, or kept on a tie): the battle's `id`.</ResponseField>
-    <ResponseField name="unit_id" type="string">The `id` of the order, or of the multi-pack unit, that pulled this card (the battle's `id` for a battle card). Send it as `unit_id` when you [sell it back](/partner-api/v2/endpoints/sell-back-customer-card), so a late retry can never sell a newer pull of the same card.</ResponseField>
-    <ResponseField name="pulled_at" type="string" />
-    <ResponseField name="value_at_pull" type="number">The card's value when it was pulled, in dollars. Never changes; `card.market_value` is today's.</ResponseField>
-    <ResponseField name="sellback" type="object">
-      What a sell-back pays right now: `amount` (dollars), `rate` (1 = 100%), `fresh` (true inside the fresh window after the pull, at the higher rate), `fresh_until` (when that window ends: 5 minutes after `pulled_at` on our standard terms, or your terms' own window; `null` when your terms' fresh rate has no expiry) and `locked_until` (for 7 days after a card is acquired its offer is based on its value when acquired, so a price change in that time doesn't move it; `null` with a fresh rate that has no expiry, and the amount then stays fixed at the value when pulled).
-    </ResponseField>
-  </Expandable>
-</ResponseField>
-<ResponseField name="next_cursor" type="string | null">Pass it back unchanged as `cursor` for the next page. Null on the last page.</ResponseField>
-<ResponseField name="truncated" type="boolean">Kept for integrations from before paging: `true` exactly when `next_cursor` is set.</ResponseField>
 
 ## Errors
 
 | Status | Code | When |
 |---|---|---|
 | `400` | `NOT_PARTNER_SETTLED` | Your program pays through customer wallets; read [a wallet's tokens](/partner-api/v2/endpoints/list-wallet-tokens) instead |
-| `400` | `BAD_CUSTOMER` | `customer` isn't 1-128 characters of `A-Z a-z 0-9 _ . : -`, or is only dots, or starts with `pool:` |
+| `400` | `BAD_CUSTOMER` | `customer` isn't 1-128 characters of `A-Z a-z 0-9 _ . : -`, or is only dots, or starts with `pool:` or `wallet:` |
 | `400` | `BAD_LIMIT` | `limit` isn't 1-100 |
 | `400` | `BAD_CURSOR` | `cursor` isn't a `next_cursor` from a previous page |
 

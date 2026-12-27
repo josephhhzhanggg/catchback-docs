@@ -1,10 +1,10 @@
 ---
 title: "Join a battle"
-api: "POST /api/partner/v2/battles/{id}/join"
+openapi: "POST /api/partner/v2/battles/{id}/join"
 description: "Partner Billing with battles on: put a customer in a waiting battle's seat, charged to your statement."
 ---
 
-Scope: `nft:orders` · Rate limit: 30 a minute, shared with [Create an order](/partner-api/v2/endpoints/create-order), [Sell back a customer's card](/partner-api/v2/endpoints/sell-back-customer-card), [Create a customer shipment](/partner-api/v2/endpoints/create-customer-shipment) and the other battle `POST`s
+Scope: `nft:orders` · Rate limit: 30 a minute, shared with [Create an order](/partner-api/v2/endpoints/create-order), [Sell back a customer's card](/partner-api/v2/endpoints/sell-back-customer-card), [Create a customer shipment](/partner-api/v2/endpoints/create-customer-shipment), the other battle `POST`s and the other calls listed in [Request rate](/partner-api/v2/limits-and-compliance#request-rate)
 
 For [Partner Billing](/partner-api/v2/settlement) programs with battles switched on by CatchBack. A Customer Wallets program gets `400 NOT_PARTNER_SETTLED`; a program without battles gets `403 BATTLES_NOT_ENABLED`. How battles work: [Battles](/partner-api/v2/battles).
 
@@ -14,31 +14,6 @@ Seats a customer in one of your program's `waiting` battles at the battle's `sea
   An `Idempotency-Key` is required. Send a new one per seat and the same one on every retry of it. See [Idempotency](/partner-api/v2/idempotency).
 </Warning>
 
-<ParamField header="Idempotency-Key" type="string" required>
-  Your own id for this seat, 8-128 characters of `A-Z a-z 0-9 _ -`. A retry with the same key and the same request returns the battle (`200`, `idempotent_replay: true`), even once it has started or ended, and charges nothing again. The same key with a different battle, `customer`, `seat` or `max_price` is `422 IDEMPOTENCY_KEY_REUSED`. Keys are shared across your battle creates, joins and bot requests. A refused join takes no seat and leaves the key free.
-</ParamField>
-<ParamField path="id" type="string" required>
-  The battle's `id`, or the `Idempotency-Key` it was created with.
-</ParamField>
-<ParamField body="customer" type="string" required>
-  Your own id for the customer, 1-128 characters of `A-Z a-z 0-9 _ . : -`, not dots alone, and not starting with `pool:`. A customer you have never sold to is set up on the spot.
-</ParamField>
-<ParamField body="seat" type="integer">
-  The seat to take, 0-based, up to the battle's last seat. Omit (or send `null`) for the first open seat.
-</ParamField>
-<ParamField body="max_price" type="number">
-  Recommended. The seat price you showed your customer, in dollars. A higher `seat_price` is refused with `409 PRICE_CHANGED` and no seat is taken.
-</ParamField>
-
-## Response
-
-**201** with the battle; **200** with `idempotent_replay: true` on a retry.
-
-<ResponseField name="battle" type="object">
-  The battle, as [Get a battle](/partner-api/v2/endpoints/get-battle) returns it: `waiting` while seats are open, `live` once this seat filled it.
-</ResponseField>
-<ResponseField name="idempotent_replay" type="boolean">Present and `true` on a retry. The battle is shown as it is now.</ResponseField>
-
 ## Errors
 
 | Status | Code | When |
@@ -47,7 +22,7 @@ Seats a customer in one of your program's `waiting` battles at the battle's `sea
 | `403` | `BATTLES_NOT_ENABLED` | Battles aren't switched on for your program |
 | `400` | `BAD_IDEMPOTENCY_KEY` | `Idempotency-Key` missing, or not 8-128 characters of `A-Z a-z 0-9 _ -` |
 | `400` | `BAD_JSON` | The body isn't a JSON object |
-| `400` | `BAD_CUSTOMER` | `customer` missing, or not 1-128 characters of `A-Z a-z 0-9 _ . : -`, or only dots, or starting with `pool:` |
+| `400` | `BAD_CUSTOMER` | `customer` missing, or not 1-128 characters of `A-Z a-z 0-9 _ . : -`, or only dots, or starting with `pool:` or `wallet:` |
 | `400` | `BAD_SEAT` | `seat` isn't a seat of this battle |
 | `400` | `BAD_MAX_PRICE` | `max_price` isn't a positive number |
 | `404` | `BATTLE_NOT_FOUND` | No battle with that `id` or `Idempotency-Key` in your program |

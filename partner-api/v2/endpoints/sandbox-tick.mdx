@@ -1,6 +1,6 @@
 ---
 title: "Run the background work"
-api: "POST /api/partner/v2/sandbox/tick"
+openapi: "POST /api/partner/v2/sandbox/tick"
 description: "Sandbox only: run one pass of the background work now, then deliver the webhooks it produced."
 ---
 
@@ -10,19 +10,13 @@ Runs one pass of what production does every two minutes: open paid packs, mint, 
 
 Call it between the steps of a flow instead of waiting.
 
-## Response
-
-<ResponseField name="ran" type="boolean" />
-<ResponseField name="errors" type="integer">How many steps of the pass reported an error.</ResponseField>
-<ResponseField name="webhooks" type="object">`delivered` and `retrying`: the webhook deliveries this call made.</ResponseField>
-
 ## Errors
 
 | Status | Code | When |
 |---|---|---|
 | `404` | | Not the sandbox |
 | `502` | | The pass didn't run; `ran` is false. Retry |
-| `503` | | The sandbox isn't set up to run it (`CRON_SECRET is not set on this sandbox`); tell us |
+| `503` | | The sandbox can't run its background work right now. Retry shortly; if it keeps failing, tell your CatchBack contact |
 
 <RequestExample>
 ```bash cURL

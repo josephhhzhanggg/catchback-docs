@@ -1,16 +1,12 @@
 ---
 title: "Revoke the previous key"
-api: "POST /api/partner/v2/keys/revoke-previous"
+openapi: "POST /api/partner/v2/keys/revoke-previous"
 description: "End the key this one replaced now, instead of at the end of its 24 hours."
 ---
 
 Scope: `nft:orders`
 
 Call it with the **new** key once every server uses it. The key it replaced stops working immediately instead of at the end of the 24 hours, and its webhook stops with it. Do this whenever you rotate because a key may have leaked. No body.
-
-## Response
-
-<ResponseField name="revoked" type="object">`id` (the key that was ended) and `at`.</ResponseField>
 
 ## Errors
 

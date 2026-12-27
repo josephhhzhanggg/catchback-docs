@@ -1,6 +1,6 @@
 ---
 title: "List a customer's shipments"
-api: "GET /api/partner/v2/customers/{customer}/shipments"
+openapi: "GET /api/partner/v2/customers/{customer}/shipments"
 description: "Partner Billing: a customer's latest 100 shipments, newest first, with status and tracking."
 ---
 
@@ -10,23 +10,12 @@ For [Partner Billing](/partner-api/v2/settlement) programs only; a Customer Wall
 
 The customer's latest 100 shipments, newest first, each in the shape [Create a customer shipment](/partner-api/v2/endpoints/create-customer-shipment) returns. To read one, by its `id` or your `Idempotency-Key`, use [Get a customer shipment](/partner-api/v2/endpoints/get-customer-shipment). `status` moves `processing` → `shipped` (with `carrier` and `tracking_number`) → `delivered`, or to `exception` or `returned`; each status is explained in [Shipment statuses](/partner-api/v2/settlement#shipment-statuses). We never return the delivery address.
 
-<ParamField path="customer" type="string" required>
-  Your own id for the customer.
-</ParamField>
-
-## Response
-
-<ResponseField name="customer" type="string">The id you asked for.</ResponseField>
-<ResponseField name="shipments" type="object[]">
-  Up to 100, newest first: `id`, `status` (`pending`, `processing`, `shipped`, `delivered`, `exception`, `returned`, `cancelled` or `needs_review`), `card_ids`, `carrier`, `service`, `service_token`, `cost` (what went on your statement: the postage, any signature, the insurance premium and the card processing fee), `cover_amount` (what it is insured for, null at $100 or less), `insurance_cost` (the premium, 0 when not insured), `signature_cost` (0 when none), `export_filing_required`, `signature_required`, `destination_country`, `tracking_number`, `tracking_url`, `created_at`, `ship_by`, `status_updated_at`, `shipped_at`, `expected_delivery` (a `YYYY-MM-DD` date), the tracking fields `original_expected_delivery`, `delayed`, `tracking_detail` and `exception_reason` ([The tracking fields](/partner-api/v2/settlement#the-tracking-fields)), `delivered_at`, `items` (each item's `card_id`, `name`, `grade` and `grading_company`), and `email` and `delivery_instructions` as you sent them (`null` when none), plus `needs_review: true` or `address_removed: true` when they apply. The four times are ISO 8601 in UTC, written with a `+00:00` offset rather than `Z`.
-</ResponseField>
-
 ## Errors
 
 | Status | Code | When |
 |---|---|---|
 | `400` | `NOT_PARTNER_SETTLED` | Your program pays through customer wallets; use [List shipments](/partner-api/v2/endpoints/list-shipments) |
-| `400` | `BAD_CUSTOMER` | `customer` isn't 1-128 characters of `A-Z a-z 0-9 _ . : -`, or is only dots, or starts with `pool:` |
+| `400` | `BAD_CUSTOMER` | `customer` isn't 1-128 characters of `A-Z a-z 0-9 _ . : -`, or is only dots, or starts with `pool:` or `wallet:` |
 | `404` | `CUSTOMER_NOT_FOUND` | No customer with that id has bought from your program |
 
 <RequestExample>

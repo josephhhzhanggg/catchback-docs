@@ -1,6 +1,6 @@
 ---
 title: "List a customer's reward packs"
-api: "GET /api/partner/v2/customers/{customer}/reward-packs"
+openapi: "GET /api/partner/v2/customers/{customer}/reward-packs"
 description: "Partner Billing with rewards on: the tier and milestone packs a customer has earned, newest first."
 ---
 
@@ -10,45 +10,12 @@ For [Partner Billing](/partner-api/v2/settlement) programs with [customer reward
 
 The reward packs the customer has earned, newest first: unopened by default. Open one with [Open a customer's reward pack](/partner-api/v2/endpoints/open-customer-reward-pack). A customer you have never sold to has none, not a `404`.
 
-<ParamField path="customer" type="string" required>
-  Your own id for the customer.
-</ParamField>
-<ParamField query="status" type="string" default="unopened">
-  `unopened`, `opened` or `all`.
-</ParamField>
-<ParamField query="limit" type="integer" default="25">
-  Packs per page, 1-100.
-</ParamField>
-<ParamField query="cursor" type="string">
-  The `next_cursor` of the previous page. Opaque: pass it back unchanged. Omit for the first page.
-</ParamField>
-
-## Response
-
-<ResponseField name="customer" type="string">The id you asked for.</ResponseField>
-<ResponseField name="packs" type="object[]">
-  Newest first.
-  <Expandable title="pack">
-    <ResponseField name="pack_id" type="string">The reward pack. Pass it to [open it](/partner-api/v2/endpoints/open-customer-reward-pack).</ResponseField>
-    <ResponseField name="pack_type" type="string">The pack it opens as, such as `gold`, or `singles_10` for the Collector Pack (mostly raw singles, `category: "singles"`, and occasionally a graded slab, `category: "pokemon"`).</ResponseField>
-    <ResponseField name="pack_name" type="string">Its display name.</ResponseField>
-    <ResponseField name="pack_name_i18n" type="object">The Chinese of `pack_name` (`zh-Hans`, `zh-Hant`), where there is one; absent otherwise. See [Localization](/partner-api/v2/localization).</ResponseField>
-    <ResponseField name="reason" type="string">`tier` (the one-time pack for reaching a tier) or `milestone` (a pack on the way to the next tier).</ResponseField>
-    <ResponseField name="tier" type="string | null">As a tier id (`bronze` … `obsidian`): for a `tier` pack, the tier reached; for a `milestone` pack, the tier band the customer was in when they earned it (a Collector Pack at 2,750 XP has `tier: "bronze"`).</ResponseField>
-    <ResponseField name="status" type="string">`unopened` or `opened`.</ResponseField>
-    <ResponseField name="order_id" type="string | null">Once opened through the API, the `order_id` of the order that opened it (`reward_` and 32 hex characters). Otherwise null.</ResponseField>
-    <ResponseField name="granted_at" type="string">When the customer earned it.</ResponseField>
-    <ResponseField name="opened_at" type="string | null">When it was opened.</ResponseField>
-  </Expandable>
-</ResponseField>
-<ResponseField name="next_cursor" type="string | null">Pass it back unchanged as `cursor` for the next page. Null on the last page.</ResponseField>
-
 ## Errors
 
 | Status | Code | When |
 |---|---|---|
 | `400` | `NOT_PARTNER_SETTLED` | Your program pays through customer wallets |
-| `400` | `BAD_CUSTOMER` | `customer` isn't 1-128 characters of `A-Z a-z 0-9 _ . : -`, or is only dots, or starts with `pool:` |
+| `400` | `BAD_CUSTOMER` | `customer` isn't 1-128 characters of `A-Z a-z 0-9 _ . : -`, or is only dots, or starts with `pool:` or `wallet:` |
 | `400` | `BAD_STATUS` | `status` isn't `unopened`, `opened` or `all` |
 | `400` | `BAD_LIMIT` | `limit` isn't 1-100 |
 | `400` | `BAD_CURSOR` | `cursor` isn't a `next_cursor` from a previous page |

@@ -1,10 +1,10 @@
 ---
 title: "Cancel a customer shipment"
-api: "POST /api/partner/v2/customers/{customer}/shipments/{id}/cancel"
+openapi: "POST /api/partner/v2/customers/{customer}/shipments/{id}/cancel"
 description: "Partner Billing: cancel a shipment before its label is bought. Its cards go back to the vault and its charge comes off your statement."
 ---
 
-Scope: `nft:orders`
+Scope: `nft:orders` · Rate limit: 30 a minute, shared with [Create an order](/partner-api/v2/endpoints/create-order), [Sell back a customer's card](/partner-api/v2/endpoints/sell-back-customer-card), [Create a customer shipment](/partner-api/v2/endpoints/create-customer-shipment), [Assign a card](/partner-api/v2/endpoints/create-assignment), [Open a customer's reward pack](/partner-api/v2/endpoints/open-customer-reward-pack), [Set a customer's tier](/partner-api/v2/endpoints/set-customer-tier) and the battle `POST`s
 
 For [Partner Billing](/partner-api/v2/settlement) programs only; a Customer Wallets program gets `400 NOT_PARTNER_SETTLED` (contact CatchBack support to cancel a wallet shipment).
 
@@ -20,26 +20,12 @@ A shipment our team is reviewing after [recipient screening](/partner-api/v2/shi
 
 The call is safe to retry. A repeat answers the same cancelled shipment with `idempotent_replay: true` and refunds nothing more, so no `Idempotency-Key` is needed.
 
-<ParamField path="customer" type="string" required>
-  Your own id for the customer.
-</ParamField>
-<ParamField path="id" type="string" required>
-  The shipment's `id`, from [Create a customer shipment](/partner-api/v2/endpoints/create-customer-shipment) or [List a customer's shipments](/partner-api/v2/endpoints/list-customer-shipments), or the `Idempotency-Key` you created it with.
-</ParamField>
-
-## Response
-
-**200**: the shipment, in the shape [List a customer's shipments](/partner-api/v2/endpoints/list-customer-shipments) returns, with `status: "cancelled"`, plus:
-
-<ResponseField name="refunded" type="number">The amount taken off your statement, in dollars: the shipment's `cost`. A repeat shows the same amount; nothing more is refunded.</ResponseField>
-<ResponseField name="idempotent_replay" type="boolean">Present and `true` when the shipment was already cancelled.</ResponseField>
-
 ## Errors
 
 | Status | Code | When |
 |---|---|---|
 | `400` | `NOT_PARTNER_SETTLED` | Your program pays through customer wallets |
-| `400` | `BAD_CUSTOMER` | `customer` isn't 1-128 characters of `A-Z a-z 0-9 _ . : -`, or is only dots, or starts with `pool:` |
+| `400` | `BAD_CUSTOMER` | `customer` isn't 1-128 characters of `A-Z a-z 0-9 _ . : -`, or is only dots, or starts with `pool:` or `wallet:` |
 | `400` | `BAD_SHIPMENT_ID` | `id` is neither a shipment id (a UUID) nor an `Idempotency-Key` (8-128 characters of `A-Z a-z 0-9 _ -`) |
 | `404` | `CUSTOMER_NOT_FOUND` | No customer with that id has bought from your program |
 | `404` | `SHIPMENT_NOT_FOUND` | No shipment with that id or `Idempotency-Key` for this customer |

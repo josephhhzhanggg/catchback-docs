@@ -1,6 +1,6 @@
 ---
 title: "Create a one-token shipment"
-api: "POST /api/partner/v2/tokens/{tokenId}/shipment"
+openapi: "POST /api/partner/v2/tokens/{tokenId}/shipment"
 description: "Create a shipment of one token: one tap (the holder signs once to pay and burn) where supported, or pay first."
 ---
 
@@ -15,47 +15,6 @@ The same as [Create a shipment](/partner-api/v2/endpoints/create-shipment), for 
 <Warning>
   Always send an `Idempotency-Key`, and reuse it when retrying. See [Idempotency](/partner-api/v2/idempotency).
 </Warning>
-
-<ParamField path="tokenId" type="string" required>
-  The token's decimal `token_id`.
-</ParamField>
-<ParamField header="Idempotency-Key" type="string" required>
-  8-128 characters of `A-Za-z0-9_-`, unique within your program. Shared key space with [Create a shipment](/partner-api/v2/endpoints/create-shipment). A replay must send the same `holder`, `address`, `rate` and `sizes`; `cover_amount`, `max_cost` and `payment_method` aren't compared.
-</ParamField>
-<ParamField body="holder" type="string" required>
-  The wallet that holds the token now. Checked on chain.
-</ParamField>
-<ParamField body="address" type="object" required>
-  As for [Estimate a shipment](/partner-api/v2/endpoints/estimate-shipment).
-</ParamField>
-<ParamField body="rate" type="object" required>
-  `{ "carrier": "...", "token": "..." }` from an estimate's `rates`.
-</ParamField>
-<ParamField body="payment_method" type="string">
-  `"signature"`: one tap, pay and burn together (the default where your program supports it; `409 SIGNATURE_PAYMENT_UNAVAILABLE` where it doesn't). `"checkout"`: pay first through the returned `payment`, then burn.
-</ParamField>
-<ParamField body="max_cost" type="number" required>
-  The most the holder will pay for shipping, in dollars: pass the chosen rate's `total` from the estimate (the postage, the insurance premium and the card processing fee).
-  If the shipment now costs more, nothing is created and you get `PRICE_CHANGED` with the current `amount` and its `processing_fee`.
-</ParamField>
-<ParamField body="cover_amount" type="number | null">
-  Deprecated and ignored: every shipment is insured for its item's full value, up to $10,000 (none at $100 or less). Still accepted, and never checked or compared on a replay.
-</ParamField>
-<ParamField body="sizes" type="object | null">
-  For each streetwear item sold by size (`category` `goods` with no `size` of its own): `{ "<item id>": "M" }`, the size it ships in, one of `XS`, `S`, `M`, `L`, `XL`, `XXL`. Key it by the token's `item.id` ([Get a token](/partner-api/v2/endpoints/get-token)). **Required for such an item**: without it the request is refused with `400 SIZE_REQUIRED`, whose `items` lists each item that needs a size with its `sizes_in_stock`, so ask your customer and send it again. Ignored for anything not sold by size. Not taken by the estimate.
-</ParamField>
-
-## Response
-
-**201** (200 with `"idempotent_replay": true` on a replay).
-
-<ResponseField name="quote" type="object">
-  The shipment: `quote_id`, `token_id`, `status`, `shipping_cost` (what the holder pays: the postage, the insurance premium and the $5.99 card processing fee), `holder`, `expires_at`, `paid_at`, `payment_refund_due`, `payment_method` (`signature` or `checkout`) and `burn` (null until paid). On a one-tap shipment `expires_at` is the end of the 30 minutes to sign.
-</ResponseField>
-<ResponseField name="payment" type="object | null">
-  `method` says which. `"checkout"`: a Payment Intent, as for [Create a shipment](/partner-api/v2/endpoints/create-shipment). `"signature"`: `amount` (the `shipping_cost`), `token` (the stablecoin) and `sign` (the typed data the holder signs). `null` on a replay once paid, or once a one-tap shipment's 30 minutes to sign have passed.
-</ResponseField>
-<ResponseField name="idempotent_replay" type="boolean">Present and `true` on a replay.</ResponseField>
 
 ## Errors
 
