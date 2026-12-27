@@ -2656,7 +2656,7 @@ paths:
       x-moves-money: true
       summary: Cancel a customer shipment
       description: |-
-        **Partner Billing programs only.** [Partner Billing](/partner-api/v2/settlement).
+        **Partner Billing programs only.** **Rate limit:** 30 a minute, shared with Create an order, Sell back a customer's card and Create a customer shipment. [Partner Billing](/partner-api/v2/settlement).
 
         No body. Until we buy the shipment's label, this cancels it: its cards go back to the customer's vault, its whole charge (the postage, any signature, the insurance premium and the processing fee) comes off your statement as one `shipping_refund` entry (`reason: partner_cancelled`), and a `shipment.updated` webhook goes out at `cancelled`. The response is the shipment at `cancelled`, with `refunded`, the amount taken off your statement.
 
@@ -3698,11 +3698,11 @@ paths:
               schema: { $ref: '#/components/schemas/SandboxTickResult' }
               example: { ran: false, errors: 0, webhooks: { delivered: 0, retrying: 0 } }
         '503':
-          description: '`AUTH_UNAVAILABLE`, or (no `code`) the sandbox isn''t set up to run the pass (`CRON_SECRET is not set on this sandbox`).'
+          description: '`AUTH_UNAVAILABLE`, or (no `code`) the sandbox can''t run its background work right now. Retry shortly; if it keeps failing, tell your CatchBack contact.'
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
-              example: { error: CRON_SECRET is not set on this sandbox }
+              example: { error: 'The sandbox can''t run its background work right now. Retry shortly, or tell your CatchBack contact if it keeps failing.' }
   /api/partner/v2/sandbox/shipments/{id}:
     post:
       tags: [Sandbox]
@@ -4411,13 +4411,13 @@ paths:
               example: { error: 'profile must be a profile key from GET /pricing-profiles (prof_ and 12 letters or digits).', code: BAD_PROFILE }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403':
-          description: '`MISSING_SCOPE`: the key lacks `write:pricing_profile`. Or any of the key and program refusals every endpoint can return.'
+          description: '`MISSING_SCOPE`: the key lacks `write:pricing_profile`. Or any of the key and program refusals every endpoint can return, including `NO_PROGRAM` when your program was removed while the request ran.'
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
               example: { error: 'API key lacks required scope: write:pricing_profile', code: MISSING_SCOPE }
         '404':
-          description: '`PROFILE_NOT_FOUND`: no such profile on your program. `NO_PROGRAM`: your program was removed while the request ran.'
+          description: '`PROFILE_NOT_FOUND`: no such profile on your program.'
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
@@ -6063,7 +6063,7 @@ components:
         - `accepted` (Partner Billing programs): charged to your statement; the pack opens next, usually within seconds. `pull` is null until it does.
         - `in_vault` (final, Partner Billing programs): the pack opened and the card is in the `customer`'s vault. Nothing is minted. A Partner Billing order goes `accepted` → `in_vault`, or to `refunded` (the price back off your statement) if the pack can't open.
         - `mint_failed`: the mint hasn't landed yet; it is retried and never re-opens the pack.
-        - `refund_due`: being refunded in USDC on Base to `refund_address`; `failure_reason` says why (e.g. `paid_after_expiry`, `underpaid`).
+        - `refund_due`: being refunded in USDC on Base to `refund_address`; `failure_reason` says why (`paid_after_expiry`, `underpaid`, or a code for a pack that couldn't open, such as `PACK_UNAVAILABLE`).
         - `refunded` (final): the refund was sent.
     Pull:
       type: object
@@ -6157,7 +6157,7 @@ components:
           oneOf:
             - $ref: '#/components/schemas/OrderToken'
             - type: 'null'
-        failure_reason: { type: [string, 'null'], description: 'On `mint_failed`, `expired`, `refund_due` and `refunded`: why. On `mint_failed`: `mint_send_failed`, `mint_tx_dropped` or `mint_tx_reverted` (retried), `mint_not_configured` or `mint_asset_conflict` (our team resolves it), or `unmintable_source:<source>`. On `refund_due`/`refunded`: `underpaid`, `paid_after_expiry`, or why the pack couldn''t open.' }
+        failure_reason: { type: [string, 'null'], description: 'On `mint_failed`, `expired`, `refund_due` and `refunded`: why. On `mint_failed`: `mint_send_failed`, `mint_tx_dropped` or `mint_tx_reverted` (retried), `mint_not_configured` or `mint_asset_conflict` (our team resolves it), or `unmintable_source:<source>`. On `refund_due`/`refunded`: `underpaid` (more than 1% short), `paid_after_expiry`, or a code for a pack that couldn''t open after payment or accept: `PRICE_CHANGED`, `PACK_ON_SALE`, `PACK_UNAVAILABLE` (it couldn''t be sold when it came to open, e.g. it sold out), `PACK_NOT_OFFERED`, `CUSTOM_CARDS_UNAVAILABLE`, `CUSTOMER_BLOCKED` or `OPEN_FAILED` (it failed to open on our side). An order that opened a reward pack gets a sentence instead: the pack is unopened again and can be opened later. Treat an unknown code like `OPEN_FAILED`. See [Order statuses](/partner-api/v2/orders#why-a-pack-was-refunded).' }
         created_at: { type: string, format: date-time }
     OrderUnit:
       description: One pack of a multi-pack order, in the single-order shape under the order's `order_id`.

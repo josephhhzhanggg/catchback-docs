@@ -41,7 +41,7 @@ While the order is still moving, the response carries a `Retry-After` header: th
     <ResponseField name="token" type="object | null">
       Always null when `custody` is `vault`. Set once the mint is reserved: `chain`, `contract` (on a Solana program, `collection` and `asset` instead), `token_id`, `status` and `tx`. `status` is `pending` (reserved, not sent), `submitted`, `confirmed`, `failed` (being retried), or `burned` once the token has been sold back or shipped.
     </ResponseField>
-    <ResponseField name="failure_reason" type="string | null">Why an order is `mint_failed`, `expired`, `refund_due` or `refunded`; otherwise null.</ResponseField>
+    <ResponseField name="failure_reason" type="string | null">Why an order is `mint_failed`, `expired`, `refund_due` or `refunded`; otherwise null. A refunded pack carries a fixed code such as `PACK_UNAVAILABLE` or `OPEN_FAILED`: see [Why a pack was refunded](/partner-api/v2/orders#why-a-pack-was-refunded).</ResponseField>
     <ResponseField name="created_at" type="string" />
     <ResponseField name="quantity" type="integer">Multi-pack orders only.</ResponseField>
     <ResponseField name="unit_price" type="number">Multi-pack orders only.</ResponseField>

@@ -1,0 +1,6 @@
+{
+  "repo": "josephhhzhanggg/CatchBack",
+  "ref": "0f538f899b697c9a7be66fc3aeca58a5a8e6ed6c",
+  "errorCatalog": "app/lib/partnerOps/errorCatalog.generated.ts",
+  "refundReasons": "app/lib/partnerV2/refundReasons.ts"
+}

@@ -5,6 +5,12 @@ description: "What changed in Partner API v2, newest first."
 
 Changes to `v2` are additive: a response can gain fields, an enum can gain values, and a new endpoint can appear, so build your parser to ignore what it doesn't know. Dates are US Pacific time.
 
+<Update label="December 26, 2026" description="Refund reason codes, and NO_PROGRAM on Choose a pricing profile">
+  - **Changed: a refunded order's `failure_reason` is now one of a fixed list of codes.** A pack that couldn't open after payment (Customer Wallets) or after it was accepted (Partner Billing) is refunded with `PRICE_CHANGED`, `PACK_ON_SALE`, `PACK_UNAVAILABLE`, `PACK_NOT_OFFERED`, `CUSTOM_CARDS_UNAVAILABLE`, `CUSTOMER_BLOCKED` or `OPEN_FAILED`, instead of free text that could change. `paid_after_expiry` and `underpaid` are unchanged, and a reward pack that can't open still gets a sentence saying it can be opened later. Treat a code you don't know like `OPEN_FAILED`. See [Why a pack was refunded](/partner-api/v2/orders#why-a-pack-was-refunded).
+  - **Changed: [Choose a pricing profile](/partner-api/v2/endpoints/set-pricing-profile) answers `403 NO_PROGRAM`, not `404`,** when your program was removed while the request ran: the same status every other endpoint gives `NO_PROGRAM`.
+  - [Run the background work](/partner-api/v2/endpoints/sandbox-tick): its `503` for a sandbox that can't run the pass now says to retry, or to tell your CatchBack contact if it keeps failing.
+</Update>
+
 <Update label="December 26, 2026" description="Battles, pricing profiles, and fixes to match the live API">
   - **New: battles** (Partner Billing, switched on per program by CatchBack). Your customers open packs against each other or against house bots, and the highest total value takes every card. Six endpoints: [List battles](/partner-api/v2/endpoints/list-battles), [Create a battle](/partner-api/v2/endpoints/create-battle), [Get a battle](/partner-api/v2/endpoints/get-battle), [Join a battle](/partner-api/v2/endpoints/join-battle), [Add bots](/partner-api/v2/endpoints/add-battle-bots) and [Cancel a battle](/partner-api/v2/endpoints/cancel-battle); the `battle.updated` webhook; vault cards won in a battle carry `battle_id` (with `order_id` null); statement entries `battle_seat`, `battle_seat_refund` and `battle_tie`. A program without battles gets `403 BATTLES_NOT_ENABLED`. MCP: the battle tools. See [Battles](/partner-api/v2/battles).
   - **New: pricing profiles in the API**, on both models. [List pricing profiles](/partner-api/v2/endpoints/list-pricing-profiles) (`GET /pricing-profiles`) and [Choose a pricing profile](/partner-api/v2/endpoints/set-pricing-profile) (`POST /pricing-profiles/active`, which needs the second scope `write:pricing_profile`, else `403 MISSING_SCOPE`). New codes: `BAD_PROFILE`, `PROFILE_NOT_FOUND`, `PROFILE_NOT_AVAILABLE`, `PROFILE_NOT_READY`, `PROFILE_COOLDOWN`. MCP: `get_pricing_profiles` and `set_pricing_profile`. See [Pricing profiles](/partner-api/v2/pricing-profiles).
@@ -367,5 +373,5 @@ Changes to `v2` are additive: a response can gain fields, an enum can gain value
   - Self-serve [webhooks](/partner-api/v2/webhooks): `nft_order.updated`, `sellback.updated`, `nft_shipment.updated` and `ping`.
   - Keys: [read](/partner-api/v2/endpoints/get-key), [rotate](/partner-api/v2/endpoints/rotate-key) and [revoke the previous key](/partner-api/v2/endpoints/revoke-previous-key).
   - [Revenue statement](/partner-api/v2/endpoints/get-revenue), a [sandbox](/partner-api/v2/quickstart) with simulated payments on a public testnet, and keyless [token metadata](/partner-api/v2/endpoints/get-token-metadata).
-  - v2 replaces v1: the v1 Partner API (a prefunded balance, balance-paid purchases, withdrawals) is retired for every partner.
+  - v2 replaces v1: the v1 Partner API (a balance paid in up front, purchases paid from it, withdrawals) is retired for every partner.
 </Update>

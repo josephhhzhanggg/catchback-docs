@@ -37,12 +37,12 @@ Every change, by you or by CatchBack, sends the `pricing_profile.changed` [webho
 | Status | Code | When |
 |---|---|---|
 | `403` | `MISSING_SCOPE` | The key lacks `write:pricing_profile` |
+| `403` | `NO_PROGRAM` | Your program was removed while the request ran |
 | `400` | `BAD_PROFILE` | `profile` is missing or isn't a profile key, or the body isn't JSON |
 | `404` | `PROFILE_NOT_FOUND` | No such profile on your program |
 | `409` | `PROFILE_NOT_AVAILABLE` | The profile is no longer offered |
 | `409` | `PROFILE_NOT_READY` | The profile's odds aren't ready for every pack yet; try again after the next daily update, or ask your CatchBack contact |
 | `429` | `PROFILE_COOLDOWN` | You changed the profile in the last 24 hours; the body has `retry_after_seconds`, with a `Retry-After` header |
-| `404` | `NO_PROGRAM` | Your program was removed while the request ran |
 
 Nothing changes on any refusal.
 
