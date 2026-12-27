@@ -23,6 +23,10 @@ The only question a program answers at onboarding — its `payment_mode` — is 
   Both models run through the **same pack roll engine** and the same inventory pool — only the money path and the custody differ. A partner order ends up calling the exact same `purchasePackDirectly()` that a checkout on catchbackcards.com calls; the partner route's job is auth, money and plumbing.
 </Note>
 
+<Info>
+  **Outside the API: the [Hosted Page Model](/partner-api/v2/hosted-page).** A hosted page at `catchback.com/<brand>` doesn't go through `/api/partner/v2` at all. It's CatchBack's own site in the partner's brand: the user signs in with their wallet to a CatchBack account, and buys, sells back and ships through the site's own routes, like any CatchBack user. The rest of this page doesn't apply to it.
+</Info>
+
 ## The map
 
 ```mermaid

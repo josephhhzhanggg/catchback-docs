@@ -91,6 +91,7 @@
             "pages": [
               "partner-api/v2/overview",
               "partner-api/v2/integration-models",
+              "partner-api/v2/hosted-page",
               "partner-api/v2/mcp",
               "partner-api/v2/quickstart",
               "partner-api/v2/authentication"

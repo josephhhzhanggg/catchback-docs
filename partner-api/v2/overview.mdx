@@ -3,7 +3,7 @@ title: "Partner API v2"
 sidebarTitle: "Overview"
 ---
 
-CatchBack is a platform where collectors can create mystery packs of collectibles: graded Pokémon and sports cards, watches, jewelry and streetwear. Partner API v2 lets exchanges, prediction markets and wallet platforms distribute those packs to their own users, white-labeled.
+CatchBack is a platform where collectors can create mystery packs of collectibles: graded Pokémon and sports cards, watches, jewelry and streetwear. Partner API v2 lets exchanges, prediction markets and wallet platforms distribute those packs to their own users, white-labeled in their own app. A partner that would rather not build can send its users to a page in its brand that we host instead.
 
 <Note>
   **Building a client, an SDK or a tool?** Generate it from the OpenAPI 3.1 spec, the official contract: `https://catchback.com/docs/partner-api/v2/openapi.yaml`. It has every endpoint's method, path, parameters, responses and error codes, so you don't need to read them off these pages. AI assistants can call the API directly through the [MCP server](/partner-api/v2/mcp).
@@ -12,15 +12,15 @@ CatchBack is a platform where collectors can create mystery packs of collectible
 ## CatchBack in one minute
 
 1. **A user buys a mystery pack** in your app. Each pack holds one real item, drawn with [provably fair](/partner-api/v2/verify-a-pull) odds the user can see before buying.
-2. **The user receives the item they pulled.** The real item stays safe in our vault. Depending on your [payment model](/partner-api/v2/integration-models), the user gets it as a digital representation (NFT) in their own wallet, or it's held in their CatchBack vault and shown in your app.
+2. **The user receives the item they pulled.** The real item stays safe in our vault. Depending on your [integration model](/partner-api/v2/integration-models), the user gets it as a digital representation (NFT) in their own wallet, or it's held in their CatchBack vault and shown in your app or on the page we host for you.
 3. **The user keeps it, sells it back, or has it shipped.**
    - **Keep it**, or trade it with other collectors.
    - **Sell it back to us:** if they choose to, on our standard terms: an offer of up to 100% of its value in the first 5 minutes, then 80% with no expiry. Your program's buyback rate is agreed with you ([Your program's terms](/partner-api/v2/integration-models#your-programs-terms)).
    - **Have it shipped:** we mail the real item to their door.
 
-## How it works: two models
+## How it works: two API models, or a hosted page
 
-Every pack pulls a real item that we store. Where that item goes, and how money moves, depends on which of two models your program uses.
+Every pack pulls a real item that we store. If you build the store in your own app, where that item goes, and how money moves, depends on which of two API models your program uses.
 
 | If your customers… | You use | The item goes |
 |---|---|---|
@@ -28,6 +28,10 @@ Every pack pulls a real item that we store. Where that item goes, and how money 
 | don't have a crypto wallet | **Partner Billing** | into a CatchBack vault kept for that customer |
 
 Either way, the packs you sell, their odds and your customers' buyback rate are [agreed with you](/partner-api/v2/integration-models#your-programs-terms), and your customers always buy and sell back at the terms they're shown. You choose the model in **Get started** in your manager before you go live.
+
+<Tip>
+  **No engineers to spare? The Hosted Page Model.** We host a page in your brand at `catchback.com/<brand>`, and you send your users to it from your app. You build nothing and call no API. See [Hosted Page Model](/partner-api/v2/hosted-page).
+</Tip>
 
 ### Who's involved
 
@@ -39,7 +43,7 @@ Either way, the packs you sell, their odds and your customers' buyback rate are 
     You sell packs in your own app, calling our API with your key, and earn a revenue share.
   </Card>
   <Card title="Your customer" icon="user">
-    Buys through your app. Never needs a CatchBack login.
+    Buys through your app. On the API models, never needs a CatchBack login.
   </Card>
   <Card title="Their wallet, if they have one" icon="wallet">
     The crypto wallet they already have with you. We never create it or hold its keys.
@@ -110,7 +114,7 @@ sequenceDiagram
 | **Crypto your customer sees** | A wallet and one signature | None |
 | **Your revenue share** | Paid monthly to your USDC address | Credited to your statement when each month (or, on weekly settlement, each week) closes |
 
-Your customer never holds a CatchBack balance: on Customer Wallets, money moves between their wallet and us; on Partner Billing, only between you and us. **[Integration models](/partner-api/v2/integration-models)** goes further: an item's life, where every payment goes, your program's terms, guarantees, and which endpoints each model uses.
+On the API models, your customer never holds a CatchBack balance: on Customer Wallets, money moves between their wallet and us; on Partner Billing, only between you and us. **[Integration models](/partner-api/v2/integration-models)** goes further: an item's life, where every payment goes, your program's terms, guarantees, and which endpoints each model uses. On the [Hosted Page Model](/partner-api/v2/hosted-page), your users have their own CatchBack account and balance on the page we host.
 
 ## Why partners integrate
 
