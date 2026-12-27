@@ -2,6 +2,7 @@
   "$schema": "https://mintlify.com/docs.json",
   "theme": "mint",
   "name": "CatchBack Documentation",
+  "description": "CatchBack (www.catchback.com) is a US platform for ripping packs of real, professionally graded trading cards online, with an optional buyback offer on every pull. These docs cover the product for collectors and the CatchBack Partner API v2: a REST API (with a sandbox, an OpenAPI 3.1 spec and an MCP server) that lets exchanges, wallets, apps and repack brands sell mystery packs of CatchBack's real, vaulted cards under their own brand, while CatchBack holds the inventory, opens each pack provably fairly, buys pulls back and ships.",
   "appearance": {
     "default": "dark"
   },
@@ -12,6 +13,19 @@
     "og:description": "Open packs of real graded trading cards, vault them, and sell back with an optional CatchBack offer of up to 100%.",
     "twitter:title": "CatchBack - Trading Card Packs, Vault and Buyback Offers",
     "twitter:description": "Open packs of real graded trading cards, vault them, and sell back with an optional CatchBack offer of up to 100%."
+  },
+  "seo": {
+    "organization": {
+      "id": "https://www.catchback.com/#organization",
+      "name": "CatchBack Cards",
+      "url": "https://www.catchback.com",
+      "sameAs": [
+        "https://www.ycombinator.com/companies/catchback-cards",
+        "https://x.com/catchback_cards",
+        "https://www.instagram.com/catchback_cards/",
+        "https://apps.apple.com/us/app/catchback-cards/id6757721002"
+      ]
+    }
   },
   "colors": {
     "primary": "#16A34A",
@@ -90,6 +104,7 @@
             "group": "Get started",
             "pages": [
               "partner-api/v2/overview",
+              "partner-api/v2/build-a-repack-platform",
               "partner-api/v2/integration-models",
               "partner-api/v2/hosted-page",
               "partner-api/v2/mcp",
@@ -406,7 +421,7 @@
       "anchors": [
         {
           "anchor": "CatchBack Website",
-          "href": "https://catchbackcards.com",
+          "href": "https://www.catchback.com",
           "icon": "globe"
         }
       ]
@@ -426,7 +441,7 @@
     "primary": {
       "type": "button",
       "label": "Launch App",
-      "href": "https://catchbackcards.com"
+      "href": "https://www.catchback.com"
     }
   },
   "contextual": {
