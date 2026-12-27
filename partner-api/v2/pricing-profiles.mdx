@@ -1,0 +1,66 @@
+---
+title: "Pricing profiles"
+description: "Both models: choose which of your approved sets of terms your packs are priced and sold back on."
+---
+
+Your packs' economics are agreed with you at onboarding: how much a pack's cards are worth against its price, and what a fresh sell-back pays and for how long. When CatchBack approves more than one set of terms for your program, each set is a **pricing profile**, and you choose which one is active: in your manager (API Overview, "Your terms") or through the API. Pricing profiles work on both models.
+
+Orders placed after a change are placed on the new profile. Orders already placed, and the cards they pulled, keep the terms they were sold with, sell-back included.
+
+## What a profile is
+
+| Field | What it is |
+|---|---|
+| `key` | The profile key: `prof_` and 12 lowercase letters or digits. It never changes, and the same profiles have the same keys in production and the sandbox, so your code works in both |
+| `name` | A name for people |
+| `card_value_pct` | The cards' expected value as a percentage of the pack price |
+| `sell_back_pct` | The fresh sell-back rate, as a percentage of a card's value at pull |
+| `sell_back_window_minutes` | How long the fresh rate lasts after a pull, in minutes; `null` when it has no expiry. After it, sell-backs follow the [standard schedule](/partner-api/v2/prices#sell-back-prices) |
+
+A program with no active profile is on CatchBack's standard terms (`active_profile: null`).
+
+## List and choose
+
+1. **List:** [List pricing profiles](/partner-api/v2/endpoints/list-pricing-profiles) returns every profile approved for your program, which one is `active`, whether each is `available` to choose now, and `next_change_at`, when you can next change it.
+2. **Choose:** [Choose a pricing profile](/partner-api/v2/endpoints/set-pricing-profile) with a `key`. It answers with the profile now active and the `previous_profile`.
+
+A profile is `available: false` when it is no longer offered, or its odds aren't ready for every pack yet. Choosing it is refused with `409 PROFILE_NOT_AVAILABLE` or `409 PROFILE_NOT_READY`.
+
+## The scope
+
+Choosing a profile needs the scope `write:pricing_profile` on the key, as well as `nft:orders`; without it the call is `403 MISSING_SCOPE`. Listing needs only `nft:orders`.
+
+A key gets the scope when an owner ticks **Can change the pricing profile through the API** on it in your manager (Keys & webhooks). A rotated key keeps it. [Read the key](/partner-api/v2/endpoints/get-key) lists it in `scopes`.
+
+## Once a day
+
+A profile is a business choice, not a per-order setting, so your customers see the same odds for at least a day. In production, after you change the profile (in your manager or through the API), the next change waits 24 hours: `429 PROFILE_COOLDOWN`, with `retry_after_seconds` and a `Retry-After` header. `cooldown_seconds` and `next_change_at` on [List pricing profiles](/partner-api/v2/endpoints/list-pricing-profiles) tell you the wait ahead of time.
+
+Choosing the profile that is already active is never refused: it answers `changed: false` and changes nothing. CatchBack may also change your profile; that doesn't start your wait.
+
+## Orders in flight
+
+An order being placed at the moment the profile changes is refused with `409 TERMS_CHANGED`, and nothing is charged. Send it again (with the same `Idempotency-Key`) and it is placed on the new profile. The same applies to opening a [reward pack](/partner-api/v2/rewards).
+
+After a change, read the catalog, the odds and `fresh_buyback_rate` again: they follow the new profile.
+
+## The `pricing_profile.changed` webhook
+
+Sent whenever your active profile changes, by you or by CatchBack:
+
+```json
+{
+  "pricing_profile": { "key": "prof_7h3c0d8r5n2b", "name": "Full sell-back", "card_value_pct": 93, "sell_back_pct": 100, "sell_back_window_minutes": 1440 },
+  "previous_profile": "prof_k2m9x4q7w1za",
+  "changed_by": "partner",
+  "changed_at": "2026-12-08T10:00:00.000Z"
+}
+```
+
+`pricing_profile` is `null` when your program moved to CatchBack's standard terms; `previous_profile` is `null` when it moved from them. `changed_by` is `partner` or `catchback`. See [Webhooks](/partner-api/v2/webhooks#events); your manager can send a test one from the Webhooks tab.
+
+## In the sandbox
+
+The sandbox has the same profiles and keys, and follows your production profile: each production change sets the sandbox's too. You can switch the sandbox on its own (your manager in Sandbox mode, or this API with a `cb_test_` key), with no 24-hour wait (`cooldown_seconds: 0`), until the next production change sets it back.
+
+A profile CatchBack has just approved may show `available: false` in the sandbox for up to a day, until the sandbox's odds are ready.

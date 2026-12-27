@@ -49,6 +49,7 @@ Every event is a JSON `POST` with this envelope:
 | `shipment.updated` | A customer shipment is created (`processing`, its first event) or moves: `shipped`, `delivered`, `exception`, `returned`, `cancelled`; and, whatever its status, when its `tracking_number`, `expected_delivery` day or `tracking_detail` changes, and on each new failed delivery attempt. **Never** at `pending` or `needs_review`, which have no shipping order yet: read those with [Get a customer shipment](/partner-api/v2/endpoints/get-customer-shipment). Changes between two of our runs collapse into one event with the latest state ([statuses](/partner-api/v2/settlement#shipment-statuses)) | `{ "shipment": ... }`, exactly as [Get a customer shipment](/partner-api/v2/endpoints/get-customer-shipment) returns it, plus `customer` |
 | `reward.granted` | With [customer rewards](/partner-api/v2/rewards) on: a customer earned a reward pack. Sent once per pack | `{ "customer": ..., "reward_pack": ... }`, the pack always at `unopened` (with `pack_name_i18n` where there is one), as [`GET /customers/{customer}/reward-packs`](/partner-api/v2/endpoints/list-customer-reward-packs) lists it |
 | `pricing_profile.changed` | Both models: your program's active pricing profile changed, by you (your portal or the API) or by CatchBack. Orders placed from then on are priced on the new profile; orders already placed keep theirs | `{ "pricing_profile": { "key", "name", "card_value_pct", "sell_back_pct", "sell_back_window_minutes" }, "previous_profile", "changed_by", "changed_at" }`. `pricing_profile` is null when the program is back on CatchBack's standard terms; `previous_profile` is the previous profile's `key` (null from standard terms); `sell_back_window_minutes` is null when the sell-back rate has no expiry; `changed_by` is `partner` or `catchback` |
+| `battle.updated` | Partner Billing with [battles](/partner-api/v2/battles) on: a battle was created, a seat filled, it started (`live`) or it ended (`completed`, any `outcome`). One event per state; a state that passes quickly can be skipped (a battle its bots fill at create sends no `waiting` event), so treat each as the current state | `{ "battle": ... }`, exactly as [Get a battle](/partner-api/v2/endpoints/get-battle) returns it |
 | `ping` | You called [`POST /webhooks/{id}/test`](/partner-api/v2/endpoints/test-webhook) | `{ "webhook_id": "<id>" }` |
 
 - `created_at` is when the change happened.
@@ -99,6 +100,7 @@ On Partner Billing, `sellback.updated` is sent once for each card you [sell back
 
 - **A 2xx response is delivered.** Anything else is a failure: another status, a redirect (we never follow one), no answer within **5 seconds**, or a connection error. Answer fast and do the work afterwards.
 - **Retries:** after a failure we try again **1 minute, 5 minutes, 30 minutes, 2 hours, 6 hours, 12 hours and 24 hours** later: **8 attempts** in all, over about 45 hours. After the eighth failure the event is dropped; poll to catch up.
+- **A `429` from your receiver slows us down; it doesn't fail the event.** We pause sending to your URL until the `Retry-After` you return (seconds or an HTTP date, up to an hour), or, without one, for 15 seconds, doubling while the `429`s or failures continue, up to 10 minutes. A `429` doesn't count toward the 8 attempts, so events wait for your receiver instead of being dropped (for up to about 45 hours). A `5xx`, a timeout or a connection error pauses your URL the same way, and does count as an attempt. Return a `Retry-After` with your `429` or `503` to tell us when you can take more.
 - **At least once.** The same event can arrive more than once (and events can arrive out of order). **Dedupe on `id`**: a retry carries the same `id` and the same body.
 
 **How soon an event arrives:**
@@ -108,6 +110,7 @@ On Partner Billing, `sellback.updated` is sent once for each card you [sell back
 | Partner Billing: an order's packs open (`order.updated`, `in_vault`) | Seconds after the open, whether or not Create an order already answered with the cards |
 | Partner Billing: a sell-back is credited (`sellback.updated`) | Seconds after the sell-back call |
 | Partner Billing: a customer shipment is created (`shipment.updated`, `processing`) | Within seconds |
+| Partner Billing: a battle is created, a seat fills, or it ends (`battle.updated`) | Within seconds (the end usually seconds after the last seat) |
 | Customer Wallets: a sell-back payout (`sellback.updated`) | The moment we see the burn (`pending`) and as the payout moves (`sent`, `held`, `failed`). We look for burns every two minutes or so |
 | Everything else | Within a few minutes: we pick these changes up every two minutes or so |
 
@@ -163,7 +166,7 @@ Poll, within the [request limits](/partner-api/v2/limits-and-compliance), when y
 
 | Waiting for | Poll | Every | Until |
 |---|---|---|---|
-| An order to finish | `GET /orders/{id}` | 5-10 s while `paid` or `rolled` (`accepted` on Partner Billing, which Create an order answers only past its 5-second wait or with `wait: false`); 30 s while `awaiting_payment` | `minted` (`in_vault` on Partner Billing), `expired`, `refunded` (or `completed` for a multi-pack order) |
+| An order to finish | `GET /orders/{id}` | The response's `Retry-After` header (5-30 s while `paid`, `rolled` or `accepted`; 30 s while `awaiting_payment`). Create an order answers `accepted` only past its 5-second wait or with `wait: false` | `minted` (`in_vault` on Partner Billing), `expired`, `refunded` (or `completed` for a multi-pack order) |
 | A sell-back payout | `GET /quotes/{quoteId}` | 15-30 s | `payout.status` is `sent` (or `held`: then hourly) |
 | A shipping payment | `GET /shipments/{id}` | 10-30 s | `status` is `ready` |
 | A shipment | `GET /shipments/{id}` | every few minutes until `delivered`; hourly once `shipped` is fine | `fulfilment.status` reaches `delivered` |
@@ -174,3 +177,19 @@ Poll, within the [request limits](/partner-api/v2/limits-and-compliance), when y
 | Partner Billing: your statement | `GET /settlement` | on demand | |
 
 Our background processing runs every two minutes, so most steps finish within a few minutes of the event that triggers them.
+
+**Polling counts against your [request limits](/partner-api/v2/limits-and-compliance), and it grows with your order count.** Prefer webhooks during volume, and back off while an order sits `paid` or `accepted`: it finishes in the background whether or not you ask.
+
+### Follow `Retry-After`
+
+While an order is still moving, [`GET /orders/{id}`](/partner-api/v2/endpoints/get-order) (and a [Create an order](/partner-api/v2/endpoints/create-order) that answers `accepted`) carries a `Retry-After` header: the seconds to wait before asking about that order again.
+
+| The order | `Retry-After` |
+|---|---|
+| `accepted`, `paid`, `rolled` (or a multi-pack order `processing`), under 15 seconds old | `5` |
+| The same, 15 seconds to 2 minutes old | `10` |
+| The same, older than 2 minutes (it opens on our next background pass) | `30` |
+| `awaiting_payment` | `30` |
+| A final status (`in_vault`, `minted`, `refunded`, `expired`, ...) | No header: stop polling |
+
+Polling sooner gets the same answer and spends your limit; the order webhook tells you the moment it changes.

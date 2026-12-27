@@ -19,7 +19,7 @@ The response is the shipment (`processing`) with its `id`, as the whole body. It
 </Warning>
 
 <ParamField header="Idempotency-Key" type="string" required>
-  Your own shipment id: 8-128 characters of `A-Za-z0-9_-`. Keys are per program: one key is one shipment, whichever customer it names. The same key with a different request (another customer, `card_ids`, `address`, `rate`, `max_cost`, `cover_amount`) is `422`.
+  Your own shipment id: 8-128 characters of `A-Za-z0-9_-`. Keys are per program: one key is one shipment, whichever customer it names. The same key with a different request (another customer, `card_ids`, `address` with its `email` and `delivery_instructions`, `address_local`, `rate`, `max_cost`, `cover_amount`, `sizes`) is `422`.
 </ParamField>
 <ParamField path="customer" type="string" required>
   Your own id for the customer.
@@ -28,7 +28,10 @@ The response is the shipment (`processing`) with its `id`, as the whole body. It
   1-10 distinct `card.id`s from the customer's vault, as for the estimate.
 </ParamField>
 <ParamField body="address" type="object" required>
-  As for [Estimate a customer shipment](/partner-api/v2/endpoints/estimate-customer-shipment).
+  As for [Estimate a customer shipment](/partner-api/v2/endpoints/estimate-customer-shipment), including the optional `email` and `delivery_instructions`, but in Latin script only: for an address your customer typed in local script, send the `address_english` the estimate returned.
+</ParamField>
+<ParamField body="address_local" type="object | null">
+  The address as your customer typed it in local script (the original you sent to the estimate): `address1`, `address2`, `city`, `state` and `zip`, each up to 200 characters. Kept with the shipment for delivery and support, never printed on the label. A malformed one is `400 BAD_ADDRESS`. See [Addresses in local script](/partner-api/v2/settlement#addresses-in-local-script).
 </ParamField>
 <ParamField body="rate" type="object" required>
   `{ "carrier": "...", "token": "..." }` from the estimate's `rates`.
@@ -37,7 +40,7 @@ The response is the shipment (`processing`) with its `id`, as the whole body. It
   The most the shipment may cost, in dollars: the chosen rate's `total` from the estimate (the postage, the insurance premium and the card processing fee). If the re-quote is higher, nothing is created and you get `PRICE_CHANGED` with the current `amount` and its parts.
 </ParamField>
 <ParamField body="sizes" type="object">
-  For a streetwear item sold by size: `{ "<card_id>": "M" }`, the size to ship each one in. Without one it is refused with `400 SIZE_REQUIRED`, listing each item's `sizes_in_stock`. Ignored for anything not sold by size.
+  For a streetwear item sold by size: `{ "<card_id>": "M" }`, the size to ship each one in (`XS`, `S`, `M`, `L`, `XL` or `XXL`; anything else is `400 BAD_SIZES`). Without one it is refused with `400 SIZE_REQUIRED`, listing each item's `sizes_in_stock`. Ignored for anything not sold by size.
 </ParamField>
 <ParamField body="cover_amount" type="number | null">
   Deprecated and ignored: every shipment is insured for its cards' full value, up to $10,000 (none at $100 or less). Still accepted, and compared on a replay; a malformed value is `400 BAD_COVER`.
@@ -77,6 +80,8 @@ The response is the shipment (`processing`) with its `id`, as the whole body. It
 <ResponseField name="tracking_detail" type="string | null">`out_for_delivery`, `delayed` or `delivery_exception` while the parcel moves; null otherwise. See [The tracking fields](/partner-api/v2/settlement#the-tracking-fields).</ResponseField>
 <ResponseField name="exception_reason" type="string | null">With `delivery_exception`, the carrier's reason code; otherwise null.</ResponseField>
 <ResponseField name="delivered_at" type="string | null" />
+<ResponseField name="email" type="string | null">The recipient's `email` as you sent it; `null` when none. Not in `shipment.updated` or List shipment changes.</ResponseField>
+<ResponseField name="delivery_instructions" type="string | null">The `delivery_instructions` as stored; `null` when none. Not in `shipment.updated` or List shipment changes.</ResponseField>
 <ResponseField name="needs_review" type="boolean">Present and `true` when `status` is `needs_review`.</ResponseField>
 <ResponseField name="address_removed" type="boolean">Present and `true` once the address has been deleted.</ResponseField>
 <ResponseField name="idempotent_replay" type="boolean">Present and `true` on a replay.</ResponseField>
@@ -95,6 +100,7 @@ Nothing is created or charged on any refusal below, except `SHIPMENT_OUTCOME_UNK
 | `400` | `BAD_RATE` | `rate` is missing or isn't an object with string `carrier` and `token` (a well-formed rate the carrier doesn't offer is `RATE_UNAVAILABLE`) |
 | `400` | `BAD_MAX_COST` | `max_cost` is missing, not positive or over 10,000 |
 | `400` | `PARTNER_GOODS` | An item is held by its brand partner: it ships from the partner, not through this API (it can still be sold back). Nothing is charged |
+| `400` | `BAD_SIZES` | `sizes` isn't an object of card id to a size (`XS`, `S`, `M`, `L`, `XL`, `XXL`) |
 | `400` | `SIZE_REQUIRED` | A streetwear item sold by size has no size in `sizes`; `items` lists each with its `sizes_in_stock` |
 | `402` | `CREDIT_LIMIT` | The shipment's cost would take what you owe past your credit limit; the body has `owed`, `credit_limit` and `shipment_total` |
 | `403` | `CUSTOMER_BLOCKED` | This customer may not ship cards |

@@ -55,6 +55,8 @@ See [Shipment statuses](/partner-api/v2/settlement#shipment-statuses).
 <ResponseField name="tracking_detail" type="string | null">`out_for_delivery`, `delayed` or `delivery_exception`; null otherwise, and always null once delivered or returned. See [The tracking fields](/partner-api/v2/settlement#the-tracking-fields).</ResponseField>
 <ResponseField name="exception_reason" type="string | null">With `delivery_exception`, the carrier's reason code; otherwise null.</ResponseField>
 <ResponseField name="delivered_at" type="string | null" />
+<ResponseField name="email" type="string | null">The recipient's `email` as you sent it; `null` when none. Not in `shipment.updated` or List shipment changes.</ResponseField>
+<ResponseField name="delivery_instructions" type="string | null">The `delivery_instructions` as stored; `null` when none. Not in `shipment.updated` or List shipment changes.</ResponseField>
 <ResponseField name="needs_review" type="boolean">Present and `true` when `status` is `needs_review`.</ResponseField>
 <ResponseField name="address_removed" type="boolean">Present and `true` once the delivery address has been deleted.</ResponseField>
 

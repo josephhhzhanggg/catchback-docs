@@ -1,0 +1,75 @@
+---
+title: "List battles"
+api: "GET /api/partner/v2/battles"
+description: "Partner Billing with battles on: your program's battles, newest first."
+---
+
+Scope: `nft:orders`
+
+For [Partner Billing](/partner-api/v2/settlement) programs with battles switched on by CatchBack. A Customer Wallets program gets `400 NOT_PARTNER_SETTLED`; a program without battles gets `403 BATTLES_NOT_ENABLED`. How battles work: [Battles](/partner-api/v2/battles).
+
+Your program's battles, newest first, each as [Get a battle](/partner-api/v2/endpoints/get-battle) returns it. Use it to show a customer their battles, or to find the waiting battles a customer can join.
+
+<ParamField query="status" type="string">
+  `waiting`, `live` or `completed`. `completed` includes every outcome: `won`, `tie`, `voided`, `cancelled` and `expired`. Omit for all.
+</ParamField>
+<ParamField query="customer" type="string">
+  Only battles this customer has a seat in, by your own id.
+</ParamField>
+<ParamField query="limit" type="integer" default="25">
+  Battles per page, 1-100.
+</ParamField>
+<ParamField query="cursor" type="string">
+  The `next_cursor` of the previous page. Opaque: pass it back unchanged. Omit for the first page.
+</ParamField>
+
+## Response
+
+<ResponseField name="battles" type="object[]">
+  Newest first, each as [Get a battle](/partner-api/v2/endpoints/get-battle) returns it.
+</ResponseField>
+<ResponseField name="next_cursor" type="string | null">Pass it back unchanged as `cursor` for the next page. `null` on the last page.</ResponseField>
+
+## Errors
+
+| Status | Code | When |
+|---|---|---|
+| `400` | `NOT_PARTNER_SETTLED` | Your program pays through customer wallets |
+| `403` | `BATTLES_NOT_ENABLED` | Battles aren't switched on for your program |
+| `400` | `BAD_STATUS` | `status` isn't `waiting`, `live` or `completed` |
+| `400` | `BAD_CUSTOMER` | `customer` isn't 1-128 characters of `A-Z a-z 0-9 _ . : -`, or is only dots, or starts with `pool:` |
+| `400` | `BAD_LIMIT` | `limit` isn't 1-100 |
+| `400` | `BAD_CURSOR` | `cursor` isn't a `next_cursor` from a previous page |
+
+<RequestExample>
+```bash cURL
+curl "https://sandbox.catchbackcards.com/api/partner/v2/battles?status=waiting&limit=25" \
+  -H "Authorization: Bearer $CATCHBACK_KEY"
+```
+</RequestExample>
+
+<ResponseExample>
+```json 200
+{
+  "battles": [
+    {
+      "id": "9a8b7c6d-5e4f-4a3b-9c2d-1e0f9a8b7c6d",
+      "idempotency_key": "battle-user-2207-0003",
+      "status": "waiting",
+      "outcome": null,
+      "seat_price": 50,
+      "packs": [{ "pack_type": "bronze", "category": "pokemon", "quantity": 2 }],
+      "seats": [
+        { "seat": 0, "occupant": "customer", "customer": "user-2207", "joined_at": "2026-12-14T18:10:04.000Z" },
+        { "seat": 1, "occupant": "open", "customer": null, "joined_at": null },
+        { "seat": 2, "occupant": "open", "customer": null, "joined_at": null }
+      ],
+      "filled_seats": 1,
+      "created_at": "2026-12-14T18:10:04.000Z",
+      "completed_at": null
+    }
+  ],
+  "next_cursor": null
+}
+```
+</ResponseExample>

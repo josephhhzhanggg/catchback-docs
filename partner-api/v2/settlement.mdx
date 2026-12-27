@@ -92,6 +92,7 @@ curl "$CATCHBACK_BASE_URL/api/partner/v2/customers/user-1842/vault?limit=100&cur
 `card` is the item as our catalog has it now, with the same fields as an item in [Get a pack's odds and pool](/partner-api/v2/endpoints/get-pack-pool): `id`, `category` and `name` (the name the card was pulled as), then whichever of these it has: `set`, `year`, `number`, `variant`, `rarity`, `language`, `grading_company`, `grading_rank`, `cert_number`, `slab_label`, `card_condition`, `brand`, `reference_number`, `size`, `condition`, `description`, sports fields such as `player_name` and `team`, `goods_category` for luxury goods (`streetwear`, `jewelry`, …), `market_value`, `market_value_last_updated`, `price`, and the images `front_image`, `back_image`, `render_image`, `image_url` (the render if there is one, else the front), `display_url` and `thumb_url` (see [Card images](/partner-api/v2/endpoints/get-pack-pool#card-images)).
 `card.market_value` is the item's current market value in dollars and moves with the market; `value_at_pull` is what it was worth when pulled and never changes.
 `unit_id` is the `id` of the order (or, on a multi-pack order, the unit) that pulled the card. Send it with a [sell-back](/partner-api/v2/endpoints/sell-back-customer-card) so the sale can only ever be of that pull.
+A card that came from a [battle](/partner-api/v2/battles) (won, or kept on a tie) has `order_id: null` and a `battle_id`, the battle's `id`, which is also its `unit_id`.
 
 `sellback.fresh` is true while the card is in its fresh window after the pull, at the higher rate; `fresh_until` is when that window ends (5 minutes after `pulled_at` on our standard terms, or your terms' own window), and `null` when your terms' fresh rate has no expiry. For 7 days after a card is acquired its sell-back is based on its value when acquired (`locked_until`), so a price change in that time doesn't move the offer; with no expiry, `locked_until` is `null` too and the amount stays fixed at the value when pulled. A sold or shipped card leaves the vault. A customer id you have never sold to returns an empty vault (`200`), not a `404`; the shipment endpoints answer `404 CUSTOMER_NOT_FOUND` for one.
 
@@ -145,10 +146,10 @@ Send an `Idempotency-Key` header (optional, recommended), a new one per sell-bac
 
 ## Ship: estimate, then create
 
-1. [`POST /customers/{customer}/shipments/estimate`](#ship-estimate-then-create) with 1-10 `card_ids` (from the vault, one box) and an `address` returns `rates`, each with a `carrier`, `service`, `token`, `amount` (the postage), `insurance_premium`, `processing_fee` ($5.99 for each card) and `total`, the shipment's price. A box with over $500 of trading cards, or over $250 of jewelry or watches, needs a signature on delivery: the response has `signature_required: true` and each rate a `signature_cost`, included in `total` ([Signature on delivery](/partner-api/v2/shipping#signature-on-delivery)). Every shipment is insured for the cards' full value, up to $10,000, so there is no insurance choice to make: the response's `cover_amount` is what it is insured for, null when the cards are worth $100 or less (not insured, and no `insurance_premium`). It also returns `address_validation`, the carrier's check of the address (`valid`, `corrected` with a "did you mean" `suggested_address`, `invalid` or `unverified`); the address must be in Latin script. See [What shipping costs](/partner-api/v2/shipping#what-shipping-costs), [Insurance](/partner-api/v2/shipping#insurance) and [Address checks and screening](/partner-api/v2/shipping#address-checks-and-screening).
-2. `POST /customers/{customer}/shipments` with the same `card_ids` and `address` (or the `suggested_address`, if your customer chose it), the chosen `rate: { carrier, token }`, `max_cost` (that rate's `total`) and, for a streetwear item sold by size, `sizes: { "<card_id>": "M" }`, plus an `Idempotency-Key` (shipment keys are per program: the same key for another customer is `422 IDEMPOTENCY_KEY_REUSED`). An address the carrier can't find is refused with `422 ADDRESS_INVALID`, and nothing is charged. The shipment's `total` (postage, any signature, insurance premium and card processing fee) goes on your statement as one `shipping` entry; past your credit limit it is refused with `402 CREDIT_LIMIT` (with `owed`, `credit_limit` and `shipment_total`). There is no daily limit on shipments. The response is the shipment, with its `id`.
+1. [`POST /customers/{customer}/shipments/estimate`](#ship-estimate-then-create) with 1-10 `card_ids` (from the vault, one box) and an `address` returns `rates`, each with a `carrier`, `service`, `token`, `amount` (the postage), `insurance_premium`, `processing_fee` ($5.99 for each card) and `total`, the shipment's price. A box with over $500 of trading cards, or over $250 of jewelry or watches, needs a signature on delivery: the response has `signature_required: true` and each rate a `signature_cost`, included in `total` ([Signature on delivery](/partner-api/v2/shipping#signature-on-delivery)). Every shipment is insured for the cards' full value, up to $10,000, so there is no insurance choice to make: the response's `cover_amount` is what it is insured for, null when the cards are worth $100 or less (not insured, and no `insurance_premium`). It also returns `address_validation`, the carrier's check of the address (`valid`, `corrected` with a "did you mean" `suggested_address`, `invalid` or `unverified`). The address must be in Latin script, except for Korea, Japan, Taiwan and Hong Kong, where the estimate takes it in local script and returns the English address to ship to ([Addresses in local script](#addresses-in-local-script)). `address` can also carry the recipient's `email` and `delivery_instructions` ([below](#recipient-email-and-delivery-instructions)). See [What shipping costs](/partner-api/v2/shipping#what-shipping-costs), [Insurance](/partner-api/v2/shipping#insurance) and [Address checks and screening](/partner-api/v2/shipping#address-checks-and-screening).
+2. `POST /customers/{customer}/shipments` with the same `card_ids` and `address` (or the `suggested_address`, if your customer chose it; for an address sent in local script, the `address_english` the estimate returned, with the original as `address_local`), the chosen `rate: { carrier, token }`, `max_cost` (that rate's `total`) and, for a streetwear item sold by size, `sizes: { "<card_id>": "M" }`, plus an `Idempotency-Key` (shipment keys are per program: the same key for another customer is `422 IDEMPOTENCY_KEY_REUSED`). An address the carrier can't find is refused with `422 ADDRESS_INVALID`, and nothing is charged. The shipment's `total` (postage, any signature, insurance premium and card processing fee) goes on your statement as one `shipping` entry; past your credit limit it is refused with `402 CREDIT_LIMIT` (with `owed`, `credit_limit` and `shipment_total`). There is no daily limit on shipments. The response is the shipment, with its `id`.
 3. We ship within **3 business days** of the day the shipment was placed (US Pacific time, Monday to Friday, not counting US federal holidays). While a shipment waits for its label it carries `ship_by`, that last day as `YYYY-MM-DD`; it is `null` once the shipment moves on.
-4. Follow it with [`shipment.updated`](/partner-api/v2/webhooks#events), [`GET /customers/{customer}/shipments/{id}`](/partner-api/v2/endpoints/get-customer-shipment) (one shipment, by its `id` or the `Idempotency-Key` you created it with) or `GET /customers/{customer}/shipments` (the customer's latest 100, newest first). To catch up on changes your receiver missed, across all your customers, use [`GET /customer-shipments`](/partner-api/v2/endpoints/list-customer-shipment-changes). `status` moves `processing` → `shipped` (with `carrier` and `tracking_number`) → `delivered`, or to `exception` or `returned` ([Shipment statuses](#shipment-statuses)). The first webhook, at `processing`, comes when the shipment is created, and each change after it sends another. Every shipment also carries `export_filing_required`, `signature_required` and `signature_cost`.
+4. Follow it with [`shipment.updated`](/partner-api/v2/webhooks#events), [`GET /customers/{customer}/shipments/{id}`](/partner-api/v2/endpoints/get-customer-shipment) (one shipment, by its `id` or the `Idempotency-Key` you created it with) or `GET /customers/{customer}/shipments` (the customer's latest 100, newest first). To catch up on changes your receiver missed, across all your customers, use [`GET /customer-shipments`](/partner-api/v2/endpoints/list-customer-shipment-changes). `status` moves `processing` → `shipped` (with `carrier` and `tracking_number`) → `delivered`, or to `exception` or `returned` ([Shipment statuses](#shipment-statuses)). The first webhook, at `processing`, comes when the shipment is created, and each change after it sends another. Every shipment also carries `export_filing_required`, `signature_required` and `signature_cost`. The create response, a replay, the list, the one-shipment read and a cancel also carry `email` and `delivery_instructions` as you sent them (`null` when you sent none); `shipment.updated` and `GET /customer-shipments` leave both out.
    A shipment's times (`created_at`, `status_updated_at`, `shipped_at`, `delivered_at`) are ISO 8601 in UTC, written with a `+00:00` offset (`2026-12-09T18:43:42.613+00:00`) where most other times in this API end in `Z`. Both are the same instant: parse them as dates rather than comparing them as text.
 
 A rate that rose above `max_cost` since the estimate is refused with `PRICE_CHANGED`. A card refusal has one of two codes:
@@ -161,6 +162,46 @@ A shipment that doesn't go through is taken off your statement.
 **Limits of one shipment.** A box holds at most 10 cards: send more as several shipments, each paying its own postage, insurance premium and processing fees. Every shipment is insured for its cards' full value up to $10,000 (none at $100 or less); for a shipment worth more than $10,000, the value above $10,000 is at your risk.
 
 **Who pays for shipping:** we never charge your customer. The shipment's `total` is added to what you owe us, and you charge your customer for shipping however you choose, in your own app. For example, one card worth $100 or less at $9.85 postage adds **$15.84** to your statement ($9.85 + $5.99); a box of three such cards adds $27.82. A card worth $420 adds its insurance premium too: $22.98 with a $7.14 premium ($9.85 + $7.14 + $5.99).
+
+### Recipient email and delivery instructions
+
+Two optional fields go inside `address`, next to `phone`, on both the estimate and the create:
+
+- `email`: the recipient's email address, at most 254 characters, in plain ASCII (`name@example.com`). It goes on the carrier label's recipient, where carriers use it for customs and duty notices on an international parcel, so send it for every international shipment if you can. An invalid one is refused with `400 BAD_EMAIL` (and `fields.email`).
+- `delivery_instructions`: free text for the courier, such as where to leave the parcel, at most 500 characters. We trim it and turn line breaks and other control characters into spaces; longer is refused with `400 BAD_DELIVERY_INSTRUCTIONS` (and `fields.delivery_instructions`). It is shown to our packing team and passed to the carriers that accept it; on carriers that don't, it is not printed.
+
+Both are optional: a shipment without them is created exactly as before. They are part of the request an `Idempotency-Key` stands for, so a different `email` or `delivery_instructions` under the same key is `422 IDEMPOTENCY_KEY_REUSED`. The estimate checks them and returns the same errors, but stores nothing. Like the rest of the address, both are deleted with it (`address_removed`) and read `null` afterwards.
+
+```json
+"address": {
+  "name": "Min-jun Kim", "address1": "396 Seocho-daero", "address2": "Apt 1203", "city": "Seocho-gu", "state": "Seoul", "zip": "06619", "country": "KR",
+  "phone": "+82 10 1234 5678", "email": "minjun@example.com", "delivery_instructions": "Leave with the building concierge"
+}
+```
+
+### Addresses in local script
+
+Your customer can type the address in their own script for Korea (`KR`), Japan (`JP`), Taiwan (`TW`) and Hong Kong (`HK`). Send it as is to [Estimate a customer shipment](/partner-api/v2/endpoints/estimate-customer-shipment): `address1`, `city`, `state` and `zip` may be in Hangul, Japanese or Chinese. We look it up, and the estimate returns the official English address the carrier will print, as `address_english` (the address object to send back) and `address_english_lines` (the label's lines, ready to show). The rates and `address_validation` are for that English address.
+
+Show `address_english_lines` to your customer to confirm, then create the shipment with `address_english` as `address`, and the original as `address_local`, so it stays with the shipment for delivery and support (it is never printed on the label). Create itself takes Latin only, and you can always send your own romanized address instead.
+
+```json
+// estimate request
+"address": { "name": "Kim Minsu", "address1": "서초대로 396", "address2": "1203-ho", "city": "서울특별시 서초구", "zip": "06619", "country": "KR", "phone": "+82212345678" }
+// estimate response (with the rates)
+"address_english": { "name": "Kim Minsu", "address1": "396 Seocho-daero", "address2": "1203-ho", "city": "Seocho District", "state": "Seoul", "zip": "06619", "country": "KR", "phone": "+82212345678" },
+"address_english_lines": ["Kim Minsu", "396 Seocho-daero", "1203-ho", "Seocho District, Seoul 06619", "South Korea"]
+// create request
+"address": { "...": "the address_english" }, "address_local": { "address1": "서초대로 396", "city": "서울특별시 서초구", "zip": "06619" }
+```
+
+- Two parts always come from your customer in Latin letters, because a map can't produce them: the recipient's `name` (as on their passport; it is what we screen) and `address2`, the flat, room or unit (`101-dong 1203-ho`, `Room 5B`). Either in another script is `400 ADDRESS_NOT_LATIN`, with `fields` naming it.
+- When we can't find the address, or find only the road or area and not the building, or the match drops a number your customer typed, the estimate is refused with `422 ADDRESS_NOT_RESOLVED`: check it with your customer, or send it romanized.
+- If the lookup is unavailable, it is `503 ADDRESS_LOOKUP_UNAVAILABLE`: retry, or send it romanized.
+- Mainland China and Thailand must be sent romanized: the English we can get there is unreliable, so local script there is `400 ADDRESS_NOT_LATIN`. Every other country needs a romanized address too.
+- `address_local` takes `address1`, `address2`, `city`, `state` and `zip`, each up to 200 characters; a malformed one is `400 BAD_ADDRESS`. It is part of the request an `Idempotency-Key` stands for.
+- A lookup is kept for a week per address, so estimating again costs nothing.
+- Customer Wallets shipments take Latin only.
 
 ### High-value exports
 
@@ -335,6 +376,8 @@ Either kind of period works on either cadence.
 ```json
 {
   "owed": 236.65,
+  "share_pending": 12.5,
+  "owed_after_share": 224.15,
   "credit_limit": 10000,
   "available": 9763.35,
   "customer_daily_limit": 500,
@@ -354,7 +397,8 @@ Either kind of period works on either cadence.
 ```
 
 A week's period carries `week` (`"2026-W49"`) where a month's carries `month`.
-A positive `amount` adds to what you owe, a negative one takes from it. The kinds are `order`, `reward_order` (a customer's [reward pack](/partner-api/v2/rewards) you opened, with its `pack_type`), `order_refund`, `shipping`, `shipping_refund` (with its `reason`: `partner_cancelled` for a shipment you [cancelled](#cancel-a-shipment)), `sellback`, `revenue_share`, `payment` and `adjustment`. An `adjustment` is a correction we make, always with a `note` saying what it is for: a claim payout, the postage to return or re-ship an undeliverable parcel, or a goodwill credit. Page with `limit` (up to 100, default 50) and `cursor`. Your manager's **Statement** page shows the same, with a CSV export.
+`owed` is the sum of the statement's entries. `share_pending` is the revenue share you have earned that is not on the statement yet (it is credited when the period closes, below), and `owed_after_share` is `owed` less it: what you would owe if the period closed now. `available` and the credit limit go by `owed`.
+A positive `amount` adds to what you owe, a negative one takes from it. The kinds are `order`, `reward_order` (a customer's [reward pack](/partner-api/v2/rewards) you opened, with its `pack_type`), `order_refund`, `shipping`, `shipping_refund` (with its `reason`: `partner_cancelled` for a shipment you [cancelled](#cancel-a-shipment)), `sellback`, `battle_seat` (a [battle](/partner-api/v2/battles) seat, at the seat price), `battle_seat_refund` (a seat handed back: cancelled, expired or voided), `battle_tie` (a tied seat's share of the other seats' cards, credited), `revenue_share`, `payment` and `adjustment`. A battle entry carries `battle_id` (the battle's `id`), `seat` and `order_id: null`. An `adjustment` is a correction we make, always with a `note` saying what it is for: a claim payout, the postage to return or re-ship an undeliverable parcel, or a goodwill credit. Page with `limit` (up to 100, default 50) and `cursor`. Your manager's **Statement** page shows the same, with a CSV export.
 
 Your credit limit, daily limits and settlement cadence are set by CatchBack; ask your contact to change them.
 
@@ -406,8 +450,13 @@ The events are the same as Customer Wallets's, with `customer` instead of a wall
 - `sellback.updated` when a sell-back is credited (`status: "credited"`, `amount`, `card_id`, `statement_entry_id`).
 - `shipment.updated` when a shipment is created (`processing`) and as it moves.
 - `reward.granted` when a customer earns a reward pack (with [customer rewards](/partner-api/v2/rewards) on).
+- `battle.updated` as a battle moves (with [battles](/partner-api/v2/battles) on).
 
 An order's `in_vault` event and a credited sell-back's event are sent seconds after the open or the sell-back, so you can rely on the webhook instead of polling; the others are picked up within a few minutes ([how soon each event arrives](/partner-api/v2/webhooks#delivery-and-retries)). In the sandbox, `POST /sandbox/tick` sends anything waiting at once.
+
+## Battles
+
+When CatchBack switches battles on for your program, your customers can open packs against each other, or against house bots, and the winner takes the cards. Seats go on your statement as `battle_seat` entries, and won cards land in the winner's vault with a `battle_id`. See [Battles](/partner-api/v2/battles).
 
 ## Customer rewards
 

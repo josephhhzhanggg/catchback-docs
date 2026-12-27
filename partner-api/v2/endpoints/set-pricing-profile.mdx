@@ -1,0 +1,79 @@
+---
+title: "Choose a pricing profile"
+api: "POST /api/partner/v2/pricing-profiles/active"
+description: "Both models: make one of your pricing profiles the active one for orders placed from now on."
+---
+
+Scope: `nft:orders` and `write:pricing_profile`
+
+Both models. Makes one of the profiles from [List pricing profiles](/partner-api/v2/endpoints/list-pricing-profiles) the active one. Orders placed from now on are priced and sell back on it; orders already placed, and the cards they pulled, keep the terms they were sold with. See [Pricing profiles](/partner-api/v2/pricing-profiles).
+
+The key needs the scope `write:pricing_profile` as well as `nft:orders`, or the call is `403 MISSING_SCOPE`. A key gets it when an owner ticks **Can change the pricing profile through the API** on it in your manager (Keys & webhooks); a rotated key keeps it. [Read the key](/partner-api/v2/endpoints/get-key) lists it in `scopes`.
+
+- **Safe to repeat.** Choosing the profile that is already active answers `changed: false` and changes nothing. It is never refused by the wait below.
+- **Once a day in production.** After you change the profile (here or in your manager), the next change waits 24 hours: `429 PROFILE_COOLDOWN` with `retry_after_seconds` and a `Retry-After` header. A change CatchBack makes for you doesn't start the wait. The sandbox has no wait.
+- **Orders in flight.** An order being placed at the moment the profile changes is refused with `409 TERMS_CHANGED` and nothing is charged. Send it again and it is placed on the new profile.
+- **Refresh what you show.** The catalog, the odds and `fresh_buyback_rate` follow the new profile. Read them again after a change.
+
+Every change, by you or by CatchBack, sends the `pricing_profile.changed` [webhook](/partner-api/v2/webhooks#events).
+
+<ParamField body="profile" type="string" required>
+  A profile `key` from [List pricing profiles](/partner-api/v2/endpoints/list-pricing-profiles): `prof_` and 12 lowercase letters or digits.
+</ParamField>
+
+## Response
+
+**200**, whether it changed or not.
+
+<ResponseField name="changed" type="boolean">`true` when this call changed the active profile; `false` when it was already active.</ResponseField>
+<ResponseField name="profile" type="object">
+  The profile now active, as [List pricing profiles](/partner-api/v2/endpoints/list-pricing-profiles) lists it: `key`, `name`, `card_value_pct`, `sell_back_pct`, `sell_back_window_minutes`, `active` and `available` (both `true`).
+</ResponseField>
+<ResponseField name="previous_profile" type="string | null">The profile that was active before: its `key`, or `null` when your program was on CatchBack's standard terms. On `changed: false`, the key you sent.</ResponseField>
+<ResponseField name="changed_at" type="string | null">When the change was made. `null` on `changed: false`.</ResponseField>
+
+## Errors
+
+| Status | Code | When |
+|---|---|---|
+| `403` | `MISSING_SCOPE` | The key lacks `write:pricing_profile` |
+| `400` | `BAD_PROFILE` | `profile` is missing or isn't a profile key, or the body isn't JSON |
+| `404` | `PROFILE_NOT_FOUND` | No such profile on your program |
+| `409` | `PROFILE_NOT_AVAILABLE` | The profile is no longer offered |
+| `409` | `PROFILE_NOT_READY` | The profile's odds aren't ready for every pack yet; try again after the next daily update, or ask your CatchBack contact |
+| `429` | `PROFILE_COOLDOWN` | You changed the profile in the last 24 hours; the body has `retry_after_seconds`, with a `Retry-After` header |
+| `404` | `NO_PROGRAM` | Your program was removed while the request ran |
+
+Nothing changes on any refusal.
+
+<RequestExample>
+```bash cURL
+curl -X POST https://sandbox.catchbackcards.com/api/partner/v2/pricing-profiles/active \
+  -H "Authorization: Bearer $CATCHBACK_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{ "profile": "prof_7h3c0d8r5n2b" }'
+```
+</RequestExample>
+
+<ResponseExample>
+```json 200
+{
+  "changed": true,
+  "profile": {
+    "key": "prof_7h3c0d8r5n2b",
+    "name": "Full sell-back",
+    "card_value_pct": 93,
+    "sell_back_pct": 100,
+    "sell_back_window_minutes": 1440,
+    "active": true,
+    "available": true
+  },
+  "previous_profile": "prof_k2m9x4q7w1za",
+  "changed_at": "2026-12-08T10:00:00.000Z"
+}
+```
+
+```json 429
+{ "error": "The pricing profile was changed recently; it can change again in 912 minutes.", "code": "PROFILE_COOLDOWN", "retry_after_seconds": 54700 }
+```
+</ResponseExample>

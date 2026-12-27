@@ -52,6 +52,7 @@ A retry answers with the first sale as it was, whatever `expected_payout` or `mi
   <Expandable title="sellback">
     <ResponseField name="status" type="string">`sold`, or `already_sold` (the first sale, unchanged).</ResponseField>
     <ResponseField name="card_id" type="string" />
+    <ResponseField name="unit_id" type="string | null">The order unit (or battle) whose pull was sold: the vault card's `unit_id`. `null` only if no order of your program pulled it.</ResponseField>
     <ResponseField name="transaction_id" type="string">The sale. The [statement](/partner-api/v2/endpoints/get-settlement) entry's `sellback_id`.</ResponseField>
     <ResponseField name="payout_amount" type="number">Credited to your statement, in dollars. With `expected_payout` it is always the amount you sent. On `already_sold`, the first sale's amount.</ResponseField>
     <ResponseField name="payout_rate" type="number | null">The rate paid (1 = 100%). Can be `null` on `already_sold`.</ResponseField>
@@ -71,13 +72,14 @@ A retry answers with the first sale as it was, whatever `expected_payout` or `mi
 | `400` | `BAD_CATEGORY` | `category` isn't one of the catalogs |
 | `400` | `BAD_MIN_PAYOUT` | `min_payout` isn't a non-negative number |
 | `400` | `BAD_EXPECTED_PAYOUT` | `expected_payout` isn't a non-negative number, or was sent together with `min_payout` |
+| `400` | `BAD_UNIT_ID` | `unit_id` isn't an order or unit `id` or `order_id` |
 | `400` | `BAD_IDEMPOTENCY_KEY` | `Idempotency-Key` isn't 8-128 characters of `A-Z a-z 0-9 _ -` |
 | `404` | `CUSTOMER_NOT_FOUND` | No customer with that id has bought from your program |
 | `404` | `CARD_NOT_IN_VAULT` | Your program didn't pull that card into this customer's vault |
 | `409` | `PULL_NOT_HELD` | `unit_id` names a pull that was replaced by a newer pull of the same card and never sold |
 | `422` | `IDEMPOTENCY_KEY_REUSED` | This `Idempotency-Key` already sold back a different card |
 | `409` | `PRICE_CHANGED` | The current offer isn't `expected_payout` (lower or higher), or is below `min_payout`; the body has the current `payout_amount` and `payout_rate`. Nothing is sold: show the new amount and ask your customer again |
-| `409` | `CARD_IN_BATTLE` | The card is held by a battle that hasn't finished |
+| `409` | `CARD_IN_BATTLE` | The card is held by a [battle](/partner-api/v2/battles) that hasn't finished |
 | `409` | `CARD_LISTED_ON_MARKETPLACE` | The card is listed on the marketplace |
 | `409` | `SHOP_PURCHASE_NOT_SELLABLE` | The item was bought from a partner shop: it can ship, not sell back |
 | `409` | `GOODS_NOT_SELLABLE` | The item can't be sold back; it can still ship |
@@ -102,6 +104,7 @@ curl -X POST https://sandbox.catchbackcards.com/api/partner/v2/customers/user-18
   "sellback": {
     "status": "sold",
     "card_id": "838a5e7f-dc62-4618-ad4a-cf015de20536",
+    "unit_id": "3d2b8f0e-6c1a-4f7e-9a51-2b0d8c4e7f13",
     "transaction_id": "5b1e2c3d-4f5a-4b6c-8d7e-9f0a1b2c3d4e",
     "payout_amount": 31,
     "payout_rate": 1,
