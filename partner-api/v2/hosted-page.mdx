@@ -1,0 +1,113 @@
+---
+title: "Hosted Page Model"
+sidebarTitle: "Hosted Page"
+description: "Offer CatchBack packs with nothing to build: we host a page in your brand on catchback.com, and you send your users to it."
+---
+
+On the Hosted Page Model, CatchBack runs the store for you. We host a page in your brand at `catchback.com/<brand>`, and your users open it from your app: a link, or your wallet app's in-app browser. You build no UI, hold no API key and call no API.
+
+It suits a partner, such as a wallet app, that wants to offer packs without spending engineering time. If you'd rather sell packs inside your own app, use [Customer Wallets or Partner Billing](/partner-api/v2/integration-models) instead.
+
+<Note>
+  The Hosted Page Model is set up by arrangement with CatchBack, not in **Get started**. Email [support@catchbackcards.com](mailto:support@catchbackcards.com) to talk about a page for your users.
+</Note>
+
+## Who does what
+
+<CardGroup cols={2}>
+  <Card title="CatchBack" icon="vault">
+    We host and run the page: packs and odds, payments, the vault, the sell-back offer and shipping. Your users buy from us.
+  </Card>
+  <Card title="You" icon="store">
+    You send your users to the page, give us your brand assets, and promote it to your users as agreed with us.
+  </Card>
+  <Card title="Your user" icon="user">
+    Signs in with their crypto wallet, which opens a CatchBack account the first time. No email, password or phone number needed.
+  </Card>
+  <Card title="Their wallet" icon="wallet">
+    The wallet they already use. It signs one message to sign in. We never create it or hold its keys.
+  </Card>
+</CardGroup>
+
+## The customer journey
+
+```mermaid
+sequenceDiagram
+  autonumber
+  participant U as Your user
+  participant P as Your app
+  participant W as Their wallet
+  participant CB as CatchBack page
+  U->>P: Tap the link to packs
+  P->>CB: Open catchback.com/<brand>
+  U->>CB: Connect wallet
+  CB-->>W: A sign-in message
+  W-->>CB: Signs once (no gas, no funds move)
+  CB->>CB: Sign in, opening a CatchBack account the first time
+  U->>CB: Add funds
+  U->>CB: Buy and open a pack
+  CB->>CB: The item goes to their CatchBack vault
+  Note over U,CB: From the vault, any time
+  U->>CB: Keep it, sell it back to their balance, or ship it
+```
+
+1. **Your user opens the page** from your app. It shows your brand's header, logo and colors.
+2. **They connect their wallet** and sign one message. Signing costs no gas and moves no funds.
+3. **We sign them in.** The first time a wallet signs in, it opens a CatchBack account linked to that wallet. The same wallet always signs in to the same account.
+4. **They add funds and open packs**, with the same packs, odds and [provably fair](/partner-api/v2/verify-a-pull) draw as the rest of CatchBack.
+5. **Every pull goes to their vault** with its sell-back offer. They can keep it, sell it back to their balance, or have the real item shipped.
+
+## Signing in
+
+- **Any Ethereum-compatible browser wallet** can sign in. The page lists the wallets the browser has. Inside your wallet app's in-app browser, your wallet is already there, so signing in is one tap.
+- **A wallet already linked to an existing CatchBack account** can't open a new one. That user taps **Log in with email** and signs in to their existing account instead.
+- **Without a wallet**, a user can still log in with email to an existing CatchBack account.
+
+## Money and items
+
+| | On a hosted page |
+|---|---|
+| **Who the customer is** | A CatchBack account, signed in with their wallet |
+| **Who pays for a pack** | Your user, from their CatchBack balance |
+| **Adding funds** | CatchBack's own deposit methods, from the page's **Deposit** button |
+| **The balance** | Shown in US dollars |
+| **Where the item goes** | Their CatchBack vault |
+| **Sell back** | One tap on an item, at the offer shown, into their balance |
+| **Ship** | CatchBack's shipping checkout |
+| **Your part in payments** | None. You never collect, forward or hold your users' money |
+
+Your revenue share, and how it's paid and reported to you, are set in your agreement with us.
+
+## What the page offers
+
+The page sells CatchBack's tier packs. A few things on catchbackcards.com aren't on a hosted page: **custom packs**, **gifts**, and the **Base** and **Mega Base** packs.
+
+## Opening the page
+
+- **Open it top-level:** in your app's in-app browser, or as a link. The page can't be shown in an iframe.
+- **The address** is `catchback.com/<brand>`, with your brand's slug agreed with us.
+- **Search engines don't index it.** Your users reach it from your app, not from search.
+
+## What you give us
+
+- Your **logo**, **brand colors** and **font**.
+- Optionally, your own **pack art** and **pack-opening videos**, one per pack tier.
+- The **link or in-app browser entry** your app will open, so we can test the page there with you.
+- A **contact** on your team for launch and support.
+
+## How it differs from the API models
+
+| | **Customer Wallets** | **Partner Billing** | **Hosted Page Model** |
+|---|---|---|---|
+| **Who builds the UI** | You, in your app | You, in your app | CatchBack, on a page in your brand |
+| **You call the API** | Yes, with your key | Yes, with your key | No |
+| **Who the customer is** | Their wallet address | Your customer id | A CatchBack account, signed in with their wallet |
+| **Who pays** | The customer, in USDC from their wallet | You, on your statement | The customer, from their CatchBack balance |
+| **Where the item goes** | Minted to their wallet as an NFT | Their vault with us, by your customer id | Their CatchBack vault |
+| **Webhooks** | Yes | Yes | None: there's no API |
+
+There are no API calls, webhooks or sandbox keys on the Hosted Page Model, so the rest of the Partner API docs (orders, webhooks, errors, rate limits) don't apply to it. See [Integration models](/partner-api/v2/integration-models) for the two API models.
+
+## Get started
+
+Email [support@catchbackcards.com](mailto:support@catchbackcards.com) with your brand, where your users would open the page, and when you'd like to launch. Before launch, run through the [Hosted Page Model checks](/partner-api/v2/go-live-checklist#hosted-page-model) with us.

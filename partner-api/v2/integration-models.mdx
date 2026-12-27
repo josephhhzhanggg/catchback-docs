@@ -1,9 +1,9 @@
 ---
 title: "Integration models"
-description: "How your customers buy, hold and cash out items: Customer Wallets, where customers pay from their own wallets and receive NFTs, and Partner Billing, where you buy for them and settle a statement with us."
+description: "How your customers buy, hold and cash out items: Customer Wallets, where customers pay from their own wallets and receive NFTs, Partner Billing, where you buy for them and settle a statement with us, and the Hosted Page Model, where we host a page in your brand."
 ---
 
-Your customers buy CatchBack packs inside your app. Every pack pulls a real item that we store. This page explains where that item goes, how your customer sells it back or ships it, and how money moves, whether or not your customers have crypto wallets.
+Your customers buy CatchBack packs inside your app, or on a page we host in your brand. Every pack pulls a real item that we store. This page explains where that item goes, how your customer sells it back or ships it, and how money moves, whether or not your customers have crypto wallets.
 
 ## The short version
 
@@ -11,10 +11,13 @@ Your customers buy CatchBack packs inside your app. Every pack pulls a real item
 |---|---|---|
 | have a crypto wallet with you | **Customer Wallets** | to their wallet, as an NFT on Base, Solana or your own chain, the moment the pack opens |
 | don't have a crypto wallet | **Partner Billing** | into a CatchBack vault kept for that customer |
+| should buy on a page we run, with nothing for you to build | **[Hosted Page Model](/partner-api/v2/hosted-page)** | into the CatchBack vault of the account they sign in to with their wallet |
 
-Either way, the packs you sell, their odds and your customers' buyback rate are [agreed with you](#your-programs-terms), and your customers always buy and sell back at the terms they're shown. What the two models change is who pays and gets paid, and where the item is kept.
+Customer Wallets and Partner Billing are the two **API models**: you build the store in your app and call our API. Either way, the packs you sell, their odds and your customers' buyback rate are [agreed with you](#your-programs-terms), and your customers always buy and sell back at the terms they're shown. What the two API models change is who pays and gets paid, and where the item is kept.
 
-You choose in **Get started** in your manager (`catchbackcards.com/<slug>/admin/api`) before you go live; your sandbox follows the same choice. In the API it's your program's `payment_mode`: `wallet` or `partner`, returned by [`GET /keys`](/partner-api/v2/endpoints/get-key). If you need both, run two programs.
+You choose between the API models in **Get started** in your manager (`catchbackcards.com/<slug>/admin/api`) before you go live; your sandbox follows the same choice. In the API it's your program's `payment_mode`: `wallet` or `partner`, returned by [`GET /keys`](/partner-api/v2/endpoints/get-key). If you need both, run two programs.
+
+The **Hosted Page Model** uses no API: we host a page in your brand at `catchback.com/<brand>`, and you send your users to it. It's set up by arrangement with us, not in Get started. See [Hosted Page Model](/partner-api/v2/hosted-page).
 
 ## Who's involved
 
@@ -26,7 +29,7 @@ You choose in **Get started** in your manager (`catchbackcards.com/<slug>/admin/
     You sell packs in your own app, calling our API with your key, and earn a revenue share.
   </Card>
   <Card title="Your customer" icon="user">
-    Buys through your app. Never needs a CatchBack login.
+    Buys through your app. On the API models, never needs a CatchBack login.
   </Card>
   <Card title="Their wallet, if they have one" icon="wallet">
     The crypto wallet they already have with you. We never create it or hold its keys.
@@ -104,7 +107,31 @@ No payment request, no wallet and no signature: every call is server to server w
 
 **The calls:** [create an order](/partner-api/v2/endpoints/create-order) with `customer` (2), [the customer's vault](/partner-api/v2/endpoints/get-customer-vault) (5), [sell back](/partner-api/v2/endpoints/sell-back-customer-card) (6), [estimate](/partner-api/v2/endpoints/estimate-customer-shipment) and [create a shipment](/partner-api/v2/endpoints/create-customer-shipment) (9), [their shipments](/partner-api/v2/endpoints/list-customer-shipments) (11), [your statement](/partner-api/v2/endpoints/get-settlement). Guide: [Partner Billing](/partner-api/v2/settlement).
 
+## Hosted Page Model
+
+We host the store, in your brand, at `catchback.com/<brand>`. Your users open it from your app, sign in with their crypto wallet, and buy from us. Signing in opens a CatchBack account the first time, so their items, balance and sell-backs live in that account, not in your app.
+
+```mermaid
+sequenceDiagram
+  autonumber
+  participant U as Your user
+  participant P as Your app
+  participant CB as CatchBack page
+  U->>P: Tap the link to packs
+  P->>CB: Open catchback.com/<brand>
+  U->>CB: Connect wallet and sign one message
+  CB->>CB: Sign in, opening a CatchBack account the first time
+  U->>CB: Add funds, buy and open a pack
+  CB->>CB: The item goes to their CatchBack vault
+  Note over U,CB: From the vault, any time
+  U->>CB: Sell back to their balance, or ship
+```
+
+You build nothing and call no API. Guide: [Hosted Page Model](/partner-api/v2/hosted-page).
+
 ## Side by side
+
+The two API models:
 
 | | **Customer Wallets** | **Partner Billing** |
 |---|---|---|
@@ -130,22 +157,22 @@ stateDiagram-v2
   Delivered --> [*]
 ```
 
-- **Held** means an NFT in your customer's wallet (Customer Wallets), or an item in their vault (Partner Billing). Either way we keep the physical item until it ships.
+- **Held** means an NFT in your customer's wallet (Customer Wallets), or an item in their vault (Partner Billing and the Hosted Page Model). Either way we keep the physical item until it ships.
 - **Sold back** pays the sell-back offer agreed for your program, including a higher rate for an item sold back within minutes of the pull. The API always shows the offer on each item. For 7 days after an item is pulled, its offer is based on its value when pulled.
 - An item is never in two places: one live token at most, on any chain, and never both a token and a vault item.
 
 ## Where money moves
 
-| Event | **Customer Wallets** | **Partner Billing** |
-|---|---|---|
-| **Buying a pack** | Customer's wallet → CatchBack, in USDC | Added to what you owe on your statement |
-| **A pack that can't open** | Refunded in USDC to the customer | Taken back off your statement |
-| **Selling back** | CatchBack → the customer's wallet, in USDC | Credited to your statement |
-| **Shipping** | Customer's wallet → CatchBack, in USDC | Added to your statement |
-| **Your revenue share** | Paid monthly to your USDC address | Credited to your statement when each month (or, on weekly settlement, each week) closes |
+| Event | **Customer Wallets** | **Partner Billing** | **Hosted Page Model** |
+|---|---|---|---|
+| **Buying a pack** | Customer's wallet → CatchBack, in USDC | Added to what you owe on your statement | From the customer's CatchBack balance, which they fund with our deposit methods |
+| **A pack that can't open** | Refunded in USDC to the customer | Taken back off your statement | Back to the customer's balance |
+| **Selling back** | CatchBack → the customer's wallet, in USDC | Credited to your statement | Credited to the customer's balance |
+| **Shipping** | Customer's wallet → CatchBack, in USDC | Added to your statement | Paid by the customer at our shipping checkout |
+| **Your revenue share** | Paid monthly to your USDC address | Credited to your statement when each month (or, on weekly settlement, each week) closes | As set in your agreement |
 
 <Note>
-  Your customer never holds a CatchBack balance. On Customer Wallets, money moves between their wallet and us for each order or sell-back. On Partner Billing, it moves only between you and us.
+  On the API models, your customer never holds a CatchBack balance. On Customer Wallets, money moves between their wallet and us for each order or sell-back. On Partner Billing, it moves only between you and us. On the Hosted Page Model, your customer has their own CatchBack account and balance, and you never touch their money.
 </Note>
 
 ### The statement (Partner Billing)
@@ -162,7 +189,8 @@ stateDiagram-v2
 
 - **Customer Wallets:** by the wallet address you send with each order. The same address is always the same customer. Wallets are checked against sanctions lists before every order.
 - **Partner Billing:** by your own id for the customer. The same id is always the same customer and the same vault, and the same id in another partner's program is a different customer.
-- Either way, don't send personal data. An address or an opaque id is all we need. You remain responsible for knowing your customers, under our agreement.
+- **Hosted Page Model:** by the CatchBack account their wallet signs in to. One wallet opens one account, and signs in to the same account every time. You send us nothing about them.
+- On the API models, don't send personal data. An address or an opaque id is all we need. You remain responsible for knowing your customers, under our agreement.
 
 ## Your program's terms
 
@@ -195,12 +223,15 @@ The rates elsewhere in these docs are our standard terms. Your revenue share is 
 | **Customer Wallets only** | Holdings (`GET /wallets/{address}/tokens`, `GET /tokens/{tokenId}`), sell-back (`POST /tokens/{tokenId}/quote`, `POST /tokens/{tokenId}/burn`, `GET /quotes`, `GET /quotes/{quoteId}`), shipping (`POST /shipments/estimate`, `POST /shipments`, `POST /tokens/{tokenId}/shipment/estimate`, `POST /tokens/{tokenId}/shipment`, `GET /shipments`, `GET /shipments/{id}`, `POST /shipments/{id}/renew`), `POST /sandbox/payments/{intentId}` |
 | **Partner Billing only** | `GET /customers/{customer}/vault`, `GET /customers/{customer}/cards/{card_id}`, `POST /customers/{customer}/cards/{card_id}/sellback`, `POST /customers/{customer}/shipments/estimate`, `POST /customers/{customer}/shipments`, `GET /customers/{customer}/shipments`, `GET /customers/{customer}/shipments/{id}`, `POST /customers/{customer}/shipments/{id}/cancel`, `GET /customer-shipments`, `GET /settlement`, and with [customer rewards](/partner-api/v2/rewards) on, `GET /customers/{customer}/rewards`, `GET /customers/{customer}/reward-packs`, `GET /customer-reward-packs`, `POST /customers/{customer}/reward-packs/{pack_id}/open`, `POST /customers/{customer}/tier`, and `GET /leaderboard` (with rewards on, or always on the shared board) |
 
+The Hosted Page Model uses none of them: the page runs on CatchBack's own site, not the Partner API.
+
 A Partner Billing endpoint called by a Customer Wallets program answers `400 NOT_PARTNER_SETTLED`, and a Partner Billing order that sends any wallet field (`recipient`, `refund_address`, `partner_user_ref`, `holder`, `payout_chain` or `payout_address`) is refused with `WALLET_FIELDS_NOT_ACCEPTED`.
 
 ## Which should I choose?
 
 - **Your users already hold self-custody wallets with you**, as on an exchange or wallet app: **Customer Wallets**. You never take payments or hold funds, and your users own their NFTs outright.
 - **Your users don't have crypto wallets**, or you'd rather keep billing in your own system: **Partner Billing**. It needs a credit limit agreed with us, starting at $10,000.
+- **You want to offer packs without building anything**: the **[Hosted Page Model](/partner-api/v2/hosted-page)**. We run the store on a page in your brand, and your users sign in with their crypto wallet. It's set up by arrangement with us.
 - **Not sure?** Ask us at support@catchbackcards.com. Until you go live you can change your choice in Get started, and your sandbox follows it.
 
 ## Next
@@ -211,5 +242,8 @@ A Partner Billing endpoint called by a Customer Wallets program answers `400 NOT
   </Card>
   <Card title="Build Partner Billing" icon="building-columns" href="/partner-api/v2/quickstart#partner-billing-in-the-sandbox">
     The sandbox walkthrough: order, vault, sell back, ship, statement.
+  </Card>
+  <Card title="Hosted Page Model" icon="browser" href="/partner-api/v2/hosted-page">
+    A page in your brand that we run, with nothing to build.
   </Card>
 </CardGroup>

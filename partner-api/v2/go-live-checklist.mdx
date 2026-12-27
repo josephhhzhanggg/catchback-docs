@@ -3,7 +3,7 @@ title: "Go-live checklist"
 description: "Everything to check before your v2 integration takes real orders."
 ---
 
-Items marked **Customer Wallets** or **Partner Billing** apply only to that model; the rest apply to both.
+Items marked **Customer Wallets** or **Partner Billing** apply only to that model; the rest apply to both. On the Hosted Page Model, skip to [Hosted Page Model](#hosted-page-model).
 
 - [ ] Your production key has the `nft:orders` scope and is stored server-side only.
 - [ ] **Customer Wallets:** you know your program's `mint_chain` and contract (or collection) address, and your wallet shows NFTs from it, with their [metadata](/partner-api/v2/chains-and-metadata#metadata).
@@ -27,3 +27,14 @@ Items marked **Customer Wallets** or **Partner Billing** apply only to that mode
 - [ ] You know how you will rotate your key; your webhook moves to the new key by itself ([Authentication and keys](/partner-api/v2/authentication#rotate)).
 - [ ] You ran the full flow in the [sandbox](/partner-api/v2/quickstart), with webhooks arriving: **Customer Wallets:** buy, pay, mint, transfer, sell back, ship. **Partner Billing:** order, vault, sell back, ship, statement.
 - [ ] You ran one small real order in production, end to end, with us watching.
+
+## Hosted Page Model
+
+On the [Hosted Page Model](/partner-api/v2/hosted-page) there's no API integration, so the list above doesn't apply. Before launch, check with us that:
+
+- [ ] We have your brand assets: logo, brand colors and font, and your own pack art and pack-opening videos if you're supplying them.
+- [ ] Your brand's page address (`catchback.com/<brand>`) is agreed.
+- [ ] Your app opens the page top-level, in its in-app browser or as a link, never in an iframe: the page can't be framed.
+- [ ] You and we have tested the page from your app, including connecting a wallet and signing in.
+- [ ] Your launch audience and date are agreed with us.
+- [ ] We have a contact on your team for launch and support.
