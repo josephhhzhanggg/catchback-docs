@@ -1,12 +1,13 @@
 ---
 title: "Partner API v2"
 sidebarTitle: "Overview"
+description: "A REST API for selling white-label mystery packs of real, vaulted collectibles in your own app: CatchBack holds the inventory, opens each pack provably fairly, buys pulls back and ships. Two models: Partner Billing (no crypto) or Customer Wallets (NFTs)."
 ---
 
-CatchBack is a platform where collectors can create mystery packs of collectibles: graded Pokémon and sports cards, watches, jewelry and streetwear. Partner API v2 lets exchanges, prediction markets and wallet platforms distribute those packs to their own users, white-labeled in their own app. A partner that would rather not build can send its users to a page in its brand that we host instead.
+CatchBack is a platform where collectors can create mystery packs of collectibles: graded Pokémon and sports cards, watches, jewelry and streetwear. Partner API v2 lets exchanges, prediction markets and wallet platforms distribute those packs to their own users, white-labeled in their own app, and lets a brand run a repack or mystery pack business with no inventory of its own ([Build a repack platform](/partner-api/v2/build-a-repack-platform)). A partner that would rather not build can send its users to a page in its brand that we host instead.
 
 <Note>
-  **Building a client, an SDK or a tool?** Generate it from the OpenAPI 3.1 spec, the official contract: `https://catchback.com/docs/partner-api/v2/openapi.yaml`. It has every endpoint's method, path, parameters, responses and error codes, so you don't need to read them off these pages. AI assistants can call the API directly through the [MCP server](/partner-api/v2/mcp).
+  **Building a client, an SDK or a tool?** Generate it from the OpenAPI 3.1 spec, the official contract: [`https://docs.catchback.com/partner-api/v2/openapi.yaml`](https://docs.catchback.com/partner-api/v2/openapi.yaml). It has every endpoint's method, path, parameters, responses and error codes, so you don't need to read them off these pages. AI assistants can call the API directly through the [MCP server](/partner-api/v2/mcp).
 </Note>
 
 ## CatchBack in one minute
@@ -162,7 +163,7 @@ Your platform is the storefront. CatchBack does everything behind it.
 
 ## The API flow
 
-To start, sign up at [catchbackcards.com/partners/signup](https://catchbackcards.com/partners/signup) and get a sandbox key from your manager's **Get started** (about 5 minutes): see [Sandbox](/partner-api/v2/quickstart#before-you-start).
+To start, sign up at [www.catchback.com/partners/signup](https://www.catchback.com/partners/signup) and get a sandbox key from your manager's **Get started** (about 5 minutes): see [Sandbox](/partner-api/v2/quickstart#before-you-start).
 
 At purchase, each pack algorithmically selects one real item from our vault, with the same [provably fair](/partner-api/v2/verify-a-pull) draw on both models.
 
@@ -240,5 +241,5 @@ On Customer Wallets, every payment and payout moves between the customer and Cat
 </Warning>
 
 <Note>
-  Want to become a partner? Email [support@catchbackcards.com](mailto:support@catchbackcards.com).
+  Want to become a partner? Create your partner account at [www.catchback.com/partners](https://www.catchback.com/partners), or email [support@catchbackcards.com](mailto:support@catchbackcards.com).
 </Note>

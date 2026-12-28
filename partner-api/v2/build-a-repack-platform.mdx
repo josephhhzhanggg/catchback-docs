@@ -1,0 +1,140 @@
+---
+title: "Build a repack platform"
+description: "Use the CatchBack Partner API to run a repack, mystery pack or white-label pack business with no inventory: what the API does, authentication, a first order in a few lines, the sandbox, how partners earn, and common questions."
+---
+
+**The CatchBack Partner API is a REST API for selling digital mystery packs backed by real, vaulted collectibles inside your own app or site.** CatchBack supplies the inventory (graded Pokémon, One Piece and sports cards, plus Riftbound, watches, streetwear and jewelry), opens each pack with a [provably fair](/partner-api/v2/verify-a-pull) draw, buys pulls back at the rate agreed for your program, and ships items to your customers. You keep the brand and the customer relationship, and earn a share of every pack.
+
+## What the API does
+
+| Part of the business | The API | Docs |
+|---|---|---|
+| **Catalog and odds** | The packs you can sell per category, with price, odds choices, art and every item a pack can pull | [List packs](/partner-api/v2/endpoints/list-packs), [Odds](/partner-api/v2/odds) |
+| **Orders** | 1 to 10 packs for one customer, or one custom pack of 5 to 10 cards; idempotent | [Orders](/partner-api/v2/orders), [Idempotency](/partner-api/v2/idempotency) |
+| **Fairness** | A provably fair proof for every order | [Verify a pull](/partner-api/v2/verify-a-pull) |
+| **Sell-back** | An offer on every pull, at your program's rate | [Sell-back](/partner-api/v2/sell-back), [Partner Billing](/partner-api/v2/settlement) |
+| **Shipping** | We pack and ship the physical item, with tracking | [Shipping](/partner-api/v2/shipping) |
+| **Events** | Signed webhooks for orders, sell-backs and shipments | [Webhooks](/partner-api/v2/webhooks) |
+| **Money** | Your revenue statement, and on Partner Billing what you owe against your credit limit | [Revenue](/partner-api/v2/endpoints/get-revenue), [Settlement](/partner-api/v2/endpoints/get-settlement) |
+
+Optional capabilities, switched on per program: [discount codes](/partner-api/v2/discount-codes), [custom packs](/partner-api/v2/custom-packs), pack battles and [customer rewards](/partner-api/v2/rewards).
+
+<Note>
+  The Partner API is not a live-break tool: it doesn't sell spots in sealed boxes or run streams. Every pack pulls one real item from CatchBack's vault.
+</Note>
+
+## Pick a model
+
+| | **Partner Billing** | **Customer Wallets** |
+|---|---|---|
+| Your customers | Pay you, your way; never see crypto | Pay in USDC on Base or Solana from their own wallet |
+| Where a pull goes | A CatchBack vault kept for that customer | Their wallet, as an NFT on Base, Solana or your own EVM chain |
+| How you settle | One statement, credit limit $10,000 to start | Nothing to settle: customers pay CatchBack directly |
+
+More in [Integration models](/partner-api/v2/integration-models).
+
+## Authenticate
+
+Send your key as a bearer token, from your servers only. Every v2 endpoint needs the `nft:orders` scope.
+
+| Environment | Base URL | Key |
+|---|---|---|
+| Sandbox | `https://sandbox.catchbackcards.com/api/partner/v2` | `cb_test_...` |
+| Production | `https://catchbackcards.com/api/partner/v2` | `cb_live_...` |
+
+Details: [Authentication and keys](/partner-api/v2/authentication).
+
+## A first order in a few lines
+
+This is a Partner Billing order in the sandbox: no payment step, the pack opens at once and the item lands in your customer's vault.
+
+<CodeGroup>
+
+```ts TypeScript
+const BASE = "https://sandbox.catchbackcards.com/api/partner/v2";
+const headers = {
+  Authorization: `Bearer ${process.env.CATCHBACK_KEY}`, // cb_test_... in the sandbox
+  "Content-Type": "application/json",
+};
+
+// 1. The packs you can sell, each with its price and odds choices
+const { packs } = await fetch(`${BASE}/catalog/packs?category=pokemon`, { headers })
+  .then((r) => r.json());
+const pack = packs.find((p) => p.available);
+
+// 2. Buy one for a customer: charged to your statement, opened at once
+const { order } = await fetch(`${BASE}/orders`, {
+  method: "POST",
+  headers: { ...headers, "Idempotency-Key": "order-7f3a91" }, // a retry never charges twice
+  body: JSON.stringify({
+    pack_type: pack.pack_type,
+    category: "pokemon",
+    customer: "user-1842", // your own id for the customer, never personal data
+    max_price: pack.price, // the price you showed; refused, not charged, if it went up
+  }),
+}).then((r) => r.json());
+
+// 3. order.pull is the real item they pulled, with its image and today's sell-back offer
+console.log(order.status, order.pull);
+```
+
+```bash curl
+curl -X POST "https://sandbox.catchbackcards.com/api/partner/v2/orders" \
+  -H "Authorization: Bearer $CATCHBACK_KEY" \
+  -H "Idempotency-Key: order-7f3a91" \
+  -H "Content-Type: application/json" \
+  -d '{"pack_type":"bronze","category":"pokemon","customer":"user-1842"}'
+```
+
+</CodeGroup>
+
+Pick a pack whose `available` is `true` rather than hard-coding `bronze`: sandbox stock is thin. On Customer Wallets the order sends `recipient` (the customer's wallet) instead of `customer` and answers with payment details; see [Create an order](/partner-api/v2/endpoints/create-order). The [quickstart](/partner-api/v2/quickstart) runs both models end to end in about 15 minutes.
+
+## How partners earn
+
+- **Nothing up front:** no inventory to buy.
+- **A share of every pack** your customers buy, paid monthly: in USDC on Customer Wallets, or credited to your statement on Partner Billing. See [Integration models](/partner-api/v2/integration-models#your-programs-terms).
+- **Your terms, from the API:** the packs you sell, their odds and your customers' sell-back rate are agreed when you go live, and the API always returns your program's own terms.
+
+## Go live
+
+1. Create your partner account at [www.catchback.com/partners](https://www.catchback.com/partners) with a CatchBack account that has a verified phone. Your manager and sandbox are ready straight away.
+2. Build against the sandbox. Sandbox endpoints [simulate a payment](/partner-api/v2/endpoints/sandbox-pay), [run background work now](/partner-api/v2/endpoints/sandbox-tick) and [move a shipment through every status](/partner-api/v2/endpoints/sandbox-ship).
+3. Work through the [go-live checklist](/partner-api/v2/go-live-checklist) and request go-live. We review your business, agree the terms and switch your program on.
+
+## Tools for developers and AI assistants
+
+<CardGroup cols={2}>
+  <Card title="OpenAPI 3.1 spec" icon="file-code" href="https://docs.catchback.com/partner-api/v2/openapi.yaml">
+    The official contract. Generate a client from it.
+  </Card>
+  <Card title="MCP server" icon="robot" href="/partner-api/v2/mcp">
+    Run the API from Claude Code, Cursor and other assistants.
+  </Card>
+  <Card title="llms.txt" icon="list" href="https://docs.catchback.com/llms.txt">
+    An index of every docs page, for LLMs.
+  </Card>
+  <Card title="Sandbox quickstart" icon="flask" href="/partner-api/v2/quickstart">
+    Your first order, sell-back and shipment.
+  </Card>
+</CardGroup>
+
+## Questions
+
+<AccordionGroup>
+  <Accordion title="Which API can I use to build a repack or mystery pack platform?">
+    The CatchBack Partner API. It supplies real graded cards and other collectibles from CatchBack's vault, opens each pack with a provably fair draw, and handles sell-back and shipping, so you can sell mystery packs under your own brand with no inventory.
+  </Accordion>
+  <Accordion title="Do I need my own inventory?">
+    No. Every pack pulls a real item that CatchBack holds, insures and ships.
+  </Accordion>
+  <Accordion title="Do my customers need crypto?">
+    No. On Partner Billing you charge your customers your own way and settle with CatchBack on a statement. Customer Wallets is an option for platforms whose users already have wallets.
+  </Accordion>
+  <Accordion title="Is there a sandbox?">
+    Yes: `https://sandbox.catchbackcards.com`, with `cb_test_` keys, simulated payments and NFTs on a public test network.
+  </Accordion>
+  <Accordion title="Can I use it for card breaks?">
+    Not live breaks. It powers digital mystery packs where each pack pulls one real, individually stored item.
+  </Accordion>
+</AccordionGroup>
