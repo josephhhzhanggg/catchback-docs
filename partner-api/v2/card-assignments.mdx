@@ -44,6 +44,8 @@ A raw card comes back with `pull.category: "singles"`, not the category you aske
 
 So a customer who sells a card straight back nets your statement to zero for that assignment.
 
+Your credit limit and daily limits apply as for an order. Each assignment counts its value against the customer's daily limit ($10,000 a UTC day by default; [Limits](/partner-api/v2/limits-and-compliance#partner-billing)), and selling the card back gives none of that room back. Past it, `429 CUSTOMER_DAILY_LIMIT` with `retry_after_seconds` until UTC midnight.
+
 ## Retries
 
 Send an `Idempotency-Key` with every assignment, a new one per assignment and the same one on every retry. A retry returns **the same card**, never a second one. The same key with a different customer, category or range is `422 IDEMPOTENCY_KEY_REUSED`. See [Idempotency](/partner-api/v2/idempotency).

@@ -49,7 +49,7 @@ An order is refused, and nothing is charged, when:
 
 **Discount codes.** An order may carry one of your own [discount codes](/partner-api/v2/discount-codes), on one catalog pack. You charge your customer the discounted `customer_price`; your statement is still charged the full `list_price` (the order's `price`), and your credit limit, daily limits and revenue share all count the full price. The discount is yours: it never reduces what you owe us.
 
-The daily limits count every order accepted that UTC day. A pack that was accepted but couldn't open still counts, even though its price comes back off your statement as an `order_refund`.
+The daily limits count every order accepted that UTC day, gross: a sell-back gives no room back. A pack that was accepted but couldn't open still counts, even though its price comes back off your statement as an `order_refund`. A customer's limit is $10,000 a UTC day by default ([Limits](/partner-api/v2/limits-and-compliance#partner-billing)).
 
 ## Their vault: `GET /customers/{customer}/vault`
 
@@ -380,7 +380,7 @@ Either kind of period works on either cadence.
   "owed_after_share": 224.15,
   "credit_limit": 10000,
   "available": 9763.35,
-  "customer_daily_limit": 500,
+  "customer_daily_limit": 10000,
   "daily_limit": null,
   "cadence": "monthly",
   "period": {
