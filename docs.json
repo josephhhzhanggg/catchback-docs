@@ -6,15 +6,10 @@
   "appearance": {
     "default": "dark"
   },
-  "metadata": {
-    "title": "CatchBack - Trading Card Packs, Vault and Buyback Offers",
-    "description": "Open packs of real graded trading cards, vault them, and sell back with an optional CatchBack offer of up to 100%.",
-    "og:title": "CatchBack - Trading Card Packs, Vault and Buyback Offers",
-    "og:description": "Open packs of real graded trading cards, vault them, and sell back with an optional CatchBack offer of up to 100%.",
-    "twitter:title": "CatchBack - Trading Card Packs, Vault and Buyback Offers",
-    "twitter:description": "Open packs of real graded trading cards, vault them, and sell back with an optional CatchBack offer of up to 100%."
-  },
   "seo": {
+    "metatags": {
+      "twitter:site": "@catchback_cards"
+    },
     "organization": {
       "id": "https://www.catchback.com/#organization",
       "name": "CatchBack Cards",
