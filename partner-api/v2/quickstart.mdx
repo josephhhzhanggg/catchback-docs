@@ -229,7 +229,7 @@ Get started in your manager runs these same steps for you and ticks each one off
 | Paying one intent twice at once | Each call can answer `200`; the payment still settles once (one pull, one charge). One call at a time gets `409 ALREADY_PAID` |
 | Token metadata | Served from `https://sandbox.catchbackcards.com/api/partner-nfts/metadata/...`, which is what the sandbox contract's `tokenURI` returns |
 | Speed | Slower than production: allow up to 30 seconds for `POST /orders`, `POST /sandbox/payments` and `POST /sandbox/tick`, and retry with the same `Idempotency-Key` on a timeout |
-| Your statement (Partner Billing) | A sandbox statement with its own limits ($10,000 credit, $500 per customer per UTC day); nothing is ever billed |
+| Your statement (Partner Billing) | A sandbox statement with its own limits ($10,000 credit, $10,000 per customer per UTC day); nothing is ever billed |
 
 All three sandbox endpoints return **404** outside the sandbox.
 
