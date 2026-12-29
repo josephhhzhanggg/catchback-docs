@@ -38,10 +38,30 @@ curl "https://sandbox.catchbackcards.com/api/partner/v2/catalog/packs/pool?pack_
   -H "Authorization: Bearer $CATCHBACK_KEY"
 ```
 
-- `bands[].odds` is the chance (0 to 1) of a pull landing in that band at these odds, and `cards` how many items sit in it. A band at 0 can't pull at these odds.
+- **The odds are out of every pull and include the chase.** `bands[].odds` is the chance (0 to 1) of a pull landing in that band at these odds, out of every pull, and `cards` how many items sit in it. A band at 0 can't pull at these odds. Each pull rolls the pack's chase first, and only a miss goes on to the consolation and the bands, so a pack with a chase publishes the chase as its own outcome, `chase_probability`, and every band already carries the (1 - `chase_probability`) share. `chase_probability` + `consolation_probability` + the sum of `bands[].odds` is exactly 1 (treat a null as 0). The numbers have at most 10 decimal places and are rounded so that they sum to 1 exactly.
+- `chase_probability` is the chance of the pack's chase per pull (an armed bounty, or an X Series multiplier pack's hit), else null. It is the same at every odds choice and the same number as the catalog's `chase.probability`. A pack without a chase publishes exactly what it did before. Bronze X at Standard, for example (band edges and odds illustrative):
+
+  ```json
+  {
+    "pack_type": "bronze50x", "odds": "standard", "consolation_probability": null,
+    "chase_probability": 0.0001,
+    "bands": [
+      { "band": "7.5-12.5", "odds": 0.289971, "rarity_tier": "starter", "...": "..." },
+      { "band": "12.5-25", "odds": 0.209979, "rarity_tier": "uncommon", "...": "..." },
+      { "band": "25-30", "odds": 0.3249675, "rarity_tier": "rare", "...": "..." },
+      { "band": "30-37.49", "odds": 0.119988, "rarity_tier": "epic", "...": "..." },
+      { "band": "37.5-62.5", "odds": 0.0249975, "rarity_tier": "legendary", "...": "..." },
+      { "band": "62.5-300", "odds": 0.029997, "rarity_tier": "mythic", "...": "..." }
+    ],
+    "chase_cards": { "odds": "0.01%", "probability": 0.0001, "min_value": 1000, "max_value": 1250, "total_cards": 7, "cards": ["..."] }
+  }
+  ```
+
+  The six bands sum to 0.9999 and the chase is the remaining 0.0001. Before December 28, 2026 the bands were published conditional on a chase miss (summing to 1 on their own, with no `chase_probability`); the draw itself has not changed.
+- **Show the chase as its own row** beside the bands (we show it as "Bounty"), priced from the catalog's [`chase`](/partner-api/v2/endpoints/list-packs#the-chase) or the pool's [`chase_cards`](/partner-api/v2/endpoints/get-pack-pool#x-series-chase-cards), so the rows add up to 100%. Don't add it to `bands`: it has no band, cards or rarity tier of its own. On an X Series pack a chase hit pays one card picked at random, evenly, from every card in `chase_cards`, so show the window (`min_value` to `max_value`), not the catalog's `chase.item`, as what the row pays.
 - `bands[].rarity_tier` is the tier a pull landing in that band carries (`starter` to `mythic`), the same as the catalog's `odds_choices[].bands` for these odds.
 - `available` says whether these odds are selling right now; `odds_choices` gives the same for every choice the pack sells (a choice whose odds aren't published right now shows `available: false`).
-- `consolation_probability` is the chance of the pack's consolation prize, where it has one, else null.
+- `consolation_probability` is the chance of the pack's consolation prize per pull, where it has one, else null.
 - `fresh_buyback_rate` is the sell-back rate in the fresh window, as a fraction (`1` = 100%).
 
 ## Ordering at an odds choice

@@ -141,6 +141,7 @@ paths:
                     chase:
                       label: Charizard bounty
                       odds: '0.05%'
+                      probability: 0.0005
                       ends_at: '2026-11-30T00:00:00.000Z'
                       item:
                         id: 0e94dc61-5a2f-4b1e-9c3d-7f8a1b2c3d4e
@@ -242,6 +243,7 @@ paths:
                 available: true
                 fresh_buyback_rate: 1
                 consolation_probability: null
+                chase_probability: null
                 bands:
                   - { band: 7.5-15, min_value: 7.5, max_value: 15, odds: 0.61, cards: 380, rarity_tier: starter }
                   - { band: 250-1000, min_value: 250, max_value: 1000, odds: 0.004, cards: 41, rarity_tier: mythic }
@@ -5909,14 +5911,15 @@ components:
         price: { type: [number, 'null'], description: 'The item''s listed price in our shop, in dollars. Sell-backs don''t use it: they are priced from the value at pull and `market_value`.' }
     Chase:
       type: object
-      description: 'The chase a pack is offering right now: a hand-picked bounty item, or on an X Series multiplier pack the most valuable card a hit can pay right now.'
-      required: [label, odds, ends_at, item, min_value, max_value]
+      description: 'The chase a pack is offering right now: a hand-picked bounty item, or an X Series multiplier pack''s hit window. On a bounty a hit pays `item` itself. On an X Series pack `item` is only a showcase, the most valuable card in the window right now: a hit pays one card picked at random, evenly, from every in-stock card worth `min_value` to `max_value` (the pool''s `chase_cards`).'
+      required: [label, odds, probability, ends_at, item, min_value, max_value]
       properties:
         label: { type: [string, 'null'] }
         odds: { type: string, description: 'Its chance per pack, formatted as a percentage, e.g. `0.05%`.' }
+        probability: { type: number, minimum: 0, maximum: 1, description: 'The same chance as a number, 0 to 1, e.g. `0.0005`: equal to the pool''s `chase_probability`.' }
         ends_at: { type: [string, 'null'], format: date-time, description: 'Null when open-ended.' }
-        item: { $ref: '#/components/schemas/Item' }
-        min_value: { type: [number, 'null'], description: 'X Series multiplier packs only: the lowest value, in dollars, of the card a chase hit pays (the pack''s minimum multiple of its list price). A hit pays any in-stock card worth between `min_value` and `max_value`, inclusive. Null on a bounty.' }
+        item: { $ref: '#/components/schemas/Item', description: 'On a bounty, the card a hit pays. On an X Series multiplier pack, only a showcase: the most valuable card in the window right now, not the card a hit pays.' }
+        min_value: { type: [number, 'null'], description: 'X Series multiplier packs only: the lowest value, in dollars, of the card a chase hit pays (the pack''s minimum multiple of its list price). A hit pays one card picked at random, evenly, from every in-stock card worth between `min_value` and `max_value`, inclusive. Null on a bounty.' }
         max_value: { type: [number, 'null'], description: 'X Series multiplier packs only: the highest value, in dollars, of the card a chase hit pays (the pack''s maximum multiple of its list price). Null on a bounty.' }
     PackCatalogItem:
       type: object
@@ -5988,7 +5991,7 @@ components:
             - type: 'null'
     PackPool:
       type: object
-      required: [pack_type, name, category, price, odds, label, tagline, available, fresh_buyback_rate, consolation_probability, bands, odds_choices, total_cards, cards, chase_cards]
+      required: [pack_type, name, category, price, odds, label, tagline, available, fresh_buyback_rate, consolation_probability, chase_probability, bands, odds_choices, total_cards, cards, chase_cards]
       properties:
         pack_type: { type: string }
         name: { type: string }
@@ -6001,10 +6004,11 @@ components:
         available: { type: boolean, description: 'Whether these odds are selling right now.' }
         reason: { type: string, enum: ['Out of stock', 'Odds maintenance in progress', 'Not available right now'], description: 'Only when `available` is false: why.' }
         fresh_buyback_rate: { type: number, description: 'The sell-back rate in the fresh window, as a fraction (`1` = 100%). See [Sell-back](/partner-api/v2/sell-back#what-a-sell-back-pays).' }
-        consolation_probability: { type: [number, 'null'], description: 'The chance of the pack''s consolation prize, where it has one, else null.' }
+        consolation_probability: { type: [number, 'null'], description: 'The chance of the pack''s consolation prize per pull, where it has one, else null. Out of every pull, like `chase_probability` and `bands[].odds`.' }
+        chase_probability: { type: [number, 'null'], minimum: 0, maximum: 1, description: 'The chance of the pack''s chase per pull (an armed bounty, or an X Series multiplier pack''s hit, `0.0001` on the X packs), else null. The same at every odds choice, and the same number as the catalog''s `chase.probability`. Each pull rolls the chase first, so it is an outcome of its own beside the bands: `chase_probability` + `consolation_probability` + the sum of `bands[].odds` is exactly 1 (a null counts as 0). Show it as one more row beside the bands. See [Show the odds](/partner-api/v2/odds#show-the-odds-before-the-customer-buys).' }
         bands:
           type: array
-          description: The value bands at these odds, with their chances.
+          description: 'The value bands at these odds, with their chances out of every pull. On a pack with a chase they sum to 1 - `chase_probability` (less `consolation_probability`, where there is one), not to 1: `chase_probability` + `consolation_probability` + the sum of `bands[].odds` is exactly 1 (a null counts as 0).'
           items: { $ref: '#/components/schemas/PoolBand' }
         odds_choices:
           type: array
@@ -6029,15 +6033,16 @@ components:
     ChaseCards:
       type: object
       description: A multiplier pack's chase window and every in-stock item a chase hit can pay.
-      required: [odds, min_value, max_value, total_cards, cards]
+      required: [odds, probability, min_value, max_value, total_cards, cards]
       properties:
         odds: { type: string, description: 'The chase''s chance per pack, formatted as a percentage, e.g. `0.01%`: the same as the pack''s `chase.odds` on List packs.' }
+        probability: { type: number, minimum: 0, maximum: 1, description: 'The same chance as a number, e.g. `0.0001`: the same as the pool''s `chase_probability` and the pack''s `chase.probability` on List packs.' }
         min_value: { type: number, description: 'The low end of the window in dollars (the pack''s minimum multiple × its list price), inclusive; the same as `chase.min_value` on List packs.' }
         max_value: { type: number, description: 'The high end of the window in dollars (maximum multiple × list price), inclusive; the same as `chase.max_value` on List packs.' }
         total_cards: { type: integer, description: 'How many items `cards` lists: the physical copies in stock in the window. 0 when the window is empty (the pack is then Out of Stock).' }
         cards:
           type: array
-          description: 'Every in-stock item worth `min_value` to `max_value`, highest value first, one entry per physical copy, with the same catalog fields as the pool''s `cards` but no `band`. A chase hit pays one of them.'
+          description: 'Every in-stock item worth `min_value` to `max_value`, highest value first, one entry per physical copy, with the same catalog fields as the pool''s `cards` but no `band`. A chase hit pays one of them, picked at random, evenly.'
           items: { $ref: '#/components/schemas/ChaseCard' }
     ChaseCard:
       description: 'One in-stock item a chase hit can pay: its catalog fields, as on the pool''s `cards`, with no `band`.'
@@ -6050,7 +6055,7 @@ components:
         band: { type: string, description: 'Its key, `<min_value>-<max_value>`, e.g. `7.5-15`.' }
         min_value: { type: number }
         max_value: { type: number }
-        odds: { type: number, minimum: 0, maximum: 1, description: 'The chance of a pull landing in this band at these odds. A band at 0 can''t pull.' }
+        odds: { type: number, minimum: 0, maximum: 1, description: 'The chance (0 to 1) of a pull landing in this band at these odds, out of every pull, the chase included: `chase_probability` + `consolation_probability` + the sum of `bands[].odds` is exactly 1 (a null counts as 0). At most 10 decimal places. A band at 0 can''t pull.' }
         cards: { type: integer, description: 'How many items sit in it.' }
         rarity_tier:
           oneOf:

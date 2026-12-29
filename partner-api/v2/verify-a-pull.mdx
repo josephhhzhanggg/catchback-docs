@@ -91,7 +91,7 @@ For a card pull drawn with `shuffle-scaled-v3`:
     One draw for a chase card, when one is armed on the pack; one for the consolation roll, when the pack has one; then the bucket roll. `draws_before_bucket.count` says how many came before the bucket roll.
   </Step>
   <Step title="Pick the bucket">
-    `draw / 2^32 × (sum of the bucket odds)` lands in one bucket's slice of the cumulative odds, taken in the order of `step3_bucket_selection.probabilities`. It equals `step3_bucket_selection.stored_bucket_index`, and those odds are the ones the pack was bought at.
+    `draw / 2^32 × (sum of the bucket odds)` lands in one bucket's slice of the cumulative odds, taken in the order of `step3_bucket_selection.probabilities`. It equals `step3_bucket_selection.stored_bucket_index`, and those odds are the ones the pack was bought at. They are the bucket draw's own weights, taken after the chase and consolation draws missed, so on a pack with a chase or a consolation they won't match the pool's `bands[].odds`, which are out of every pull ([Show the odds](/partner-api/v2/odds#show-the-odds-before-the-customer-buys)).
   </Step>
   <Step title="Read the rest of the verdict">
     The bucket is shuffled with the next draws and one more draw picks the card (`step4_card_selection.formula`). Our check replays that and the result hash, `sha256("result:<seed>:<bucket index>:<card index>:<card id>")`, against the hash recorded when the pack opened: `step4_card_selection.matches` and `step5_result_verification.hash_matches` say whether they agree, and `delivered_card_id` must be the card you received.
