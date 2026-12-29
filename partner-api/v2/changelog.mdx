@@ -5,6 +5,10 @@ description: "What changed in Partner API v2, newest first."
 
 Changes to `v2` are additive: a response can gain fields, an enum can gain values, and a new endpoint can appear, so build your parser to ignore what it doesn't know. Dates are US Pacific time.
 
+<Update label="December 28, 2026" description="Chase window on X Series multiplier packs">
+  - **New: `chase.min_value` and `chase.max_value` on [List packs](/partner-api/v2/endpoints/list-packs).** On an X Series multiplier pack (`bronze50x`, `silver50x`, `gold50x`, `diamond50x`), a chase hit pays any in-stock card worth between the two, in dollars and inclusive (the pack's two multiples of its list price), and `chase.item` is the most valuable such card right now. `chase` is null while no card is in that range. On a bounty, both are null. See [The chase](/partner-api/v2/endpoints/list-packs#the-chase).
+</Update>
+
 <Update label="December 28, 2026" description="Per-customer daily limit raised to $10,000">
   - **Changed: the per-customer daily limit on Partner Billing is now $10,000 per UTC day by default, up from $500.** It applies to orders, [card assignments](/partner-api/v2/card-assignments) and battle seats, and is set high so normal play never meets it: it is there to stop a runaway loop. It still counts gross (a sell-back gives no room back), and `429 CUSTOMER_DAILY_LIMIT` with `retry_after_seconds` and `Retry-After` is unchanged, so keep handling it. [`GET /settlement`](/partner-api/v2/endpoints/get-settlement) shows your program's own `customer_daily_limit`; ask your CatchBack contact if you want it set differently. See [Limits](/partner-api/v2/limits-and-compliance#partner-billing).
 </Update>

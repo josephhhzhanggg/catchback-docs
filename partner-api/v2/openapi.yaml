@@ -150,6 +150,8 @@ paths:
                         grading_rank: 10
                         render_image: https://...
                         market_value: 410
+                      min_value: null
+                      max_value: null
                   - pack_type: gold
                     name: Gold Pack
                     price: 100
@@ -5904,13 +5906,15 @@ components:
         price: { type: [number, 'null'], description: 'The item''s listed price in our shop, in dollars. Sell-backs don''t use it: they are priced from the value at pull and `market_value`.' }
     Chase:
       type: object
-      description: The hand-picked chase item (bounty) a pack is offering right now.
-      required: [label, odds, ends_at, item]
+      description: 'The chase a pack is offering right now: a hand-picked bounty item, or on an X Series multiplier pack the most valuable card a hit can pay right now.'
+      required: [label, odds, ends_at, item, min_value, max_value]
       properties:
         label: { type: [string, 'null'] }
         odds: { type: string, description: 'Its chance per pack, formatted as a percentage, e.g. `0.05%`.' }
         ends_at: { type: [string, 'null'], format: date-time, description: 'Null when open-ended.' }
         item: { $ref: '#/components/schemas/Item' }
+        min_value: { type: [number, 'null'], description: 'X Series multiplier packs only: the lowest value, in dollars, of the card a chase hit pays (the pack''s minimum multiple of its list price). A hit pays any in-stock card worth between `min_value` and `max_value`, inclusive. Null on a bounty.' }
+        max_value: { type: [number, 'null'], description: 'X Series multiplier packs only: the highest value, in dollars, of the card a chase hit pays (the pack''s maximum multiple of its list price). Null on a bounty.' }
     PackCatalogItem:
       type: object
       required: [pack_type, name, price, available, odds, odds_choices, default_odds, image_url, banner_url, description, chase]
@@ -5940,7 +5944,7 @@ components:
         banner_url: { type: [string, 'null'], description: 'The pack''s banner (the pack staged in a scene), always PNG.' }
         description: { type: [string, 'null'], description: 'The pack''s own text.' }
         chase:
-          description: The chase item (bounty) the pack is offering right now, else null.
+          description: 'The chase the pack is offering right now (a bounty item, or an X Series multiplier pack''s hit window), else null.'
           oneOf:
             - $ref: '#/components/schemas/Chase'
             - type: 'null'
