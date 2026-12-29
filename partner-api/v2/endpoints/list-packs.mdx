@@ -16,7 +16,7 @@ Packs can appear and disappear between reads: a specialty pack enters and leaves
 
 ## The chase
 
-`chase` is the chase a pack is offering right now, else null: `label`, `odds` (its chance per pack, formatted as a percentage), `ends_at` (null when open-ended), `item` with its catalog fields and `market_value`, and `min_value` / `max_value`. On a bounty the two are null. On an X Series multiplier pack (`bronze50x`, `silver50x`, `gold50x`, `diamond50x`) a chase hit pays any in-stock card worth between `min_value` and `max_value` dollars, inclusive (the pack's two multiples of its list price), and `item` is the most valuable such card right now; `chase` is null while no card is in that range.
+`chase` is the chase a pack is offering right now, else null: `label`, `odds` (its chance per pack, formatted as a percentage), `ends_at` (null when open-ended), `item` with its catalog fields and `market_value`, and `min_value` / `max_value`. On a bounty the two are null. On an X Series multiplier pack (`bronze50x`, `silver50x`, `gold50x`, `diamond50x`) a chase hit pays any in-stock card worth between `min_value` and `max_value` dollars, inclusive (the pack's two multiples of its list price), and `item` is the most valuable such card right now; `chase` is null while no card is in that range. While an X pack's window is empty, the pack reads `available: false` with `reason: "Out of stock"`, every `odds_choices[].available` is false, and orders are refused with `409 ODDS_UNAVAILABLE`.
 
 A Bronze X pack's chase:
 

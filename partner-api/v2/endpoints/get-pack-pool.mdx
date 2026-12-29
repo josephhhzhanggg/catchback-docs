@@ -12,6 +12,29 @@ The pool is live stock. Each item in it is one physical item, so an item that is
 
 Each `200` carries an `ETag` header. Send it back as `If-None-Match` on your next read of the same pool, and an unchanged pool answers `304 Not Modified` with no body, so you can poll often without downloading the whole pool each time.
 
+## X Series chase cards
+
+`chase_cards` is an X Series multiplier pack's chase (`bronze50x`, `silver50x`, `gold50x`, `diamond50x`), kept apart from `bands` and `cards`. Null on every other pack, a bounty pack included. It is the same at every odds choice.
+
+- `odds`, `min_value` and `max_value`: the chase's chance per pack and its value window in dollars, the same as the pack's `chase` on [List packs](/partner-api/v2/endpoints/list-packs).
+- `cards`: every in-stock item a chase hit can pay, meaning any item worth `min_value` to `max_value` inclusive (the pack's minimum and maximum multiples of its list price). Highest value first, with the same fields as `cards` but no `band`.
+- `total_cards`: how many items `cards` lists. Each entry is one physical item, so this is the copies in stock.
+- An empty window is `total_cards: 0` and `cards: []`. The pack is then Out of Stock.
+- The pool is cached (up to ~15 minutes old); a chase hit draws from live stock at open time.
+- The keyless public pool feed, `/api/partner-public/{program}/packs/pool`, returns the same pool without `chase_cards`.
+
+`GET /api/partner/v2/catalog/packs/pool?pack_type=bronze50x&category=pokemon`:
+
+```json
+"chase_cards": {
+  "odds": "0.01%", "min_value": 1000, "max_value": 1250, "total_cards": 2,
+  "cards": [
+    { "id": "88fb5c95-...", "category": "pokemon", "name": "Greninja Gold Star", "grading_company": "PSA", "grading_rank": 10, "render_image": "https://...", "market_value": 1184.68 },
+    { "id": "0aff99d4-...", "category": "pokemon", "name": "Mega Charizard X ex", "grading_company": "PSA", "grading_rank": 10, "render_image": "https://...", "market_value": 1136.15 }
+  ]
+}
+```
+
 ## Card images
 
 Every full card object (pool items, a customer's [vault](/partner-api/v2/endpoints/get-customer-vault) and [card](/partner-api/v2/endpoints/get-customer-card) reads, and [token reads](/partner-api/v2/endpoints/get-token)) carries these links, each `null` when the card has no such image:
@@ -108,7 +131,8 @@ curl "https://sandbox.catchbackcards.com/api/partner/v2/catalog/packs/pool?pack_
   "total_cards": 1043,
   "cards": [
     { "id": "0e94dc61-...", "category": "pokemon", "name": "Charizard ex", "grading_company": "PSA", "grading_rank": 10, "market_value": 410, "render_image": "https://...", "image_url": "https://...", "display_url": "https://...", "thumb_url": "https://...", "band": "250-1000" }
-  ]
+  ],
+  "chase_cards": null
 }
 ```
 
