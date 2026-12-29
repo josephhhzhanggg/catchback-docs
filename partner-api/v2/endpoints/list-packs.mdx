@@ -16,12 +16,16 @@ Packs can appear and disappear between reads: a specialty pack enters and leaves
 
 ## The chase
 
-`chase` is the chase a pack is offering right now, else null: `label`, `odds` (its chance per pack, formatted as a percentage), `ends_at` (null when open-ended), `item` with its catalog fields and `market_value`, and `min_value` / `max_value`. On a bounty the two are null. On an X Series multiplier pack (`bronze50x`, `silver50x`, `gold50x`, `diamond50x`) a chase hit pays any in-stock card worth between `min_value` and `max_value` dollars, inclusive (the pack's two multiples of its list price), and `item` is the most valuable such card right now; `chase` is null while no card is in that range.
+`chase` is the chase a pack is offering right now, else null: `label`, `odds` (its chance per pack, formatted as a percentage), `probability` (the same chance as a number, 0 to 1, equal to the pool's [`chase_probability`](/partner-api/v2/endpoints/get-pack-pool#odds-out-of-every-pull)), `ends_at` (null when open-ended), `item` with its catalog fields and `market_value`, and `min_value` / `max_value`. On a bounty the two are null and a hit pays `item` itself. On an X Series multiplier pack (`bronze50x`, `silver50x`, `gold50x`, `diamond50x`) a chase hit pays one card picked at random, evenly, from every in-stock card worth between `min_value` and `max_value` dollars, inclusive (the pack's two multiples of its list price); `chase` is null while no card is in that range. While an X pack's window is empty, the pack reads `available: false` with `reason: "Out of stock"`, every `odds_choices[].available` is false, and orders are refused with `409 ODDS_UNAVAILABLE`.
+
+<Note>
+On an X Series pack, `item` is only a showcase: the most valuable card in the window right now, not the card a hit pays. The pool's [`chase_cards`](/partner-api/v2/endpoints/get-pack-pool#x-series-chase-cards) lists every card a hit can pay.
+</Note>
 
 A Bronze X pack's chase:
 
 ```json
-"chase": { "label": null, "odds": "0.01%", "ends_at": null,
+"chase": { "label": null, "odds": "0.01%", "probability": 0.0001, "ends_at": null,
   "item": { "id": "…", "category": "pokemon", "name": "…", "grading_company": "PSA", "grading_rank": 10, "render_image": "https://...", "market_value": 1240 },
   "min_value": 1000, "max_value": 1250 }
 ```
@@ -72,6 +76,7 @@ curl "https://sandbox.catchbackcards.com/api/partner/v2/catalog/packs?category=p
       "chase": {
         "label": "Charizard bounty",
         "odds": "0.05%",
+        "probability": 0.0005,
         "ends_at": "2026-11-30T00:00:00.000Z",
         "item": { "id": "0e94dc61-...", "category": "pokemon", "name": "Charizard ex", "grading_company": "PSA", "grading_rank": 10, "render_image": "https://...", "market_value": 410 },
         "min_value": null,

@@ -71,9 +71,10 @@ Treat a code you don't recognise like `OPEN_FAILED`: nothing was pulled, the ord
 
 Once paid and opened, the order carries:
 
-- `pull`: the item pulled (`card_id`, `category`, `name`, `value`, `pulled_at`). `category` is the pack's, `singles` for a raw single, or `sealed` for a sealed consolation item (never minted or vaulted as a card). `pull.value` is the item's value when it was pulled; it anchors the [sell-back offer](/partner-api/v2/sell-back).
+- `pull`: the item pulled (`card_id`, `category`, `name`, `value`, `pulled_at`, `is_chase`). `category` is the pack's, `singles` for a raw single, or `sealed` for a sealed consolation item (never minted or vaulted as a card). `pull.value` is the item's value when it was pulled; it anchors the [sell-back offer](/partner-api/v2/sell-back).
   On Partner Billing, while the customer holds the card, the pull also has `image_url` and `sellback` (`amount`, `rate`, `fresh`, `fresh_until`, `locked_until`), exactly as [their vault](/partner-api/v2/endpoints/get-customer-vault) lists them, so you can show the card and its offer without reading it. Both are left out once the card was sold back, shipped or pulled again on a newer order.
   A Partner Billing card pull also has `held`: `true` while it is the card the customer holds, `false` once it isn't. A sold-back, shipped or re-pulled card keeps its order at `in_vault`, so read `pull.held`, not the order's status, to know what the customer still holds.
+  Each order's `pull` carries `is_chase`: `true` when the card is the pack's chase (a multiplier pack's chase-window hit or a bounty win), `false` otherwise. It is on the create-order response, `GET /orders/{id}` and the `order.updated` webhook (`nft_order.updated` on Customer Wallets). Orders placed before this field shipped were backfilled. Use `is_chase`, not `rarity_tier`, to highlight a chase: a chase card carries its odds choice's top tier.
 - `token` (Customer Wallets only): the NFT. On EVM it has `chain`, `contract`, `token_id`, `status` and `tx`; on a Solana program it has `collection` and `asset` instead of `contract`.
 
 `token.status`: `pending` (reserved, not sent), `submitted`, `confirmed`, `failed` (being retried), or `burned` once the token has been sold back or shipped.

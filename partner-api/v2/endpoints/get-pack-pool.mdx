@@ -10,7 +10,40 @@ What one pack can pull at one [odds choice](/partner-api/v2/odds): the value ban
 
 The pool is live stock. Each item in it is one physical item, so an item that is pulled leaves the pool, though other copies of the same card can stay in it. Both catalog reads (List packs and Get a pack's odds and pool) are cached so repeat reads are fast: a read can return what your previous read saw while we refresh it behind you, and is never more than 15 minutes old (the first read after a long quiet spell can take several seconds). Stock and price are checked again when you create the order, so a pack that sold out since your read is refused there: `409 ODDS_UNAVAILABLE` (with `odds` and its `reason`).
 
+## Odds out of every pull
+
+Every chance in the pool is out of every pull, the chase included. Each pull rolls the pack's chase first, and only a miss goes on to the consolation and the bands, so:
+
+- `chase_probability` is the chance of the pack's chase per pull (an armed bounty, or an X Series multiplier pack's hit: `0.0001` on the X packs), else null. It is the same at every odds choice and the same number as `chase.probability` on [List packs](/partner-api/v2/endpoints/list-packs) and `chase_cards.probability`.
+- `bands[].odds` and `consolation_probability` already carry the (1 - `chase_probability`) share, so `chase_probability` + `consolation_probability` + the sum of `bands[].odds` is exactly 1 (treat a null as 0). On Bronze X the bands sum to 0.9999 and the chase is the other 0.0001.
+- Show the chase as one more row beside the bands so the rows add up to 100%. See [Show the odds](/partner-api/v2/odds#show-the-odds-before-the-customer-buys).
+
+A pack without a chase has `chase_probability: null` and publishes exactly what it did before. Before December 28, 2026, a pack with a chase published its bands conditional on a chase miss (summing to 1 on their own).
+
 Each `200` carries an `ETag` header. Send it back as `If-None-Match` on your next read of the same pool, and an unchanged pool answers `304 Not Modified` with no body, so you can poll often without downloading the whole pool each time.
+
+## X Series chase cards
+
+`chase_cards` is an X Series multiplier pack's chase (`bronze50x`, `silver50x`, `gold50x`, `diamond50x`), kept apart from `bands` and `cards`. Null on every other pack, a bounty pack included. It is the same at every odds choice.
+
+- `odds`, `probability`, `min_value` and `max_value`: the chase's chance per pack (formatted as a percentage, and as a number equal to the pool's `chase_probability`) and its value window in dollars, the same as the pack's `chase` on [List packs](/partner-api/v2/endpoints/list-packs).
+- `cards`: every in-stock item a chase hit can pay, meaning any item worth `min_value` to `max_value` inclusive (the pack's minimum and maximum multiples of its list price). A hit pays one of them, picked at random, evenly. Highest value first, with the same fields as `cards` but no `band`.
+- `total_cards`: how many items `cards` lists. Each entry is one physical item, so this is the copies in stock.
+- An empty window is `total_cards: 0` and `cards: []`. The pack is then Out of Stock.
+- The pool is cached (up to ~15 minutes old); a chase hit draws from live stock at open time.
+- The keyless public pool feed, `/api/partner-public/{program}/packs/pool`, returns the same pool without `chase_cards`.
+
+`GET /api/partner/v2/catalog/packs/pool?pack_type=bronze50x&category=pokemon`:
+
+```json
+"chase_cards": {
+  "odds": "0.01%", "probability": 0.0001, "min_value": 1000, "max_value": 1250, "total_cards": 2,
+  "cards": [
+    { "id": "88fb5c95-...", "category": "pokemon", "name": "Greninja Gold Star", "grading_company": "PSA", "grading_rank": 10, "render_image": "https://...", "market_value": 1184.68 },
+    { "id": "0aff99d4-...", "category": "pokemon", "name": "Mega Charizard X ex", "grading_company": "PSA", "grading_rank": 10, "render_image": "https://...", "market_value": 1136.15 }
+  ]
+}
+```
 
 ## Card images
 
@@ -96,6 +129,7 @@ curl "https://sandbox.catchbackcards.com/api/partner/v2/catalog/packs/pool?pack_
   "available": true,
   "fresh_buyback_rate": 1,
   "consolation_probability": null,
+  "chase_probability": null,
   "bands": [
     { "band": "7.5-15", "min_value": 7.5, "max_value": 15, "odds": 0.61, "cards": 380, "rarity_tier": "starter" },
     { "band": "250-1000", "min_value": 250, "max_value": 1000, "odds": 0.004, "cards": 41, "rarity_tier": "mythic" }
@@ -108,7 +142,8 @@ curl "https://sandbox.catchbackcards.com/api/partner/v2/catalog/packs/pool?pack_
   "total_cards": 1043,
   "cards": [
     { "id": "0e94dc61-...", "category": "pokemon", "name": "Charizard ex", "grading_company": "PSA", "grading_rank": 10, "market_value": 410, "render_image": "https://...", "image_url": "https://...", "display_url": "https://...", "thumb_url": "https://...", "band": "250-1000" }
-  ]
+  ],
+  "chase_cards": null
 }
 ```
 

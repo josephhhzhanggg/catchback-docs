@@ -5,8 +5,17 @@ description: "What changed in Partner API v2, newest first."
 
 Changes to `v2` are additive: a response can gain fields, an enum can gain values, and a new endpoint can appear, so build your parser to ignore what it doesn't know. Dates are US Pacific time.
 
-<Update label="December 28, 2026" description="Chase window on X Series multiplier packs">
+<Update label="December 28, 2026" description="Pack odds include the chase and sum to 1">
+  - **Changed (meaning, not shape): `bands[].odds` on [Get a pack's odds and pool](/partner-api/v2/endpoints/get-pack-pool) is now out of every pull, the chase included.** On a pack with a chase (the X Series multiplier packs `bronze50x`, `silver50x`, `gold50x`, `diamond50x`, and any pack while a bounty is armed) the bands were published conditional on a chase miss and summed to 1; they now sum to 1 - `chase_probability` (on the X packs each band is ×0.9999 what it was). Packs without a chase are unchanged, and so is the draw itself: only what we publish changed. If you add the bands up or check that they sum to 1, add `chase_probability` in. See [Show the odds](/partner-api/v2/odds#show-the-odds-before-the-customer-buys).
+  - **New: `chase_probability` on the pool**, beside `consolation_probability`: the chance of the pack's chase per pull (`0.0001` on the X packs), null where the pack has none. `chase_probability` + `consolation_probability` + the sum of `bands[].odds` is exactly 1 (a null counts as 0). Show the chase as its own row next to the tiers so the rows add up to 100%.
+  - **New: a numeric `probability` on [List packs](/partner-api/v2/endpoints/list-packs)' `chase` and on the pool's `chase_cards`**, the same chance as `odds` (which stays a formatted percentage) and equal to `chase_probability`.
+  - **Clarified: on an X Series pack, `chase.item` is only a showcase,** the most valuable card in the window right now. A chase hit pays one card picked at random, evenly, from every card in the pool's `chase_cards`. On a bounty, a hit pays `chase.item` itself.
+</Update>
+
+<Update label="December 28, 2026" description="Chase window and chase cards on X Series multiplier packs; chase flag on pulls">
   - **New: `chase.min_value` and `chase.max_value` on [List packs](/partner-api/v2/endpoints/list-packs).** On an X Series multiplier pack (`bronze50x`, `silver50x`, `gold50x`, `diamond50x`), a chase hit pays any in-stock card worth between the two, in dollars and inclusive (the pack's two multiples of its list price), and `chase.item` is the most valuable such card right now. `chase` is null while no card is in that range. On a bounty, both are null. See [The chase](/partner-api/v2/endpoints/list-packs#the-chase).
+  - [Get a pack's odds and pool](/partner-api/v2/endpoints/get-pack-pool) gains `chase_cards`. For the X Series multiplier packs (`bronze50x`, `silver50x`, `gold50x`, `diamond50x`) it holds the chase `odds`, its `min_value` / `max_value` window (the same as `chase` on List packs) and every in-stock item a chase hit can pay, highest value first, kept apart from `bands` and `cards`. It is null on every other pack.
+  - `Pull.is_chase` (boolean) on orders and `order.updated` webhooks: `true` for a chase-window hit or a bounty win, `false` otherwise. Past orders were backfilled.
 </Update>
 
 <Update label="December 28, 2026" description="Per-customer daily limit raised to $10,000">
