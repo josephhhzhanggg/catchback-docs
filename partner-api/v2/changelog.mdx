@@ -5,11 +5,11 @@ description: "What changed in Partner API v2, newest first."
 
 Changes to `v2` are additive: a response can gain fields, an enum can gain values, and a new endpoint can appear, so build your parser to ignore what it doesn't know. Dates are US Pacific time.
 
-<Update label="December 31, 2026" description="Raw singles: clean front, back and no-background images">
+<Update label="December 31, 2026" description="Raw singles: clean front and back images">
   - **Changed: raw singles (`category: singles`) now come with a clean front and a back.** `front_image` is the card alone and `back_image` is the standard card back for its game, both 733x1024 with rounded corners on a transparent background, so you can flip one into the other. `back_image` used to be null on singles.
-  - **Changed: on raw singles, `render_image`, `image_url`, `display_url` and `thumb_url` show the card on a transparent background,** without our display pedestal. An order's `pull.image_url` changes the same way.
-  - **New: `scene_image` on raw singles,** the pedestal picture those fields used to carry. It is left out on every other item.
-  - Every new image is at a new link. If you keep your own copies, re-sync your singles to pick them up. Graded cards are unchanged. See [Card images](/partner-api/v2/endpoints/get-pack-pool#card-images).
+  - **Unchanged: `render_image`, `image_url`, `display_url` and `thumb_url`** still show the card on our display pedestal, at the same links. So does an order's `pull.image_url`.
+  - **New: `scene_image` on raw singles,** the same pedestal picture under its own name. It is left out on every other item.
+  - The new front and back are at new links. If you keep your own copies, re-sync your singles to pick them up. Graded cards are unchanged. See [Card images](/partner-api/v2/endpoints/get-pack-pool#card-images).
 </Update>
 
 <Update label="December 28, 2026" description="Pack odds include the chase and sum to 1">
