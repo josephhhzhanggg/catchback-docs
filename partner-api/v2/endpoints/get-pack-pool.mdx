@@ -62,9 +62,9 @@ Every full card object (pool items, a customer's [vault](/partner-api/v2/endpoin
 Raw singles (ungraded cards, `category: singles`) come ready to animate:
 
 - `front_image` is the card alone and `back_image` is the standard card back for its game (Japanese Pokémon cards get the Japanese back). Both are 733x1024 with rounded corners on a transparent background, so one can flip into the other.
-- `render_image`, `image_url`, `display_url` and `thumb_url` show the card on a transparent background, with no pedestal. The pedestal picture is `scene_image`.
+- `render_image`, `image_url`, `display_url` and `thumb_url` are unchanged: the card on our display pedestal. `scene_image` is that same picture.
 - `back_image` is a stock picture of the card back, not a photo of the copy the customer gets.
-- If we have no clean picture of a single, every field keeps the pedestal picture and `back_image` is null. So check that `back_image` is set before you play a flip.
+- If we have no clean picture of a single, `front_image` is the pedestal picture and `back_image` is null. So check that `back_image` is set before you play a flip.
 
 ### Using the links
 
