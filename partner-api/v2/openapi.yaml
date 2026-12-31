@@ -5900,12 +5900,13 @@ components:
         is_autograph: { type: [boolean, 'null'] }
         is_memorabilia: { type: [boolean, 'null'] }
         serial_numbered: { type: [string, integer, boolean, 'null'] }
-        front_image: { type: [string, 'null'] }
-        back_image: { type: [string, 'null'] }
-        render_image: { type: [string, 'null'] }
+        front_image: { type: [string, 'null'], description: 'The front scan. On a raw single, the card alone, 733x1024 with rounded corners on a transparent background.' }
+        back_image: { type: [string, 'null'], description: 'The back scan. On a raw single, the standard card back for its game at the same size as `front_image`, or null when we have no clean picture of the card.' }
+        render_image: { type: [string, 'null'], description: 'The slab on our display pedestal. On a raw single, the card on a transparent background.' }
         image_url: { type: [string, 'null'], description: 'The main image, the original upload: the render if there is one, else the front scan.' }
         display_url: { type: [string, 'null'], description: '`image_url` resized to 1600 px wide. Use it when you link to our images (fetch with `Accept: image/webp` for WebP). Scans hosted by the grader pass through unresized.' }
         thumb_url: { type: [string, 'null'], description: 'The render resized to 800 px wide, for grids and lists; the 1600 px image for a card with no render.' }
+        scene_image: { type: [string, 'null'], description: 'Raw singles only (`category: singles`), left out on every other item: the card on our display pedestal. A single''s other image fields show the card on a transparent background.' }
         market_value: { type: [number, 'null'], description: 'The item''s current market value in dollars.' }
         market_value_last_updated: { type: [string, 'null'], format: date-time, description: 'When `market_value` was last set. Can be null for an item priced by hand.' }
         price: { type: [number, 'null'], description: 'The item''s listed price in our shop, in dollars. Sell-backs don''t use it: they are priced from the value at pull and `market_value`.' }

@@ -55,11 +55,23 @@ Every full card object (pool items, a customer's [vault](/partner-api/v2/endpoin
 | `render_image`, `front_image`, `back_image` | The render and the two scans, the original uploads |
 | `display_url` | `image_url` resized to 1600 px wide, for a reveal or a card page on a phone |
 | `thumb_url` | The render resized to 800 px wide, for grids and lists. A card with no render gets the 1600 px image here |
+| `scene_image` | Raw singles only (`category: singles`): the card on our display pedestal. Left out on every other item |
 
-- If you copy images into your own storage, keep copying the original fields; they are unchanged.
+### Raw singles
+
+Raw singles (ungraded cards, `category: singles`) come ready to animate:
+
+- `front_image` is the card alone and `back_image` is the standard card back for its game (Japanese Pokémon cards get the Japanese back). Both are 733x1024 with rounded corners on a transparent background, so one can flip into the other.
+- `render_image`, `image_url`, `display_url` and `thumb_url` show the card on a transparent background, with no pedestal. The pedestal picture is `scene_image`.
+- `back_image` is a stock picture of the card back, not a photo of the copy the customer gets.
+- If we have no clean picture of a single, every field keeps the pedestal picture and `back_image` is null. So check that `back_image` is set before you play a flip.
+
+### Using the links
+
+- If you copy images into your own storage, copy the original fields (`image_url`, `render_image`, `front_image`, `back_image`, `scene_image`).
 - If you link to our images from your app, use `display_url` and `thumb_url`. An original render is often 1.5-2.5 MB, while `display_url` fetched with an `Accept: image/webp` header is about 40 KB (about 1.2 MB as PNG without it).
 - An order's `pull` ([Get an order](/partner-api/v2/endpoints/get-order), `order.updated`) carries `image_url` only. A custom pack's [selectable cards](/partner-api/v2/endpoints/list-custom-pack-cards) carry `image_url`, `display_url` and `thumb_url`.
-- A card's links don't change, but its render is occasionally regenerated at the same link, so refresh your copies when you re-sync.
+- A graded card's links don't change, but its render is occasionally regenerated at the same link, so refresh your copies when you re-sync. A raw single's new picture always comes at a new link, so compare links when you re-sync.
 - A scan hosted by the grader (PSA, CGC) is passed through as is and is not resized.
 
 
