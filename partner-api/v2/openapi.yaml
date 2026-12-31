@@ -2299,6 +2299,65 @@ paths:
         '429': { $ref: '#/components/responses/RateLimited' }
         '500': { $ref: '#/components/responses/ServerError' }
         '503': { $ref: '#/components/responses/AuthUnavailable' }
+  /api/partner/v2/customers/{customer}/cards/sellback:
+    post:
+      tags: [Customers]
+      operationId: sellBackCustomerCards
+      x-moves-money: true
+      summary: Sell back many of a customer's cards
+      description: |-
+        **Partner Billing programs only.** **Rate limit:** 30 a minute, shared with Create an order, Sell back a customer's card, Create a customer shipment, Cancel a customer shipment, Assign a card, Open a customer's reward pack, Set a customer's tier and the battle POSTs. One call counts once, however many cards it sells.
+
+        Sells 1 to 50 of one customer's vault cards back, each at its current offer, and credits each payout to your statement as its own line. Every card follows the rules of Sell back a customer's card: `expected_payout` and `min_payout` guard its price, and a card sells once.
+
+        The answer is `200` with one result per card, in the order sent: `sold`, `already_sold` (a retry: the first sale, unchanged) or `refused` with a `code`. A refused card never stops the others, so read every result.
+
+        `unit_id` is required on every card. It pins the sale to one pull, so sending the same call again never sells anything twice. This call takes no `Idempotency-Key`. [Partner Billing](/partner-api/v2/settlement), [Sell-back prices](/partner-api/v2/prices#sell-back-prices).
+      parameters:
+        - $ref: '#/components/parameters/Customer'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CustomerSellbackBatchRequest' }
+            example:
+              cards:
+                - { card_id: 838a5e7f-dc62-4618-ad4a-cf015de20536, unit_id: 3d2b7c10-5a4e-4f61-8e23-7c0d1b9f4a52, expected_payout: 31 }
+                - { card_id: 1c9d2e3f-4a5b-4c6d-8e7f-9a0b1c2d3e4f, unit_id: 7e1f8a20-6b5c-4d72-9f34-8d1e2c0a5b63, expected_payout: 5 }
+      responses:
+        '200':
+          description: One result per card, in the order sent. Read each `status`; a refused card doesn't change this response's status.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CustomerSellbackBatchResponse' }
+              example:
+                results:
+                  - { status: sold, card_id: 838a5e7f-dc62-4618-ad4a-cf015de20536, unit_id: 3d2b7c10-5a4e-4f61-8e23-7c0d1b9f4a52, transaction_id: 5b1e2c3d-4f5a-4b6c-8d7e-9f0a1b2c3d4e, payout_amount: 31, payout_rate: 1, on_statement: true, statement_entry_id: 2e8c4d6f-1a3b-4c5d-9e7f-8a9b0c1d2e3f }
+                  - { status: refused, card_id: 1c9d2e3f-4a5b-4c6d-8e7f-9a0b1c2d3e4f, unit_id: 7e1f8a20-6b5c-4d72-9f34-8d1e2c0a5b63, code: PRICE_CHANGED, error: 'This sell-back pays 4.8, not the 5 expected', payout_amount: 4.8, payout_rate: 0.8 }
+        '400':
+          description: |-
+            Nothing is sold.
+            - `NOT_PARTNER_SETTLED`: your program pays through customer wallets; sell back with a quote and a burn.
+            - `BAD_CUSTOMER`: `customer` isn't 1-128 characters of `A-Za-z0-9_.:-`, or is only dots, or starts with `pool:` or `wallet:`.
+            - `BAD_JSON`: the body isn't JSON.
+            - `BAD_CARDS`: `cards` isn't a list of 1 to 50 cards.
+            - `BAD_CARD`: a card has no valid `card_id`.
+            - `BAD_UNIT_ID`: a card has no `unit_id`.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+              example: { error: cards must be a list of 1 to 50 cards, code: BAD_CARDS }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404':
+          description: '`CUSTOMER_NOT_FOUND`: no customer with that id has bought from your program.'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+              example: { error: No customer with that id has bought from this program., code: CUSTOMER_NOT_FOUND }
+        '429': { $ref: '#/components/responses/RateLimited' }
+        '500': { $ref: '#/components/responses/ServerError' }
+        '503': { $ref: '#/components/responses/AuthUnavailable' }
   /api/partner/v2/customers/{customer}/shipments/estimate:
     post:
       tags: [Customers]
@@ -5272,7 +5331,7 @@ components:
           schema: { $ref: '#/components/schemas/Error' }
           example: { error: This partner program is not live, code: PROGRAM_INACTIVE }
     RateLimited:
-      description: '`RATE_LIMITED`: too many requests from this key. Wait `retry_after_seconds`. Limits per key: `POST /orders`, `POST /assignments`, `POST /customers/{customer}/cards/{card_id}/sellback`, `POST /customers/{customer}/shipments`, `POST /customers/{customer}/shipments/{id}/cancel`, `POST /customers/{customer}/reward-packs/{pack_id}/open`, `POST /customers/{customer}/tier`, `POST /battles` and `POST /battles/{id}/join`, `/bots` and `/cancel` 30 a minute together; `POST /shipments/estimate`, `POST /tokens/{tokenId}/shipment/estimate`, `POST /customers/{customer}/shipments/estimate`, `POST /custom-packs/price` and `POST /orders/estimate` 30 a minute together; `GET /customer-shipments` and `GET /customer-reward-packs` 60 a minute together, never raised for your program; every other endpoint 120 a minute together.'
+      description: '`RATE_LIMITED`: too many requests from this key. Wait `retry_after_seconds`. Limits per key: `POST /orders`, `POST /assignments`, `POST /customers/{customer}/cards/{card_id}/sellback`, `POST /customers/{customer}/cards/sellback`, `POST /customers/{customer}/shipments`, `POST /customers/{customer}/shipments/{id}/cancel`, `POST /customers/{customer}/reward-packs/{pack_id}/open`, `POST /customers/{customer}/tier`, `POST /battles` and `POST /battles/{id}/join`, `/bots` and `/cancel` 30 a minute together; `POST /shipments/estimate`, `POST /tokens/{tokenId}/shipment/estimate`, `POST /customers/{customer}/shipments/estimate`, `POST /custom-packs/price` and `POST /orders/estimate` 30 a minute together; `GET /customer-shipments` and `GET /customer-reward-packs` 60 a minute together, never raised for your program; every other endpoint 120 a minute together.'
       headers:
         Retry-After: { $ref: '#/components/headers/RetryAfter' }
       content:
@@ -5742,6 +5801,7 @@ components:
         - CUSTOMER_NOT_FOUND
         - CUSTOMER_UNAVAILABLE
         - BAD_CARD
+        - BAD_CARDS
         - BAD_MIN_PAYOUT
         - BAD_EXPECTED_PAYOUT
         - BAD_UNIT_ID
@@ -5765,6 +5825,7 @@ components:
         - NOT_CREATED
         - TOO_MANY_UNPAID_ORDERS
         - SELLBACK_REFUSED
+        - SELLBACK_FAILED
         - SHIPMENT_REFUSED
         - BAD_QUOTE_ID
         - BAD_HOLDER_SIGNATURE
@@ -7274,6 +7335,44 @@ components:
             payout_rate: { type: [number, 'null'], description: 'The rate paid (1 = 100%). Can be null on `already_sold`.' }
             on_statement: { type: boolean, description: 'Whether the credit is on your statement yet. Rarely false, and then it is added within minutes and the `sellback.updated` webhook follows.' }
             statement_entry_id: { type: [string, 'null'], format: uuid, description: 'The statement line for this sale: the entry''s `id` in Get your statement and `statement_entry_id` in the `sellback.updated` webhook. Null while `on_statement` is false.' }
+    CustomerSellbackBatchRequest:
+      type: object
+      required: [cards]
+      properties:
+        cards:
+          type: array
+          minItems: 1
+          maxItems: 50
+          items:
+            type: object
+            required: [card_id, unit_id]
+            properties:
+              card_id: { type: string, pattern: '^[A-Za-z0-9_.:-]{1,128}$', description: 'A `card.id` from Get a customer''s vault.' }
+              unit_id: { type: string, pattern: '^[A-Za-z0-9_-]{8,128}$', description: 'The vault card''s `unit_id`: the pull to sell.' }
+              category: { type: string, enum: [pokemon, onepiece, sports, riftbound, watches, goods, singles], description: 'The card''s `category` from the vault. Only needed when the customer holds two cards with the same id in different catalogs.' }
+              expected_payout: { type: number, minimum: 0, description: 'The exact payout to accept, in dollars. A different current offer refuses this card with `PRICE_CHANGED`. Not with `min_payout`.' }
+              min_payout: { type: number, minimum: 0, description: 'The least to accept, in dollars. A lower current offer refuses this card with `PRICE_CHANGED`.' }
+    CustomerSellbackBatchResponse:
+      type: object
+      required: [results]
+      properties:
+        results:
+          type: array
+          description: One per card, in the order sent.
+          items:
+            type: object
+            required: [status, card_id, unit_id]
+            properties:
+              status: { type: string, enum: [sold, already_sold, refused], description: '`already_sold`: a retry; this is the first sale, unchanged. `refused`: this card was not sold.' }
+              card_id: { type: string }
+              unit_id: { type: [string, 'null'], description: 'On a sale, the order unit (or battle) whose pull was sold. On `refused`, the `unit_id` you sent.' }
+              transaction_id: { type: string, description: 'On a sale: the sale. The statement entry''s `sellback_id`.' }
+              payout_amount: { type: number, description: 'On a sale: credited to your statement, in dollars; book this number. On `PRICE_CHANGED`: the current offer.' }
+              payout_rate: { type: [number, 'null'], description: 'The rate behind `payout_amount` (1 = 100%).' }
+              on_statement: { type: boolean, description: 'On a sale: whether the credit is on your statement yet.' }
+              statement_entry_id: { type: [string, 'null'], format: uuid, description: 'On a sale: the statement line. Null while `on_statement` is false.' }
+              code: { type: string, description: 'On `refused`: the error code Sell back a customer''s card answers for this card, such as `PRICE_CHANGED`, `CARD_NOT_IN_VAULT`, `PULL_NOT_HELD`, `CARD_IN_BATTLE` or `SELLBACK_REFUSED`; or `SELLBACK_FAILED`, a temporary error on our side: send the card again.' }
+              error: { type: string, description: 'On `refused`: why, in words.' }
     CardIdList:
       type: array
       minItems: 1

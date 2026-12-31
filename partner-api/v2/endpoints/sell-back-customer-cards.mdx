@@ -1,0 +1,13 @@
+---
+title: "Sell back many of a customer's cards"
+openapi: "POST /api/partner/v2/customers/{customer}/cards/sellback"
+description: "Partner Billing: sell up to 50 of a customer's vault cards back in one call."
+---
+
+Scope: `nft:orders` · Rate limit: 30 a minute, shared with [Create an order](/partner-api/v2/endpoints/create-order), [Sell back a customer's card](/partner-api/v2/endpoints/sell-back-customer-card), [Create a customer shipment](/partner-api/v2/endpoints/create-customer-shipment) and the other calls listed in [Request rate](/partner-api/v2/limits-and-compliance#request-rate). One call counts once, however many cards it sells.
+
+Use it when a customer sells several cards at once: up to 50 cards in one call, priced and refused exactly as [Sell back a customer's card](/partner-api/v2/endpoints/sell-back-customer-card) does. For more than 50, send several calls, two at a time at most.
+
+- **Check every result.** The call answers `200` even when some cards are refused: `results` has one entry per card, in the order you sent them.
+- **Retrying is safe.** `unit_id` pins each card to one pull, so sending the same call again returns the first sales as `already_sold`.
+- **One webhook per card.** Each sale sends its own `sellback.updated` event and has its own line on your statement.

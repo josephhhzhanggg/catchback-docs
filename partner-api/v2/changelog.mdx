@@ -5,6 +5,10 @@ description: "What changed in Partner API v2, newest first."
 
 Changes to `v2` are additive: a response can gain fields, an enum can gain values, and a new endpoint can appear, so build your parser to ignore what it doesn't know. Dates are US Pacific time.
 
+<Update label="December 31, 2026" description="Sell back many cards in one call">
+  - **New: [Sell back many of a customer's cards](/partner-api/v2/endpoints/sell-back-customer-cards)** (`POST /customers/{customer}/cards/sellback`, Partner Billing). Sells 1 to 50 of a customer's vault cards in one call, with one result per card. Optional: [Sell back a customer's card](/partner-api/v2/endpoints/sell-back-customer-card) works as before.
+</Update>
+
 <Update label="December 31, 2026" description="Raw singles: clean front and back images">
   - **Changed: raw singles (`category: singles`) now come with a clean front and a back.** `front_image` is the card alone and `back_image` is the standard card back for its game, both 733x1024 with rounded corners on a transparent background, so you can flip one into the other. `back_image` used to be null on singles.
   - **Unchanged: `render_image`, `image_url`, `display_url` and `thumb_url`** still show the card on our display pedestal, at the same links. So does an order's `pull.image_url`.
